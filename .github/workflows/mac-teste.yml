@@ -1,0 +1,75 @@
+# Yogurt Agência: a Mac test build (.dmg) made by hand (Actions → "Mac: build de teste" → Run workflow).
+# Not signed with a Developer ID or notarized: the app gets an ad-hoc signature, so it opens on this Mac after
+# removing the download quarantine (see the run summary). It never looks for updates (yogurtPreview), so it can't
+# be replaced by the original Yogurt's releases.
+name: 'Mac: build de teste'
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dmg:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: sudo xcode-select -s /Applications/Xcode_26.4.1.app && xcodebuild -version
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Typecheck
+        run: pnpm -r typecheck
+      - name: Build
+        run: |
+          pnpm -C app run native
+          pnpm -C app exec electron-vite build
+      - name: Package the app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: cd app && pnpm exec electron-builder --mac dir --arm64 --publish never -c.extraMetadata.yogurtPreview=true
+      - name: Ad-hoc signature
+        run: |
+          app="app/dist/mac-arm64/Yogurt Agencia.app"
+          # helpers first (each with its own entitlements), then the app itself
+          for f in "$app"/Contents/Resources/bin/*; do
+            case "$(basename "$f")" in
+              yogurt-audio) ent=app/build/entitlements.audio.plist ;;
+              yogurt-mac) ent=app/build/entitlements.mac-helper.plist ;;
+              *) ent=app/build/entitlements.none.plist ;;
+            esac
+            [ -f "$f" ] && [ -x "$f" ] && codesign --force --options runtime --timestamp=none --entitlements "$ent" --sign - "$f"
+          done
+          codesign --force --deep --options runtime --timestamp=none --entitlements app/build/entitlements.mac.plist --sign - "$app"
+          codesign --verify --deep --strict "$app"
+      - name: Check the app
+        run: |
+          node app/scripts/asar-check.mjs "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
+          pnpm -C app exec electron scripts/engine-smoke.cjs "dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
+          node -e "const p=JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json'));if(p.yogurtPreview!==true){console.error('yogurtPreview missing: this build would look for updates');process.exit(1)}" "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
+      - name: Disk image
+        run: |
+          stage=$(mktemp -d)
+          ditto "app/dist/mac-arm64/Yogurt Agencia.app" "$stage/Yogurt Agencia.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname "Yogurt Agencia" -srcfolder "$stage" -ov -format UDZO "Yogurt-Agencia-mac-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Yogurt-Agencia-mac-arm64
+          path: Yogurt-Agencia-mac-arm64.dmg
+          retention-days: 14
+      - name: How to open it
+        run: |
+          {
+            echo "## Yogurt Agência: build de teste"
+            echo "1. Baixe **Yogurt-Agencia-mac-arm64** em Artifacts, abaixo, e abra o .zip e depois o .dmg."
+            echo "2. Arraste **Yogurt Agencia** para Aplicativos."
+            echo "3. No Terminal, uma vez: \`xattr -dr com.apple.quarantine \"/Applications/Yogurt Agencia.app\"\`"
+            echo "4. Abra o app. Ele usa a pasta de dados ~/Library/Application Support/Yogurt Agencia."
+          } >> "$GITHUB_STEP_SUMMARY"

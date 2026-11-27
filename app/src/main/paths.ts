@@ -3,8 +3,11 @@ import electron from 'electron'
 import { readFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
-/** One profile folder however Yogurt is started (dev, packaged): ~/Library/Application Support/Yogurt. YOGURT_USER_DATA uses a separate one (tests) */
-export const userDataDir = (): string => process.env.YOGURT_USER_DATA ?? join(electron.app.getPath('appData'), 'Yogurt')
+/**
+ * One profile folder however Yogurt Agência is started (dev, packaged): ~/Library/Application Support/Yogurt Agencia,
+ * the profile INICIO.md has used since V1, apart from the original Yogurt's. YOGURT_USER_DATA uses a separate one (tests)
+ */
+export const userDataDir = (): string => process.env.YOGURT_USER_DATA ?? join(electron.app.getPath('appData'), 'Yogurt Agencia')
 
 /**
  * Where the downloaded models live (5 to 12 GB): YOGURT_MODELS_DIR, else the folder the Windows installer asked for
