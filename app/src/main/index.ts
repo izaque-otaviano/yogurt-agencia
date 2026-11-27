@@ -111,7 +111,8 @@ protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { stan
 
 app.setName('Yogurt')
 // Windows shows notifications only for an app with this id (the installer's shortcut carries the same one, electron-builder appId)
-if (process.platform === 'win32') app.setAppUserModelId('so.yogurt.app')
+// the installer's shortcut carries this id (electron-builder's appId), so Windows shows Yogurt Agência's notifications
+if (process.platform === 'win32') app.setAppUserModelId('so.yogurt.agencia')
 app.setPath('userData', userDataDir())
 // before anything goes online: a company's own HTTPS certificate, installed in the system, is trusted too (#115)
 const systemCerts = trustSystemCertificates()

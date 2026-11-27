@@ -26,7 +26,7 @@
 !macroend
 
 ; After the install folder, a page asks where to keep the AI models (5 to 12 GB), so a small C: drive
-; isn't filled. The answer goes to %APPDATA%\Yogurt\models-dir.txt, which the app reads (src/main/paths.ts modelsFolder).
+; isn't filled. The answer goes to %APPDATA%\Yogurt Agencia\models-dir.txt, which the app reads (src/main/paths.ts modelsFolder).
 ; Not asked on updates (silent), or when models are already somewhere: nothing is ever moved.
 !include nsDialogs.nsh
 
@@ -44,13 +44,13 @@ Function modelsPageCreate
   ${If} ${Silent}
     Abort
   ${EndIf}
-  ${If} ${FileExists} "$APPDATA\Yogurt\models-dir.txt"
+  ${If} ${FileExists} "$APPDATA\Yogurt Agencia\models-dir.txt"
     Abort
   ${EndIf}
-  ${If} ${FileExists} "$APPDATA\Yogurt\models\*.*"
+  ${If} ${FileExists} "$APPDATA\Yogurt Agencia\models\*.*"
     Abort
   ${EndIf}
-  StrCpy $ModelsDir "$APPDATA\Yogurt\models"
+  StrCpy $ModelsDir "$APPDATA\Yogurt Agencia\models"
   ; the heading above the page (MUI2 isn't loaded yet where this file is included, so set directly)
   GetDlgItem $0 $HWNDPARENT 1037
   SendMessage $0 ${WM_SETTEXT} 0 "STR:Choose where the AI models go"
@@ -80,7 +80,7 @@ FunctionEnd
 Function modelsPageLeave
   ${NSD_GetText} $ModelsField $ModelsDir
   ${If} $ModelsDir == ""
-  ${OrIf} $ModelsDir == "$APPDATA\Yogurt\models"
+  ${OrIf} $ModelsDir == "$APPDATA\Yogurt Agencia\models"
     Return
   ${EndIf}
   CreateDirectory "$ModelsDir"
@@ -88,9 +88,9 @@ Function modelsPageLeave
     MessageBox MB_ICONEXCLAMATION "Yogurt can't use that folder. Pick another one."
     Abort
   ${EndIf}
-  CreateDirectory "$APPDATA\Yogurt"
+  CreateDirectory "$APPDATA\Yogurt Agencia"
   ; UTF-16 with a byte-order mark, so any folder name survives
-  FileOpen $0 "$APPDATA\Yogurt\models-dir.txt" w
+  FileOpen $0 "$APPDATA\Yogurt Agencia\models-dir.txt" w
   FileWriteWord $0 0xFEFF
   FileWriteUTF16LE $0 "$ModelsDir"
   FileClose $0

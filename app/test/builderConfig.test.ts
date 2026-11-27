@@ -12,7 +12,7 @@ it('uninstalling on Windows never deletes the profile: it holds every meeting', 
 
 it('Windows and Linux builds have fixed file names, like the Mac one', () => {
   expect(config).toContain('artifactName: Yogurt-mac-${arch}.${ext}')
-  expect(config).toContain('artifactName: Yogurt-windows-${arch}.${ext}')
+  expect(config).toContain('artifactName: Yogurt-Agencia-windows-${arch}.${ext}')
   expect(config).toContain('artifactName: Yogurt-linux-${arch}.${ext}')
 })
 
