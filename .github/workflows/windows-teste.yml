@@ -86,7 +86,8 @@ jobs:
           ./app/dist/Yogurt-Agencia-windows-x64.exe //S
           # wherever the per-user installer puts it under Programs (its folder name follows electron-builder's rules)
           for i in $(seq 1 90); do
-            exe=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -iname yogurt.exe 2>/dev/null | grep -i agencia | head -1)
+            # "|| true": not installed yet is a normal answer while the installer runs (bash -e -o pipefail)
+            exe=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -iname yogurt.exe 2>/dev/null | head -1 || true)
             [ -n "$exe" ] && [ -f "$(dirname "$exe")/resources/bin/yogurt-audio.exe" ] && break; sleep 2
           done
           ls -la "$LOCALAPPDATA/Programs"
