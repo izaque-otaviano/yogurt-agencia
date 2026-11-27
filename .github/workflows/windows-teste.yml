@@ -84,20 +84,25 @@ jobs:
       - name: Install it (just for this user, as on a person's PC)
         run: |
           ./app/dist/Yogurt-Agencia-windows-x64.exe //S
-          dir="$LOCALAPPDATA/Programs/Yogurt Agencia"
-          for i in $(seq 1 60); do [ -f "$dir/resources/bin/yogurt-audio.exe" ] && break; sleep 2; done
-          ls -la "$dir" "$dir/resources/bin"
-          [ -f "$dir/yogurt.exe" ] || { echo "::error::yogurt.exe is not where the installer should put it"; exit 1; }
+          # wherever the per-user installer puts it under Programs (its folder name follows electron-builder's rules)
+          for i in $(seq 1 90); do
+            exe=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -iname yogurt.exe 2>/dev/null | grep -i agencia | head -1)
+            [ -n "$exe" ] && [ -f "$(dirname "$exe")/resources/bin/yogurt-audio.exe" ] && break; sleep 2
+          done
+          ls -la "$LOCALAPPDATA/Programs"
+          [ -n "$exe" ] || { echo "::error::the installer didn't put yogurt.exe under Programs"; exit 1; }
+          dir=$(dirname "$exe"); echo "installed in $dir"; ls -la "$dir" "$dir/resources/bin"
+          echo "INSTALLED=$dir" >> "$GITHUB_ENV"
       - name: The installed helpers run
         timeout-minutes: 5
-        run: node app/scripts/helpers-smoke.mjs --resources "$LOCALAPPDATA/Programs/Yogurt Agencia/resources"
+        run: node app/scripts/helpers-smoke.mjs --resources "$INSTALLED/resources"
       - name: The app opens and keeps running
         shell: pwsh
         run: |
           $dataDir = Join-Path $env:RUNNER_TEMP 'yogurt-profile'
           New-Item -ItemType Directory -Force $dataDir | Out-Null
           $env:YOGURT_USER_DATA = $dataDir
-          $p = Start-Process -FilePath "$env:LOCALAPPDATA\Programs\Yogurt Agencia\yogurt.exe" -PassThru
+          $p = Start-Process -FilePath (Join-Path $env:INSTALLED 'yogurt.exe') -PassThru
           Start-Sleep -Seconds 25
           if ($p.HasExited) { Get-Content "$dataDir\logs\main.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw "Yogurt Agencia quit during its first 25 seconds (code $($p.ExitCode))" }
           Write-Host 'still running after 25 s'
