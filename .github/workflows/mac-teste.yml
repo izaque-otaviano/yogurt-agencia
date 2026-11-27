@@ -1,6 +1,6 @@
 # Yogurt Agência: a Mac test build (.dmg) made by hand (Actions → "Mac: build de teste" → Run workflow).
-# Not signed with a Developer ID or notarized: the app gets an ad-hoc signature, so it opens on this Mac after
-# removing the download quarantine (see the run summary). It never looks for updates (yogurtPreview), so it can't
+# Not signed with a Developer ID or notarized: the app gets an ad-hoc signature (no hardened runtime), so it opens
+# after removing the download quarantine (see the run summary). It never looks for updates (yogurtPreview), so it can't
 # be replaced by the original Yogurt's releases.
 name: 'Mac: build de teste'
 
@@ -37,17 +37,33 @@ jobs:
       - name: Ad-hoc signature
         run: |
           app="app/dist/mac-arm64/Yogurt Agencia.app"
-          # helpers first (each with its own entitlements), then the app itself
-          for f in "$app"/Contents/Resources/bin/*; do
-            case "$(basename "$f")" in
-              yogurt-audio) ent=app/build/entitlements.audio.plist ;;
-              yogurt-mac) ent=app/build/entitlements.mac-helper.plist ;;
-              *) ent=app/build/entitlements.none.plist ;;
-            esac
-            [ -f "$f" ] && [ -x "$f" ] && codesign --force --options runtime --timestamp=none --entitlements "$ent" --sign - "$f"
+          # No hardened runtime: with an ad-hoc signature it turns on library validation, which then refuses to load
+          # Electron's own framework (no Team ID to match) and the app quits at launch. Without it, macOS still asks
+          # for the microphone and the call's sound from the usage texts in Info.plist.
+          # Every Mach-O file inside first (helpers, .node modules, dylibs), innermost bundles next, the app last.
+          find "$app" -type f -print0 | while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q 'Mach-O'; then codesign --force --timestamp=none --sign - "$f"; fi
           done
-          codesign --force --deep --options runtime --timestamp=none --entitlements app/build/entitlements.mac.plist --sign - "$app"
-          codesign --verify --deep --strict "$app"
+          find "$app/Contents/Frameworks" -depth -type d \( -name '*.framework' -o -name '*.app' \) -print0 | while IFS= read -r -d '' b; do
+            codesign --force --timestamp=none --sign - "$b"
+          done
+          codesign --force --timestamp=none --sign - "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+      - name: The app opens and keeps running
+        run: |
+          app="app/dist/mac-arm64/Yogurt Agencia.app"
+          profile=$(mktemp -d)
+          # the normal mode, as on your Mac, with an empty profile of its own
+          YOGURT_USER_DATA="$profile" "$app/Contents/MacOS/Yogurt Agencia" > launch.log 2>&1 &
+          pid=$!
+          sleep 25
+          if ! kill -0 "$pid" 2>/dev/null; then
+            echo "::error::Yogurt Agencia quit during its first 25 seconds"; cat launch.log
+            ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -3 | while read -r r; do head -60 ~/Library/Logs/DiagnosticReports/"$r"; done
+            exit 1
+          fi
+          echo "still running after 25 s"; tail -20 launch.log
+          kill "$pid"; wait "$pid" 2>/dev/null || true
       - name: Check the app
         run: |
           node app/scripts/asar-check.mjs "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
