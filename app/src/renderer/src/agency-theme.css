@@ -1,0 +1,113 @@
+/*
+ * Yogurt Agência: Material 3 theme from the agency's UI kit (plum primary, Open Sans for the interface,
+ * Noto Serif for titles), at desktop density. Loaded after styles.css and workspace.css, so it only
+ * redefines tokens and a few type rules; the recorder widget keeps its own palette.
+ */
+@import '@fontsource/open-sans/400.css';
+@import '@fontsource/open-sans/500.css';
+@import '@fontsource/open-sans/600.css';
+@import '@fontsource/open-sans/700.css';
+@import '@fontsource/noto-serif/400.css';
+@import '@fontsource/noto-serif/700.css';
+
+:root {
+  --font-ui: "Open Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-title: "Noto Serif", Georgia, serif;
+  --accent: #553986;
+  --primary: #553986;
+  --primary-ink: #FFFFFF;
+  --accent-soft: #EEDFFF;
+  --focus: #553986;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --accent: #D7BBFF;
+    --primary: #D7BBFF;
+    --primary-ink: #30204C;
+    --accent-soft: #49336D;
+    --focus: #D7BBFF;
+  }
+}
+
+/* The main window: M3 surfaces (surface, surface-container-low…) and ink */
+:root:not(.widget) {
+  --bg: #FBF7FA;
+  --chrome: #F3ECF4;
+  --card: #F6EFF6;
+  --float: #FFFFFF;
+  --ink: #211B26;
+  --muted: #5E5466;
+  --heading: #211B26;
+  --written: #3B3242;
+  --line: #E2D8E6;
+  --row-hover: color-mix(in srgb, #553986 6%, transparent);
+  --control: #F0E9F2;
+  --control-hover: #EAE3ED;
+  --control-pressed: #E4DBE7;
+  --selected: #EDE1F6;
+  --playback-bg: #EEDFFF;
+  --status-live: #216342;
+  --danger: #A12632;
+  --danger-ink: #FFFFFF;
+  --danger-soft: #FFDADD;
+  --danger-control-ink: #A12632;
+  --scrim: #211B2633;
+  --shadow: 0 2px 6px #211B261A, 0 8px 24px #211B2614;
+  --shadow-soft: 0 1px 2px #211B2614, 0 1px 4px #211B260D;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.widget) {
+    --bg: #19141D;
+    --chrome: #211A27;
+    --card: #261F2D;
+    --float: #302735;
+    --ink: #EEE4F0;
+    --muted: #C7B8CD;
+    --heading: #EEE4F0;
+    --written: #DCCFE1;
+    --line: #3E3445;
+    --row-hover: color-mix(in srgb, #D7BBFF 8%, transparent);
+    --control: #302735;
+    --control-hover: #3A313F;
+    --control-pressed: #44394A;
+    --selected: #4E3F61;
+    --playback-bg: #49336D;
+    --status-live: #A5DCBF;
+    --danger: #FFB3B8;
+    --danger-ink: #5A121A;
+    --danger-soft: #80252F;
+    --danger-control-ink: #FFDADC;
+    --scrim: #00000066;
+    --shadow: 0 2px 6px #00000070, 0 8px 24px #00000050;
+    --shadow-soft: 0 1px 2px #00000060;
+  }
+}
+
+/* Sidebar: the M3 active indicator (secondary container) and a field in the kit's tone */
+.workspace {
+  --sidebar-field: #FFFFFF;
+  --sidebar-field-edge: #E2D8E6;
+  --sidebar-selected: #EDE1F6;
+}
+@media (prefers-color-scheme: dark) {
+  .workspace { --sidebar-field: #2A2230; --sidebar-field-edge: #3E3445; --sidebar-selected: #4E3F61; }
+}
+
+/* Type: Open Sans everywhere in the main window, Noto Serif for page and note titles */
+:root:not(.widget) body,
+:root:not(.widget) :is(button, input, select, textarea) { font-family: var(--font-ui); }
+:root:not(.widget) body { letter-spacing: 0; }
+:root:not(.widget) :is(.workspace h1, [data-testid=note-title], .ask-home-title) {
+  font-family: var(--font-title); font-weight: 700; letter-spacing: -0.02em;
+}
+:root:not(.widget) :is(.workspace h1, [data-testid=note-title]) :is(input, textarea, button) { font-family: inherit; letter-spacing: inherit; }
+
+/* Client avatars in the sidebar: round, the initial in Open Sans, tinted with the folder colour */
+.client-avatar {
+  flex: none; display: inline-grid; place-items: center; border-radius: 999px;
+  font-family: var(--font-ui); font-weight: 600; line-height: 1; letter-spacing: 0;
+  color: var(--folder-ink); background: var(--folder-tint);
+}
+/* Sidebar icons: filled, in the row's ink */
+.workspace-nav svg, .workspace-search svg { color: var(--muted); }
+.workspace-nav[aria-current=page] svg { color: var(--accent); }

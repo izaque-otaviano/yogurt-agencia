@@ -7,7 +7,11 @@ import { ActionTooltipPopup } from './ActionTooltipPopup'
 import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
 import { useEffect, useState, type ReactNode } from 'react'
-import { ChevronLeft, ChevronRight, MeetingFile, AskBubble, Search, SidebarToggle, ListChecks } from './Icons'
+import { ChevronLeft, ChevronRight, SidebarToggle } from './Icons'
+import { symbolIcon } from '@/components/ui/material-symbol'
+
+// Filled Google Material Symbols for the sidebar destinations
+const Search = symbolIcon('search'), MeetingFile = symbolIcon('event'), AskBubble = symbolIcon('forum'), ListChecks = symbolIcon('view_week')
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { command, keys, onMac } from '../keys'

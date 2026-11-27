@@ -8,7 +8,7 @@ import { Reorder, useDragControls } from 'motion/react'
 import { useReducedMotion, usePopoverPresence } from '../motion'
 import type { Folder } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
-import { FolderGlyph } from './FolderAppearance'
+import { ClientAvatar } from '@/components/ui/client-avatar'
 import { MEETING_DRAG, addMeetingsToFolder } from '../folders'
 import { draggedMeetings } from '../meetingSelection'
 import { DeleteFolder, FolderName, FolderAppearanceDialog } from './FolderDialogs'
@@ -162,7 +162,7 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
           void addMeetingsToFolder(folder.id, ids).catch(() => toasts.add({ title: t("Yogurt couldn't add this note to the folder. Try again.") }))
         }
       }}>
-      <FolderGlyph appearance={folder} />
+      <ClientAvatar name={folder.name} appearance={folder} />
       <span className="workspace-folder-label"><span>{folder.name}</span>
         <small data-testid="sidebar-folder-count" aria-hidden="true"><bdi dir="ltr">{folder.count > 99 ? '99+' : folder.count}</bdi></small>
       </span>
