@@ -212,6 +212,8 @@ export type YogurtApi = {
     set(on: boolean): Promise<UpdateStatus>
     /** the result arrives through onStatus */
     check(): Promise<void>
+    /** a Mac: opens the newer version's download (state 'download') */
+    download(): Promise<void>
     /** quits, installs the downloaded version and reopens; false while recording or with nothing downloaded */
     restart(): Promise<boolean>
     /** hides this version in the title bar until the app restarts; installation is unchanged */
@@ -544,4 +546,5 @@ export type ConversationSummary = { id: string; title: string; updatedAt: number
 /** changes: AI apps may also change meetings, notes and a few settings (off unless turned on) */
 export type McpStatus = { enabled: boolean; changes: boolean; clients: string[]; command: string }
 /** Settings → Updates. available: this build updates itself (not in development or a preview); next: the version found */
-export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'error'; next?: string; dismissed?: boolean }
+/** download: Yogurt Agência on a Mac without a Developer ID can't install updates itself; a newer version waits to be downloaded */
+export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'download' | 'error'; next?: string; dismissed?: boolean }

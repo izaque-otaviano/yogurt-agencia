@@ -5,6 +5,13 @@ name: 'Windows: build de teste'
 
 on:
   workflow_dispatch:
+  # publicar-versao.yml builds a release through this same workflow
+  workflow_call:
+    inputs:
+      version:
+        description: The version to build (e.g. 0.4.0); empty = a test build that never looks for updates
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -52,6 +59,9 @@ jobs:
           echo "VULKAN_SDK=C:\\VulkanSDK\\$v" >> "$GITHUB_ENV"
           echo "C:\\VulkanSDK\\$v\\Bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
+      - name: Version
+        if: inputs.version != ''
+        run: cd app && npm pkg set version="${{ inputs.version }}" && node -p "'building version ' + require('./package.json').version"
       - name: Typecheck
         run: pnpm -r typecheck
       - name: Build (helpers, whisper-server, app)
@@ -66,12 +76,16 @@ jobs:
       - name: Package the installer
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: cd app && pnpm exec electron-builder --win --publish never -c.extraMetadata.yogurtPreview=true
+        run: cd app && pnpm exec electron-builder --win --publish never ${{ inputs.version == '' && '-c.extraMetadata.yogurtPreview=true' || '' }}
       # kept before the checks, so the installer is there even when one of them fails
       - uses: actions/upload-artifact@v4
         with:
           name: Yogurt-Agencia-windows-x64
-          path: app/dist/Yogurt-Agencia-windows-x64.exe
+          # latest.yml and the blockmap: what installed copies read to update themselves
+          path: |
+            app/dist/Yogurt-Agencia-windows-x64.exe
+            app/dist/Yogurt-Agencia-windows-x64.exe.blockmap
+            app/dist/latest.yml
           if-no-files-found: error
           retention-days: 14
       - name: Check the app
@@ -79,7 +93,7 @@ jobs:
         run: |
           node app/scripts/asar-check.mjs app/dist/win-unpacked/resources/app.asar
           cd app
-          node -e "const p=JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json'));if(p.yogurtPreview!==true){console.error('yogurtPreview missing: this build would look for updates');process.exit(1)}" dist/win-unpacked/resources/app.asar
+          node -e "const p=JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json'));const want=process.argv[2]==='test';if((p.yogurtPreview===true)!==want){console.error('yogurtPreview is',p.yogurtPreview,'but this is',want?'a test build':'a release');process.exit(1)}" dist/win-unpacked/resources/app.asar ${{ inputs.version == '' && 'test' || 'release' }}
           pnpm exec electron scripts/engine-smoke.cjs dist/win-unpacked/resources/app.asar
       - name: Install it (just for this user, as on a person's PC)
         run: |

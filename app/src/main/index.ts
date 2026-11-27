@@ -1455,9 +1455,10 @@ app.whenReady().then(() => {
   void setup.start()
   // new versions from GitHub Releases, downloaded in the background and installed on quit
   const updatesAvailable = updatesOn({ packaged: app.isPackaged, fake: isFake(), profile: !!process.env.YOGURT_USER_DATA, platform: process.platform, appImage: !!process.env.APPIMAGE,
-    feed: app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml')),
+    // a Mac (no Developer ID): it reads the GitHub releases itself, so it needs no app-update.yml
+    feed: app.isPackaged && (process.platform === 'darwin' || existsSync(join(process.resourcesPath, 'app-update.yml'))),
     preview: app.isPackaged && isPreviewBuild((() => { try { return readFileSync(join(app.getAppPath(), 'package.json'), 'utf8') } catch { return '' } })()) })
-  hookUpdates({ file: join(userDataDir(), 'settings.json'), available: updatesAvailable, recording: () => !!activeMeeting(), quiet: () => !!quietStart?.quiet(),
+  hookUpdates({ file: join(userDataDir(), 'settings.json'), available: updatesAvailable, manual: process.platform === 'darwin', recording: () => !!activeMeeting(), quiet: () => !!quietStart?.quiet(),
     // fake mode: a test pretends a version downloaded
     fake: isFake() && process.env.YOGURT_FAKE_UPDATE ? { version: process.env.YOGURT_FAKE_UPDATE, restarted: () => { updateRestarts++ } } : undefined })
     .catch((err) => console.warn("couldn't start looking for new versions", err))

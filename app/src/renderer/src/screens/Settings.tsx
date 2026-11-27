@@ -1,4 +1,5 @@
 import { AboutYogurt } from '../components/AboutYogurt'
+import { updateLabels } from '../../../shared/updateLabels'
 import { AccountSettings } from '../components/AccountSettings'
 import { retryToast, toasts } from '../components/TrashToast'
 import { LoadingContent } from '../components/LoadingContent'
@@ -565,6 +566,7 @@ function Updates() {
   const said = status?.available ? {
     idle: '', latest: t('Up to date'), checking: t('Checking for updates…'), error: t("Couldn't check for updates."),
     downloading: t('Downloading version {version}…', { version: status.next ?? '' }), ready: t('Yogurt {version} is ready', { version: status.next ?? '' }),
+    download: updateLabels(status.next ?? '').status,
   }[status.state] : ''
   return (
     <>
@@ -587,6 +589,8 @@ function Updates() {
             {said && <p data-testid="updates-state" data-state={status?.state} className="settings-description">{said}</p>}
             {blocked && <p className="settings-description">{t('You can restart once the recording stops.')}</p>}
           </div>
+          {status?.state === 'download' &&
+            <button data-testid="updates-download" onClick={() => void window.yogurt.updates.download()} className="workspace-button primary settings-action">{updateLabels(status.next ?? '').download}</button>}
           {status?.state === 'ready' &&
             <button data-testid="updates-restart" onClick={restart} className="workspace-button settings-action primary">{t('Restart Yogurt')}</button>}
           {status?.available && status.on && (status.state === 'idle' || status.state === 'latest' || status.state === 'error') &&

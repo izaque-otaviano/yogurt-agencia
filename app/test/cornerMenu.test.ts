@@ -58,8 +58,8 @@ it('uses the approved seven rows and appends the downloaded version nearest the 
   }
   expect(nodes(tree).filter(n => n.type === 'kbd').map(n => n.props.children)).toEqual(['⌘/', '⌘,', '⌘3'])
   expect(links.map(n => n.props.href)).toEqual([
-    'https://yogurt.so/updates', 'https://github.com/FrigadeHQ/yogurt', 'https://yogurt.so/discord',
-    'https://github.com/FrigadeHQ/yogurt/issues/new',
+    'https://yogurt.so/updates', 'https://github.com/izaque-otaviano/yogurt-agencia', 'https://yogurt.so/discord',
+    'https://github.com/izaque-otaviano/yogurt-agencia/issues/new',
   ])
   expect(props('settings-open')!['aria-current']).toBe('page')
   const focus = vi.fn()

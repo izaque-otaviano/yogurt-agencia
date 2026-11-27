@@ -6,6 +6,13 @@ name: 'Mac: build de teste'
 
 on:
   workflow_dispatch:
+  # publicar-versao.yml builds a release through this same workflow
+  workflow_call:
+    inputs:
+      version:
+        description: The version to build (e.g. 0.4.0); empty = a test build that never looks for updates
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -24,6 +31,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Version
+        if: inputs.version != ''
+        run: cd app && npm pkg set version="${{ inputs.version }}" && node -p "'building version ' + require('./package.json').version"
       - name: Typecheck
         run: pnpm -r typecheck
       - name: Build
@@ -42,7 +52,7 @@ jobs:
       - name: Package the app
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-        run: cd app && pnpm exec electron-builder --mac dir --arm64 --publish never -c.extraMetadata.yogurtPreview=true
+        run: cd app && pnpm exec electron-builder --mac dir --arm64 --publish never ${{ inputs.version == '' && '-c.extraMetadata.yogurtPreview=true' || '' }}
       - name: Ad-hoc signature
         run: |
           app="app/dist/mac-arm64/Yogurt Agencia.app"
@@ -77,7 +87,7 @@ jobs:
         run: |
           node app/scripts/asar-check.mjs "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
           pnpm -C app exec electron scripts/engine-smoke.cjs "dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
-          node -e "const p=JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json'));if(p.yogurtPreview!==true){console.error('yogurtPreview missing: this build would look for updates');process.exit(1)}" "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
+          node -e "const p=JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json'));const want=process.argv[2]==='test';if((p.yogurtPreview===true)!==want){console.error('yogurtPreview is',p.yogurtPreview,'but this is',want?'a test build':'a release');process.exit(1)}" "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar" ${{ inputs.version == '' && 'test' || 'release' }}
       - name: Disk image
         run: |
           stage=$(mktemp -d)

@@ -46,3 +46,12 @@ it("only Windows and Linux carry the speed check's clip: a Mac never times its s
 it('the Linux build starts through the launcher that picks X11 on Wayland (#8)', () => {
   expect(config).toMatch(/^afterPack: scripts\/linux-launcher\.cjs$/m)
 })
+
+it('Windows signs its libraries too when a certificate is set up (#99), and Yogurt Agência has its own release workflow', () => {
+  expect(config).toMatch(/signExts: \[".dll", ".node"\]/)
+  // the original's release.yml and preview.yml (its tags and its signatures) are gone; ours publishes both installers
+  const publish = readFileSync(join(__dirname, '../../.github/workflows/publicar-versao.yml'), 'utf8')
+  expect(publish).toContain('uses: ./.github/workflows/mac-teste.yml')
+  expect(publish).toContain('uses: ./.github/workflows/windows-teste.yml')
+  expect(publish).toContain('files/latest.yml')
+})
