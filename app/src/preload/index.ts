@@ -238,6 +238,14 @@ const api: YogurtApi = {
     addLink: (url) => ipcRenderer.invoke('calendar:add-link', url),
     removeLink: (id) => ipcRenderer.invoke('calendar:remove-link', id),
   },
+  account: {
+    status: () => ipcRenderer.invoke('account:status'),
+    signIn: () => ipcRenderer.invoke('account:sign-in'),
+    enterKey: (typed) => ipcRenderer.invoke('account:enter-key', typed),
+    recoveryKey: () => ipcRenderer.invoke('account:recovery-key'),
+    signOut: () => ipcRenderer.invoke('account:sign-out'),
+    onChange: (cb) => { ipcRenderer.on('account:changed', cb); return () => { ipcRenderer.off('account:changed', cb) } },
+  },
   permissions: {
     status: () => ipcRenderer.invoke('permissions:status'),
     request: (k) => ipcRenderer.invoke('permissions:request', k),

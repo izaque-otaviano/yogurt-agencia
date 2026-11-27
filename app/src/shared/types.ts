@@ -282,6 +282,17 @@ export type YogurtApi = {
     onList(cb: (l: ConversationSummary[]) => void): () => void
   }
   /** the Mac's calendar: what is still to come today and tomorrow */
+  /** Yogurt Agência: the Google account behind Google Calendar and sync between computers */
+  account: {
+    status(): Promise<import('../main/cloud/account').AccountStatus>
+    /** opens Google's sign-in in the browser; the first computer gets its recovery key back, once */
+    signIn(): Promise<import('../main/cloud/account').SignInResult>
+    /** another computer: the recovery key, as typed */
+    enterKey(typed: string): Promise<import('../main/cloud/account').KeyResult>
+    recoveryKey(): Promise<string | null>
+    signOut(): Promise<boolean>
+    onChange(cb: () => void): () => void
+  }
   calendar: {
     /** status: any calendar at all; systemStatus: the Mac's own calendars, apart from calendar links. link: a calendar link (removable) */
     list(): Promise<{ status: CalendarStatus; systemStatus?: CalendarStatus; calendars: (CalendarSource & { enabled: boolean; link?: boolean })[]; hideEventsWithoutCallLink: boolean }>

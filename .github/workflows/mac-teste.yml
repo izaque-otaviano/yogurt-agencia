@@ -27,7 +27,16 @@ jobs:
       - name: Typecheck
         run: pnpm -r typecheck
       - name: Build
+        env:
+          # the Google sign-in client (repository secrets); without them the app builds with sign-in turned off
+          MAIN_VITE_GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          MAIN_VITE_GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         run: |
+          if [ -z "$MAIN_VITE_GOOGLE_CLIENT_ID" ] || [ -z "$MAIN_VITE_GOOGLE_CLIENT_SECRET" ]; then
+            echo "::warning::GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET is missing: this build has Google sign-in turned off"
+          else
+            case "$MAIN_VITE_GOOGLE_CLIENT_ID" in *.apps.googleusercontent.com) echo "Google client set" ;; *) echo "::error::GOOGLE_CLIENT_ID doesn't end in .apps.googleusercontent.com"; exit 1 ;; esac
+          fi
           pnpm -C app run native
           pnpm -C app exec electron-vite build
       - name: Package the app

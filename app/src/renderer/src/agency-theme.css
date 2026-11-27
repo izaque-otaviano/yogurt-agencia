@@ -118,3 +118,10 @@
 .meeting-faces img { width: 28px; height: 28px; border-radius: 999px; background: var(--control); box-shadow: 0 0 0 2px var(--bg); }
 .meeting-faces img + img { margin-inline-start: -12px; }
 .meeting-faces[data-count="1"] img { width: 30px; height: 30px; }
+
+/* Google account: the recovery key, large and easy to read back */
+.account-recovery-key {
+  display: block; padding: 14px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--ink); text-align: center;
+  font: 600 17px/1.4 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .04em; user-select: all; overflow-wrap: anywhere;
+}
+.account-key-field { width: 100%; margin-top: 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .04em; text-transform: uppercase; }

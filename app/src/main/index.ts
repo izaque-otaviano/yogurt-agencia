@@ -50,6 +50,7 @@ import { vadModelPath, whisperServerPath } from './asr/server'
 import { openStore, type Store } from './store'
 import { calendars, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
 import { createCalendarLinks } from './calendarLink'
+import { createAccount, googleClient } from './cloud/account'
 import { getCalendar } from './calendarLink/get'
 import { createSignals } from './detectSignals'
 import { createMicWatch, spawnMicWatch } from './micWatch'
@@ -609,7 +610,18 @@ app.whenReady().then(() => {
   const calendarLinks = caps.calendar ? createCalendarLinks({
     file: join(userDataDir(), 'settings.json'), get: getCalendar, seal: sealSecret, open: openSecret,
   }) : null
-  if (calendarLinks) setCalendarLinkSource(calendarLinks, { alongside: !caps.calendarLink })
+  // Yogurt Agência: the Google account (sign-in, recovery key, sync) and Google Calendar as one more calendar source
+  const account = createAccount({
+    file: join(userDataDir(), 'account.json'),
+    client: googleClient(process.env, { id: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_ID, secret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET }),
+    seal: sealSecret, open: openSecret, openExternal: url => shell.openExternal(url),
+    changed: () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('account:changed') },
+  })
+  if (calendarLinks) setCalendarLinkSource({
+    status: () => (calendarLinks.status() === 'granted' || account.calendar.status() === 'granted' ? 'granted' : 'notDetermined'),
+    calendars: async () => [...await calendarLinks.calendars(), ...await account.calendar.calendars()],
+    events: async (from, to, unavailable, hidden) => [...await calendarLinks.events(from, to, unavailable, hidden), ...await account.calendar.events(from, to, unavailable, hidden)],
+  }, { alongside: !caps.calendarLink })
   const preferences = hookPreferences({
     recordingPillChanged: on => recordingPillChanged(on),
     file: join(userDataDir(), 'settings.json'), permissions, kinds: supportedKinds(caps), os: platform,
@@ -1376,6 +1388,17 @@ app.whenReady().then(() => {
     await refreshCalendarStatus(); refreshCalendarConsumers(); win?.webContents.send('calendar:changed')
     return true
   })
+  // the Google account: sign in (opens the browser), the recovery key on another computer, sign out
+  const calendarMoved = async () => { await refreshCalendarStatus(); refreshCalendarConsumers(); win?.webContents.send('calendar:changed') }
+  ipcMain.handle('account:status', () => account.status())
+  ipcMain.handle('account:sign-in', async () => {
+    const got = await account.signIn()
+    if (got.ok) await calendarMoved()
+    return got
+  })
+  ipcMain.handle('account:enter-key', async (_e, typed: unknown) => (typeof typed === 'string' && typed.length < 200 ? account.enterKey(typed) : { ok: false, error: 'length' }))
+  ipcMain.handle('account:recovery-key', () => account.recoveryKey())
+  ipcMain.handle('account:sign-out', async () => { await account.signOut(); await calendarMoved(); return true })
   ipcMain.handle('calendar:connect', async () => {
     // a calendar link is pasted in Settings' calendars: the same form as the first run's
     if (calendarLinks && caps.calendarLink) { goTo('/settings/calendar'); return refreshCalendarStatus() }
