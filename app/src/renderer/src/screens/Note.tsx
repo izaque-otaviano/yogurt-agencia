@@ -454,9 +454,9 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           {!recording && !trashed && (
             <AgencyDraftActions key={`drafts-${id}`} id={id} beforeUse={saveAll} showShortcuts={!!generation} disabled={!generation || !!generation.reason || !!m.stopSavePending}
               workflows={workflows} failed={workflowsFailed} reload={reloadWorkflows}>
+              {(m.state === 'done' || m.state === 'stopped') && <RecordApproval primary id={id} disabled={!!m.stopSavePending || transcribing} />}
               {(hasTranscript || hasSummary) && <TaskSuggestionReview id={id} beforeUse={saveAll}
                 disabled={!hasTranscript || !!generation?.reason || !!m.stopSavePending} />}
-              {(m.state === 'done' || m.state === 'stopped') && <RecordApproval id={id} disabled={!!m.stopSavePending || transcribing} />}
             </AgencyDraftActions>
           )}
           {!trashed && <MeetingSnapshots key={`snapshots-${id}`} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}

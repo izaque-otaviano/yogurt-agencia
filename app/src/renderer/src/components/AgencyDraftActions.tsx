@@ -5,6 +5,8 @@ import { t } from '../../../shared/i18n'
 import { workflowLabels, workflowName } from '../workflowLabels'
 import { WorkflowLibrary } from './WorkflowLibrary'
 import { Modal, ModalClose } from './Modal'
+import { Menu } from '@base-ui/react/menu'
+import { ChevronDown } from './Icons'
 
 export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, workflows, failed, reload, children }: {
   id: string; disabled: boolean; showShortcuts: boolean; beforeUse: () => Promise<boolean>
@@ -16,6 +18,10 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
   const [draft, setDraft] = useState('')
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed'>()
   const trigger = useRef<HTMLButtonElement>(null)
+  const menuTrigger = useRef<HTMLButtonElement>(null)
+  const order = ['figma', 'whatsapp']
+  const actions = (workflows ?? []).filter(item => item.kind === 'action')
+    .sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99))
   const busy = !!action && !result
 
   const generate = async (next: MeetingWorkflow) => {
@@ -31,16 +37,27 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
 
   return <>
     <div className="mt-3 flex flex-wrap gap-2">
-      {showShortcuts && workflows?.filter(item => item.id === 'figma' || item.id === 'whatsapp').map(item => (
-        <button key={item.id} type="button" className="workspace-button" disabled={disabled}
-          onClick={e => { trigger.current = e.currentTarget; void generate(item) }}>
-          {workflowName(item)}
-        </button>
-      ))}
-      <button type="button" className="workspace-button" onClick={e => {
-        trigger.current = e.currentTarget; setManage(true); void reload()
-      }}>{workflowLabels().manage}</button>
       {children}
+      {/* One menu for every text the meeting can turn into: Figma and WhatsApp first, then the agency's other actions */}
+      <Menu.Root modal={false} onOpenChange={open => { if (open) void reload() }}>
+        <Menu.Trigger ref={menuTrigger} data-testid="agency-generate" className="workspace-button">
+          {workflowLabels().generate}<ChevronDown size={13} aria-hidden="true" />
+        </Menu.Trigger>
+        <Menu.Portal>
+          <Menu.Positioner side="bottom" align="start" sideOffset={6} className="ask-menu-positioner">
+            <Menu.Popup className="menu-entry ask-actions-menu" aria-label={workflowLabels().generate} onKeyDown={e => { if (e.key === 'Escape') e.stopPropagation() }}>
+              {showShortcuts && actions.map(item => (
+                <Menu.Item key={item.id} data-testid={`agency-generate-${item.id}`} disabled={disabled}
+                  onClick={() => { trigger.current = menuTrigger.current; void generate(item) }}>{workflowName(item)}</Menu.Item>
+              ))}
+              {showShortcuts && actions.length > 0 && <Menu.Separator className="recording-menu-separator" />}
+              <Menu.Item data-testid="agency-manage" onClick={() => { trigger.current = menuTrigger.current; setManage(true); void reload() }}>
+                {workflowLabels().manageMore}
+              </Menu.Item>
+            </Menu.Popup>
+          </Menu.Positioner>
+        </Menu.Portal>
+      </Menu.Root>
     </div>
     {manage && <WorkflowLibrary workflows={workflows} failed={failed} retry={() => void reload()} runDisabled={disabled}
       onRun={item => void generate(item)} onChange={reload} onClose={() => {

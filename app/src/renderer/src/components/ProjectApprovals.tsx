@@ -72,11 +72,11 @@ export function ProjectApprovals({ folderId, openSource }: { folderId: string; o
   </section>
 }
 
-export function RecordApproval({ id, disabled = false }: { id: string; disabled?: boolean }) {
+export function RecordApproval({ id, disabled = false, primary = false }: { id: string; disabled?: boolean; primary?: boolean }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   return <>
-    <button ref={trigger} type="button" className="workspace-button" aria-haspopup="dialog" disabled={disabled}
+    <button ref={trigger} type="button" className={primary ? 'workspace-button primary' : 'workspace-button'} aria-haspopup="dialog" disabled={disabled}
       onClick={() => setOpen(true)}>{approvalLabels().register}</button>
     {open && <ApprovalEditor meetingId={id} onClose={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }) }} />}
   </>

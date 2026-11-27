@@ -8,7 +8,7 @@ const labels = {
     template: 'Summary template', standard: 'Standard summary', run: 'Run', reset: 'Restore default',
     deleteConfirm: 'Delete this saved item?', resetConfirm: 'Restore the original name and instructions?',
     delivery: 'Delivery', ticket: 'Ticket draft', materials: 'Client materials', checklist: 'Delivery checklist',
-    imported: 'Templates and actions imported',
+    imported: 'Templates and actions imported', generate: 'Generate text', manageMore: 'Templates and actions…',
   },
   'pt-BR': {
     manage: 'Modelos e ações', templates: 'Modelos de resumo', actions: 'Ações',
@@ -16,7 +16,7 @@ const labels = {
     template: 'Modelo de resumo', standard: 'Resumo padrão', run: 'Executar', reset: 'Restaurar padrão',
     deleteConfirm: 'Excluir este item salvo?', resetConfirm: 'Restaurar o nome e as instruções originais?',
     delivery: 'Entrega', ticket: 'Rascunho de ticket', materials: 'Materiais do cliente', checklist: 'Checklist de entrega',
-    imported: 'Modelos e ações importados',
+    imported: 'Modelos e ações importados', generate: 'Gerar texto', manageMore: 'Modelos e ações…',
   },
 }
 export function workflowLabels() { return labels[language() === 'pt-BR' ? 'pt-BR' : 'en'] }
