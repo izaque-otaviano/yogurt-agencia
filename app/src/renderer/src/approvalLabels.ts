@@ -10,6 +10,7 @@ const labels = {
     addMeeting: 'Saving will also add this meeting to the selected folder.',
     meetingNote: 'Whole meeting note', saved: 'Approval recorded', imported: 'Approvals imported',
     deleteWithHistory: 'The folder, its tasks and approvals will be deleted. Its meetings stay in Meetings.',
+    pickApprovers: 'Who approved in the meeting', memberAdd: 'Add', memberSearch: 'Search people…', memberEmpty: 'No one found',
   },
   'pt-BR': {
     history: 'Aprovações', register: 'Registrar aprovação', deliverable: 'Tela ou entregável', version: 'Versão',
@@ -20,6 +21,7 @@ const labels = {
     addMeeting: 'Ao salvar, a reunião também será adicionada à pasta selecionada.',
     meetingNote: 'Nota da reunião', saved: 'Aprovação registrada', imported: 'Aprovações importadas',
     deleteWithHistory: 'A pasta, suas pendências e seu histórico de aprovações serão apagados. As reuniões continuam em Reuniões.',
+    pickApprovers: 'Quem aprovou na reunião', memberAdd: 'Adicionar', memberSearch: 'Buscar participante…', memberEmpty: 'Ninguém encontrado',
   },
 }
 export function approvalLabels() { return labels[language() === 'pt-BR' ? 'pt-BR' : 'en'] }

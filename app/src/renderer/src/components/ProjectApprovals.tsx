@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Segment } from '../../../main/store'
 import type { Folder, LibrarySource } from '../../../shared/types'
 import type { Snapshot } from '../../../shared/snapshots'
@@ -11,6 +11,8 @@ import { InlineError } from './InlineError'
 import { Modal, ModalClose } from './Modal'
 import { SnapshotDialog, SnapshotImage } from './MeetingSnapshots'
 import { toasts } from './TrashToast'
+import { MemberSelector, type Member } from '@/components/ui/member-selector'
+import { avatarFor } from '@/lib/avatar'
 
 const field = 'w-full min-w-0 rounded-lg border border-line bg-[var(--control)] px-2.5 py-2 text-sm text-ink'
 const control = 'grid min-w-0 gap-1 text-xs text-muted'
@@ -91,6 +93,7 @@ function ApprovalEditor({ meetingId, onClose }: { meetingId: string; onClose: ()
   const [title, setTitle] = useState('')
   const [version, setVersion] = useState('')
   const [approvedBy, setApprovedBy] = useState('')
+  const [attendees, setAttendees] = useState<Member[]>([])
   const [query, setQuery] = useState('')
   const [atMs, setAtMs] = useState<number | null>(null)
   const [snapshotId, setSnapshotId] = useState('')
@@ -125,6 +128,23 @@ function ApprovalEditor({ meetingId, onClose }: { meetingId: string; onClose: ()
     })
     return () => { active = false }
   }, [meetingId, attempt])
+
+  useEffect(() => {
+    let active = true
+    void window.yogurt.meetings.get(meetingId).then(meeting => {
+      if (active && meeting) setAttendees(meeting.attendees.map(person => ({ id: person.name || person.email || '', name: person.name || person.email || '', email: person.email ?? undefined })))
+    }, () => {})
+    return () => { active = false }
+  }, [meetingId])
+
+  // Who can approve: the meeting's people plus anyone named as a speaker, each drawn locally
+  const people = useMemo(() => {
+    const byName = new Map<string, Member>()
+    for (const person of attendees) if (person.name.trim()) byName.set(person.name, person)
+    for (const line of lines) if (line.speaker?.trim() && !byName.has(line.speaker)) byName.set(line.speaker, { id: line.speaker, name: line.speaker })
+    return [...byName.values()].map(person => ({ ...person, avatar: avatarFor(person.name) }))
+  }, [attendees, lines])
+  const approverIds = splitNames(approvedBy).filter(name => people.some(person => person.id === name))
 
   useEffect(() => {
     if (!folder) return
@@ -184,6 +204,9 @@ function ApprovalEditor({ meetingId, onClose }: { meetingId: string; onClose: ()
         <input className={field} data-dialog-focus required readOnly={!!previous} maxLength={APPROVAL_LIMITS.title}
           value={title} onChange={e => setTitle(e.target.value)} />
       </label>
+      {!!people.length && <MemberSelector members={people} selected={approverIds} maxVisible={5} label={label.pickApprovers}
+        labels={{ add: label.memberAdd, search: label.memberSearch, empty: label.memberEmpty }}
+        onChange={ids => setApprovedBy(joinNames(ids).slice(0, APPROVAL_LIMITS.approvedBy))} />}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className={control}>{label.version}<input className={field} required maxLength={APPROVAL_LIMITS.version}
           value={version} onChange={e => setVersion(e.target.value)} /></label>
@@ -216,4 +239,12 @@ function ApprovalEditor({ meetingId, onClose }: { meetingId: string; onClose: ()
       <ModalClose type="button" disabled={busy || closing} className="workspace-button">{t('Cancel')}</ModalClose>
     </form>
   </Modal>
+}
+
+/** "Marina, Rafael e Paula" ↔ ['Marina', 'Rafael', 'Paula'], in the interface language */
+function joinNames(names: string[]): string {
+  return new Intl.ListFormat(language(), { type: 'conjunction' }).format(names)
+}
+function splitNames(text: string): string[] {
+  return text.split(/\s*,\s*|\s+(?:e|and|y|et|und)\s+/i).map(name => name.trim()).filter(Boolean)
 }
