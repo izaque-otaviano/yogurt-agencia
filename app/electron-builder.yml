@@ -109,8 +109,9 @@ win:
     # the tray's colour icons (tray.ts; @2x next to them), a Mac uses its template tray.png
     - { from: resources, to: ., filter: ["tray-color*.png", "tray-recording*.png"] }
   artifactName: Yogurt-Agencia-windows-${arch}.${ext}
-  # the program stays yogurt.exe: call detection knows its own process by that name (src/main/detect.ts)
-  executableName: yogurt
+  # yogurt-agencia.exe: it also names the per-user install folder (%LOCALAPPDATA%\Programs\yogurt-agencia), apart from
+  # the original Yogurt's; call detection knows its own process by this name (src/main/detect.ts)
+  executableName: yogurt-agencia
   # a release signs the DLLs and native modules too, not just the programs: with Windows Code Integrity on, an unsigned
   # whisper.dll or ggml.dll is blocked from loading and speech setup fails (#99)
   signExts: [".dll", ".node"]

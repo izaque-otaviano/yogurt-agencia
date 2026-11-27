@@ -101,11 +101,12 @@ jobs:
           # wherever the per-user installer puts it under Programs (its folder name follows electron-builder's rules)
           for i in $(seq 1 90); do
             # "|| true": not installed yet is a normal answer while the installer runs (bash -e -o pipefail)
-            exe=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -iname yogurt.exe 2>/dev/null | head -1 || true)
+            exe=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -iname yogurt-agencia.exe 2>/dev/null | head -1 || true)
             [ -n "$exe" ] && [ -f "$(dirname "$exe")/resources/bin/yogurt-audio.exe" ] && break; sleep 2
           done
           ls -la "$LOCALAPPDATA/Programs"
-          [ -n "$exe" ] || { echo "::error::the installer didn't put yogurt.exe under Programs"; exit 1; }
+          [ -n "$exe" ] || { echo "::error::the installer didn't put yogurt-agencia.exe under Programs"; exit 1; }
+          case "$exe" in *[Pp]rograms/yogurt-agencia/*) ;; *) echo "::error::installed in $exe, not Programs\\yogurt-agencia (the original Yogurt uses Programs\\yogurt)"; exit 1 ;; esac
           dir=$(dirname "$exe"); echo "installed in $dir"; ls -la "$dir" "$dir/resources/bin"
           echo "INSTALLED=$dir" >> "$GITHUB_ENV"
       - name: The installed helpers run
@@ -117,7 +118,7 @@ jobs:
           $dataDir = Join-Path $env:RUNNER_TEMP 'yogurt-profile'
           New-Item -ItemType Directory -Force $dataDir | Out-Null
           $env:YOGURT_USER_DATA = $dataDir
-          $p = Start-Process -FilePath (Join-Path $env:INSTALLED 'yogurt.exe') -PassThru
+          $p = Start-Process -FilePath (Join-Path $env:INSTALLED 'yogurt-agencia.exe') -PassThru
           Start-Sleep -Seconds 25
           if ($p.HasExited) { Get-Content "$dataDir\logs\main.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw "Yogurt Agencia quit during its first 25 seconds (code $($p.ExitCode))" }
           Write-Host 'still running after 25 s'
