@@ -452,14 +452,14 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             )}
 
           {!recording && !trashed && (
-            <AgencyDraftActions key={id} id={id} beforeUse={saveAll} showShortcuts={!!generation} disabled={!generation || !!generation.reason || !!m.stopSavePending}
+            <AgencyDraftActions key={`drafts-${id}`} id={id} beforeUse={saveAll} showShortcuts={!!generation} disabled={!generation || !!generation.reason || !!m.stopSavePending}
               workflows={workflows} failed={workflowsFailed} reload={reloadWorkflows}>
               {(hasTranscript || hasSummary) && <TaskSuggestionReview id={id} beforeUse={saveAll}
                 disabled={!hasTranscript || !!generation?.reason || !!m.stopSavePending} />}
               {(m.state === 'done' || m.state === 'stopped') && <RecordApproval id={id} disabled={!!m.stopSavePending || transcribing} />}
             </AgencyDraftActions>
           )}
-          {!trashed && <MeetingSnapshots key={id} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}
+          {!trashed && <MeetingSnapshots key={`snapshots-${id}`} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}
             capturing={recording && (window.yogurt.platform === 'darwin' || window.yogurt.fake)} canCapture={!m.paused && !finishing} />}
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>
             <div role="tablist" aria-label={t('Meeting view')} className="contents">
