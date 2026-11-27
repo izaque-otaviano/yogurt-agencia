@@ -1,8 +1,9 @@
 import { InlineError, ReadError } from '../components/InlineError'
+import { avatarFor } from '@/lib/avatar'
 import { transcriptionLabel } from '../../../shared/transcription'
 import { LoadingContent } from '../components/LoadingContent'
 import { StartRecording } from '../components/StartRecording'
-import { Mic, Search, SidebarToggle, Check, Circle, FileText, Users } from '../components/Icons'
+import { Mic, Search, SidebarToggle, Check, Circle, FileText } from '../components/Icons'
 import { createPortal } from 'react-dom'
 import { readAgendaOpen, saveAgendaOpen } from '../agenda'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
@@ -252,6 +253,8 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
   const minutes = (c.state === 'done' || c.state === 'stopped') && c.endedAt != null
     ? Math.max(1, Math.round((c.durationMs ?? (c.endedAt - c.startedAt)) / 60_000)) : null
   const initials = c.attendees[0]?.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase()
+  // up to two attendees, each as their own smiling avatar (drawn locally)
+  const faces = c.attendees.map(p => p.name?.trim() || p.email || '').filter(Boolean).slice(0, 2)
   const filed = c.folders?.map(folder => <button className="meeting-folder-pill" data-testid={loading ? undefined : "past-note-folder"} data-folder-color={folder.color} data-opens={!!openFolder && !loading} title={folder.name} key={folder.id} disabled={loading}
     onClick={e => { e.stopPropagation(); if (openFolder) openFolder(folder.id); else onOpen(c.id) }}>
     <span className="meeting-folder-dot" aria-hidden="true" /><span className="meeting-folder-name">{loading ? <span className="loading-bar" style={{ width: 46 }} /> : folder.name}</span>
@@ -273,7 +276,7 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
   }}>
     <button data-meeting-id={c.id} disabled={loading} onClick={() => onOpen(c.id)} aria-pressed={selected} className="native-meeting-link">
     <span className="meeting-content">
-    <span className={`meeting-identity ${recording ? 'recording' : ''}`} aria-hidden="true">{loading ? null : selected ? <Check size={16} data-testid="meeting-selected" /> : recording ? <Mic className="flex-none" size={16} /> : c.attendees.length > 1 ? <Users size={16} /> : initials || <FileText size={16} />}</span>
+    <span className={`meeting-identity ${recording ? 'recording' : ''}`} aria-hidden="true">{loading ? null : selected ? <Check size={16} data-testid="meeting-selected" /> : recording ? <Mic className="flex-none" size={16} /> : faces.length ? <span className="meeting-faces" data-count={faces.length}>{faces.map(name => <img key={name} src={avatarFor(name)} alt="" />)}</span> : initials || <FileText size={16} />}</span>
     <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : transcriptionLabel(c.transcriptionState) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>
     </span>
     </span>

@@ -111,3 +111,10 @@
 /* Sidebar icons: filled, in the row's ink */
 .workspace-nav svg, .workspace-search svg { color: var(--muted); }
 .workspace-nav[aria-current=page] svg { color: var(--accent); }
+
+/* Meeting rows: the attendees' avatars in place of the generic people icon */
+.meeting-identity:has(.meeting-faces) { background: transparent; border-color: transparent; width: 40px; }
+.meeting-faces { display: inline-flex; align-items: center; }
+.meeting-faces img { width: 28px; height: 28px; border-radius: 999px; background: var(--control); box-shadow: 0 0 0 2px var(--bg); }
+.meeting-faces img + img { margin-inline-start: -12px; }
+.meeting-faces[data-count="1"] img { width: 30px; height: 30px; }
