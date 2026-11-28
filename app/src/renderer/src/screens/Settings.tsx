@@ -10,6 +10,7 @@ import type { Access, AppVisibility, McpStatus, PermissionKind, PermissionStatus
 import { notesDownloadText, notesUpgradeSize } from '../notesSetup'
 import { permissionCopy } from '../permissionCopy'
 import { LOCALES, t } from '../../../shared/i18n'
+import { projectRepository } from '../../../shared/project'
 import { onMac, osWords } from '../keys'
 import { applyLanguage } from '../i18n'
 import { projectLabels } from '../projectLabels'
@@ -157,6 +158,8 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
         <div className="settings-content">
           <h1 data-testid="settings-heading" className="settings-heading">{t('Settings')}</h1>
 
+          <Updates />
+
           <AccountSettings />
 
           <h2 id="settings-ai-models" className="settings-section-heading">Modelos de IA</h2>
@@ -291,7 +294,6 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
 
           <PhoneSettings />
 
-          <Updates />
           <AboutYogurt />
 
           <h2 className="settings-section-heading">{t('Keyboard shortcuts')}</h2>
@@ -608,6 +610,8 @@ function Updates() {
             <button data-testid="updates-restart" onClick={restart} className="workspace-button settings-action primary">{t('Restart Yogurt')}</button>}
           {status?.available && status.state !== 'ready' && status.state !== 'download' &&
             <button data-testid="updates-check" disabled={status.state === 'checking' || status.state === 'downloading'} onClick={() => void window.yogurt.updates.check()} className="workspace-button settings-action">{t('Check now')}</button>}
+          {status && !status.available && window.yogurt.platform === 'win32' &&
+            <a href={projectRepository + '/releases/latest'} target="_blank" rel="noopener noreferrer" className="workspace-button settings-action">{t('View on GitHub')}</a>}
         </div>
       </div></LoadingContent>
     </>
