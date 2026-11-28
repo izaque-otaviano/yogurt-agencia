@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AiView } from '../../../main/cloudAi/ipc'
-import { GROQ, keyIdOf, sharedProvider, type AiTask } from '../../../shared/aiProviders'
+import { GROQ, keyIdOf, providerNameOf, sharedProvider, xaiPairing, type AiTask } from '../../../shared/aiProviders'
 import type { SetupState } from '../../../shared/types'
 
 /**
@@ -26,7 +26,7 @@ export function aiLines(view: AiView, setup: SetupState | undefined): Line[] {
       if (setup?.phase === 'checking') return { task, label, value: 'Local · preparando…', ready: false, busy: true }
       return { task, label, value: 'Nenhuma pronta', ready: false }
     }
-    const name = c.kind === 'groq' ? GROQ.name : view.settings.custom.find(p => p.id === c.providerId)?.name ?? 'API'
+    const name = providerNameOf(view.settings, c)
     const hasKey = !!view.keys[keyIdOf(c)!]
     return hasKey ? { task, label, value: `${name} · ${shortModel(c.model)}`, full: `${name} · ${c.model}`, ready: true } : { task, label, value: `${name} sem chave`, ready: false }
   })
@@ -36,6 +36,8 @@ export function aiLines(view: AiView, setup: SetupState | undefined): Line[] {
 export function cardLines(view: AiView, setup: SetupState | undefined): Line[] {
   const lines = aiLines(view, setup)
   const one = sharedProvider(view.settings)
+  // Grok summarises only: the transcription line says who does the audio (here or Groq), the summary line Grok
+  if (xaiPairing(view.settings)) return lines.map(l => l.task === 'summary' && l.ready ? { ...l, full: `${l.full ?? l.value} · só resumo (o xAI não transcreve áudio)` } : l)
   if (!one || !lines.every(l => l.ready)) return lines
   const name = one === 'local' ? 'Local' : one === GROQ.id ? GROQ.name : view.settings.custom.find(p => p.id === one)?.name ?? 'API'
   return [{ task: 'summary', label: 'Transcrição e resumo', value: name, full: lines.map(l => `${l.label}: ${l.full ?? l.value}`).join(' · '), ready: true }]

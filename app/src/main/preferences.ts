@@ -1,6 +1,7 @@
 import { BrowserWindow, ipcMain, nativeTheme } from 'electron'
 import { includesRecordingCredit, loadSettings, localeOf, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, visibilityOf, summaryLanguageSetting } from './settings'
 import { systemLocale } from './locale'
+import { REMINDER_MINUTES, reminderMinutes } from './meetingReminders'
 import { PERMISSION_KINDS, type PermissionKind, type Permissions } from './permissions'
 import { firstRunPlan, missing, nudge } from '../shared/onboarding'
 import type { OnboardingPlan } from '../shared/types'
@@ -97,6 +98,12 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
   ipcMain.handle('settings:recording-reminder', (_e, on: unknown) => {
     if (typeof on !== 'boolean') return
     updateSettings(d.file, { recordingReminder: on ? undefined : false })
+  })
+  // Yogurt Agência: the notification before a meeting (meetingReminders.ts)
+  ipcMain.handle('settings:meeting-reminder', () => reminderMinutes(loadSettings(d.file)))
+  ipcMain.handle('settings:set-meeting-reminder', (_e, minutes: unknown) => {
+    if ((REMINDER_MINUTES as readonly unknown[]).includes(minutes)) updateSettings(d.file, { meetingReminderMinutes: minutes === 1 ? undefined : minutes as number })
+    return reminderMinutes(loadSettings(d.file))
   })
   ipcMain.handle('settings:recording-credit', (_e, on: unknown) => {
     if (typeof on === 'boolean') updateSettings(d.file, { includeRecordingCredit: on ? undefined : false })

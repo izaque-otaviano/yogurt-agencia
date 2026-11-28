@@ -9,7 +9,7 @@ import type { RawEvent } from '../calendarLink/ics'
 import type { CalendarSource } from '../calendar'
 import { Drive } from './drive'
 import { KEYRING, newDataKey, ready as cryptoReady, unwrapDataKey, wrapDataKey } from './envelope'
-import { googleEvents, type GoogleEvent } from './googleCalendar'
+import { GoogleCalendarError, googleCalendarList, googleEvents, type GoogleCalendar, type GoogleEvent, type GoogleListError } from './googleCalendar'
 import { refresh, revoke, signIn, SignInError, type GoogleClient, type Tokens } from './googleAuth'
 import { formatRecoveryKey, newRecoveryKey, parseRecoveryKey } from './recoveryKey'
 
@@ -35,6 +35,8 @@ export function createAccount(d: {
   changed: () => void
   fetcher?: typeof fetch
   now?: () => number
+  /** Google calendars unticked at Google that the person turned on in Settings (settings.shownCalendarIds) */
+  shownCalendars?: () => string[]
 }) {
   const now = d.now ?? Date.now
   const fetcher = d.fetcher ?? fetch
@@ -69,7 +71,30 @@ export function createAccount(d: {
     return { status: 'ready', email: s.email, syncedAt: s.syncedAt ?? null }
   }
 
-  let calendarCache: { at: number; from: number; to: number; events: GoogleEvent[] } | null = null
+  let calendarCache: { at: number; from: number; to: number; ids: string; events: GoogleEvent[] } | null = null
+  let listCache: { at: number; email: string; calendars: GoogleCalendar[] } | null = null
+  let listError: GoogleListError | null = null
+  /** what stopped the list: no internet, the access gone (signed out at Google, or the token refused), or Google said no */
+  const classify = (e: unknown): GoogleListError =>
+    e instanceof GoogleCalendarError ? e.kind : e instanceof SignInError || (e instanceof Error && /signed out/.test(e.message)) ? 'expired'
+      : e instanceof TypeError || (e instanceof Error && /fetch|network|ENOTFOUND|ECONN|ETIMEDOUT|abort/i.test(e.message)) ? 'offline' : 'failed'
+  /** the account's calendars, read again once older than maxAge; the last list (or null) when Google can't be reached */
+  async function googleCalendars(s: Stored, maxAge = 5 * 60_000): Promise<GoogleCalendar[] | null> {
+    const c = listCache
+    if (c && c.email === s.email && now() - c.at < maxAge) return c.calendars
+    try {
+      const calendars = await googleCalendarList(accessToken, fetcher)
+      listCache = { at: now(), email: s.email, calendars }
+      listError = null
+      return calendars
+    } catch (e) {
+      listError = classify(e)
+      console.warn(`GOOGLE calendar list unavailable: ${listError}`)
+      return c && c.email === s.email ? c.calendars : null
+    }
+  }
+  /** each Google calendar's id among Yogurt's calendars; google:<email> alone is the whole account (older settings) */
+  const sourceId = (email: string, calendarId: string) => `google:${email}:${calendarId}`
 
   return {
     status,
@@ -88,7 +113,7 @@ export function createAccount(d: {
       try { t = await signIn({ client: d.client, openExternal: d.openExternal, fetcher, now }) } catch (e) {
         return { ok: false, error: e instanceof SignInError ? e.reason : 'offline' }
       }
-      tokens = t
+      tokens = t; listCache = null; listError = null; calendarCache = null
       write({ email: t.email, tokens: d.seal(JSON.stringify(t)) })
       try {
         await cryptoReady()
@@ -132,37 +157,52 @@ export function createAccount(d: {
     async signOut(): Promise<void> {
       const s = read()
       if (s) { try { await revoke(loadTokens(s), fetcher) } catch { /* offline: the local copy goes anyway */ } }
-      tokens = null; calendarCache = null
+      tokens = null; calendarCache = null; listCache = null; listError = null
       write(null)
     },
 
-    /** Google Calendar as a calendar source next to the Mac's and the links (calendar.ts) */
+    /** Google Calendar as a calendar source next to the Mac's and the links (calendar.ts): one per calendar on the account */
     calendar: {
       status: (): 'granted' | 'notDetermined' => (read() ? 'granted' : 'notDetermined'),
+      /** why the account's calendars couldn't be listed last time (null: they could, or no account) */
+      error: (): GoogleListError | null => listError,
       async calendars(): Promise<CalendarSource[]> {
         const s = read()
-        return s ? [{ id: `google:${s.email}`, name: `Google · ${s.email}`, source: 'Google' }] : []
+        if (!s) return []
+        // Settings reads the list again when it opens (a calendar added at Google shows up), at most once a minute
+        const list = await googleCalendars(s, 60_000)
+        // Google can't be reached and nothing is known yet: the account as one calendar, so it can still be turned off
+        if (!list) return [{ id: `google:${s.email}`, name: `Google · ${s.email}`, source: 'Google' }]
+        return list.map(c => ({ id: sourceId(s.email, c.id), name: c.name, source: `Google · ${s.email}`, ...(c.color ? { color: c.color } : {}), ...(c.selected ? {} : { defaultHidden: true }) }))
       },
       async events(fromMs: number, toMs: number, unavailable?: string[], hidden: string[] = []): Promise<RawEvent[]> {
         const s = read()
         if (!s || hidden.includes(`google:${s.email}`)) return []
+        const shown = d.shownCalendars?.() ?? []
+        const list = await googleCalendars(s)
+        const chosen = list?.filter(c => {
+          const id = sourceId(s.email, c.id)
+          return !hidden.includes(id) && (c.selected || shown.includes(id))
+        })
+        const ids = chosen ? chosen.map(c => c.id).sort().join('\n') : null
         let events: GoogleEvent[]
         const c = calendarCache
-        if (c && now() - c.at < 5 * 60_000 && c.from <= fromMs && c.to >= toMs) events = c.events
+        if (c && (ids === null || c.ids === ids) && now() - c.at < 5 * 60_000 && c.from <= fromMs && c.to >= toMs) events = c.events
+        else if (!chosen) { unavailable?.push('Google'); events = c?.events ?? [] }
         else {
           try {
             // a week either side, so scrolling the agenda doesn't ask Google again each time
             const from = fromMs - 7 * 86_400_000, to = toMs + 7 * 86_400_000
-            events = await googleEvents(accessToken, from, to, fetcher)
-            calendarCache = { at: now(), from, to, events }
-          } catch { unavailable?.push('Google'); events = c?.events ?? [] }
+            events = await googleEvents(accessToken, from, to, fetcher, chosen)
+            calendarCache = { at: now(), from, to, ids: ids!, events }
+          } catch { unavailable?.push('Google'); events = c && c.ids === ids ? c.events : [] }
         }
         return events.filter(e => !e.allDay && e.end > fromMs && e.start < toMs).map(e => ({
           id: `google:${e.calendarId}:${e.id}`, externalId: e.id, title: e.title,
           start: new Date(e.start).toISOString(), end: new Date(e.end).toISOString(),
           attendees: e.attendees.map(a => ({ name: a.name || null, email: a.email })),
-          url: e.meetUrl, location: null, notes: null,
-          calendarId: `google:${s.email}`, calendar: e.calendarName, calendarSource: 'Google', me: s.email,
+          url: e.meetUrl, location: null, notes: null, ...(e.declined ? { declined: true } : {}),
+          calendarId: sourceId(s.email, e.calendarId), calendar: e.calendarName, calendarSource: 'Google', me: s.email,
         }))
       },
     },

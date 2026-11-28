@@ -5,6 +5,7 @@ import { Loading } from './Loading'
 import { LoadingContent } from './LoadingContent'
 import { CalendarLinkForm } from './CalendarLinkForm'
 import { moreItems, t } from '../../../shared/i18n'
+import { calendarLabels } from '../calendarLabels'
 
 let expanded = false
 
@@ -80,6 +81,10 @@ export function CalendarSettings({ connect = false }: { connect?: boolean } = {}
             <button className="workspace-button" onClick={() => { if (readFailed) reload(); else void window.yogurt.calendar.connect().then(reload) }}>{readFailed ? t('Try again') : t('Connect calendar')}</button>
           </div>}
           {!link && sys === 'granted' && !view.calendars.some((c) => !c.link) && <p className="settings-row settings-description">{t('No calendars found on this Mac.')}</p>}
+          {view.googleError && <div className="settings-row" data-testid="calendar-google-error">
+            <p role="alert" className="settings-description settings-row-copy text-danger">{calendarLabels().errors[view.googleError]}</p>
+            {view.googleError !== 'expired' && <button className="workspace-button" onClick={reload}>{t('Try again')}</button>}
+          </div>}
           {view.calendars.map((c) => <label key={c.id} data-testid="calendar-choice" className="settings-row settings-calendar-choice">
             <span className="settings-calendar-dot" style={{ backgroundColor: c.color }} aria-hidden="true" />
             <span className="settings-row-copy"><span className="settings-label">{c.name}</span><span className="settings-description block">{c.source}</span></span>

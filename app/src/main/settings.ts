@@ -52,6 +52,10 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   mic?: string
   /** Calendars excluded from Yogurt's agenda and meeting detection. Others stay visible. */
   hiddenCalendarIds?: string[]
+  /** Yogurt Agência: calendars off by default (Google calendars unticked at Google) that the person turned on in Settings */
+  shownCalendarIds?: string[]
+  /** Yogurt Agência: a notification this many minutes before a meeting (0, 1, 5 or 10); 1 when left out, 0 is off (meetingReminders.ts) */
+  meetingReminderMinutes?: number
   /** Hide events without a call link; off unless enabled. */
   hideEventsWithoutCallLink?: boolean
   /** names, products and acronyms to spell right in transcripts and notes (shared/jargon.ts) */

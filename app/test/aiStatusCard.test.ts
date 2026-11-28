@@ -35,3 +35,14 @@ describe('one provider for everything', () => {
     expect(cardLines(view({ settings: { ...DEFAULT_AI, summary: { kind: 'groq', model: 's' } }, keys: { groq: 'x' } }), undefined)).toHaveLength(2)
   })
 })
+
+describe('xAI (Grok) in the sidebar card', () => {
+  it('two lines: the transcription where it is done, Grok for summaries only', async () => {
+    const { cardLines } = await import('../src/renderer/src/components/AiStatusCard')
+    const view = { settings: { transcription: { kind: 'local' as const }, summary: { kind: 'xai' as const, model: 'grok-3-mini' }, custom: [] }, keys: { xai: 'xai-…1234' },
+      local: { asr: [{ id: 'w', name: 'Whisper Small', bytes: 1, selected: true, installed: true, recommended: true }], llm: [] }, firstRun: false }
+    const lines = cardLines(view as never, undefined)
+    expect(lines.map(l => l.value)).toEqual(['Local · Whisper Small', 'xAI (Grok) · grok-3-mini'])
+    expect(lines[1].full).toContain('só resumo')
+  })
+})

@@ -318,7 +318,9 @@ export type YogurtApi = {
   }
   calendar: {
     /** status: any calendar at all; systemStatus: the Mac's own calendars, apart from calendar links. link: a calendar link (removable) */
-    list(): Promise<{ status: CalendarStatus; systemStatus?: CalendarStatus; calendars: (CalendarSource & { enabled: boolean; link?: boolean })[]; hideEventsWithoutCallLink: boolean }>
+    list(): Promise<{ status: CalendarStatus; systemStatus?: CalendarStatus; calendars: (CalendarSource & { enabled: boolean; link?: boolean })[]; hideEventsWithoutCallLink: boolean
+      /** Yogurt Agência: the Google account's calendar list couldn't be read (offline, access expired or not granted) */
+      googleError?: import('../main/cloud/googleCalendar').GoogleListError }>
     setEnabled(id: string, enabled: boolean): Promise<boolean>
     setHideWithoutLink(hide: boolean): Promise<boolean>
     onChange(cb: () => void): () => void
@@ -366,6 +368,9 @@ export type YogurtApi = {
     setAppVisibility(choice: AppVisibility): Promise<void>
     setStopWhenCallEnds(on: boolean): Promise<void>
     setRecordingReminder(on: boolean): Promise<void>
+    /** Yogurt Agência: minutes before a meeting for its notification (0 off, 1, 5 or 10); gives back the one saved */
+    meetingReminder(): Promise<number>
+    setMeetingReminder(minutes: number): Promise<number>
     setIncludeRecordingCredit(on: boolean): Promise<void>
     setKeepRecordings(on: boolean): Promise<void>
     /** saves the whole list; gives back what was kept */

@@ -13,12 +13,26 @@ export const GROQ = {
   maxUploadBytes: 24 * 1024 * 1024,
 } as const
 
+/**
+ * xAI (Grok): OpenAI-compatible chat only. It has no /audio/transcriptions, so it is never offered for transcription:
+ * with Grok summaries, the audio is transcribed here (Local) or by Groq. The models are suggestions, not a promise:
+ * the key's own /models list and the test button say what it can use.
+ */
+export const XAI = {
+  id: 'xai', name: 'xAI (Grok)', baseUrl: 'https://api.x.ai/v1',
+  models: { summary: ['grok-3-mini', 'grok-3'] },
+} as const
+
+/** The jobs a built-in provider can do (a custom provider: both, as far as Yogurt knows; its test says) */
+export const providerTasks = (kind: AiChoice['kind']): readonly AiTask[] => (kind === 'xai' ? ['summary'] : ['transcription', 'summary'])
+
 /** A provider the person added: any API that follows OpenAI's (chat/completions, audio/transcriptions) */
 export type CustomProvider = { id: string; name: string; baseUrl: string }
 
 export type AiChoice =
   | { kind: 'local' }
   | { kind: 'groq'; model: string }
+  | { kind: 'xai'; model: string }
   | { kind: 'custom'; providerId: string; model: string }
 
 export type AiSettings = { transcription: AiChoice; summary: AiChoice; custom: CustomProvider[] }
@@ -30,18 +44,30 @@ export function aiSettings(raw: unknown): AiSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<AiSettings>
   const custom = Array.isArray(r.custom) ? r.custom.filter((p): p is CustomProvider =>
     !!p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.baseUrl === 'string') : []
-  const choice = (c: unknown): AiChoice => {
+  const choice = (c: unknown, task: AiTask): AiChoice => {
     const x = c as AiChoice | undefined
     if (x?.kind === 'groq' && typeof x.model === 'string' && x.model) return { kind: 'groq', model: x.model }
+    // xAI transcribes nothing: a saved transcription choice of it (by hand, or an older copy) is local
+    if (x?.kind === 'xai' && typeof x.model === 'string' && x.model && task === 'summary') return { kind: 'xai', model: x.model }
     if (x?.kind === 'custom' && typeof x.model === 'string' && x.model && custom.some(p => p.id === x.providerId)) return { kind: 'custom', providerId: x.providerId, model: x.model }
     return { kind: 'local' }
   }
-  return { transcription: choice(r.transcription), summary: choice(r.summary), custom }
+  return { transcription: choice(r.transcription, 'transcription'), summary: choice(r.summary, 'summary'), custom }
 }
 
 export const isCloud = (c: AiChoice): c is Exclude<AiChoice, { kind: 'local' }> => c.kind !== 'local'
-/** The key a choice needs: Groq's one key serves both jobs; each custom provider has its own */
-export const keyIdOf = (c: AiChoice): string | null => (c.kind === 'groq' ? GROQ.id : c.kind === 'custom' ? c.providerId : null)
+/** The key a choice needs: Groq's one key serves both jobs; xAI has its own; each custom provider has its own */
+export const keyIdOf = (c: AiChoice): string | null => (c.kind === 'groq' ? GROQ.id : c.kind === 'xai' ? XAI.id : c.kind === 'custom' ? c.providerId : null)
+
+/** The name to show for a choice's provider */
+export function providerNameOf(ai: Pick<AiSettings, 'custom'>, c: AiChoice): string {
+  return c.kind === 'local' ? 'Local' : c.kind === 'groq' ? GROQ.name : c.kind === 'xai' ? XAI.name : ai.custom.find(p => p.id === c.providerId)?.name ?? 'API'
+}
+
+/** Grok summaries with transcription here or at Groq: the "one provider" screen's xAI choice (it can't do both) */
+export function xaiPairing(ai: AiSettings): 'local' | 'groq' | null {
+  return ai.summary.kind === 'xai' && (ai.transcription.kind === 'local' || ai.transcription.kind === 'groq') ? ai.transcription.kind : null
+}
 
 /** What leaves this computer, in words, for the screen */
 export function whatIsSent(task: AiTask, c: AiChoice, providerName: string): string {
@@ -51,7 +77,7 @@ export function whatIsSent(task: AiTask, c: AiChoice, providerName: string): str
     : `O texto da reunião (transcrição e suas notas) vai para ${providerName} para gerar o resumo e os textos que você pedir.`
 }
 
-/** One provider for everything: 'local', 'groq' or a custom provider id; null when the jobs are mixed */
+/** One provider for everything: 'local', 'groq' or a custom provider id; null when the jobs are mixed (always with xAI) */
 export function sharedProvider(ai: AiSettings): string | null {
   const a = ai.transcription, b = ai.summary
   if (a.kind === 'local' && b.kind === 'local') return 'local'
