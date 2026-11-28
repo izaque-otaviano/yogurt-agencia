@@ -45,6 +45,8 @@ db.close()
 const shot = async (name) => { await page.waitForTimeout(700); await page.screenshot({ path: join(out, `${name}.png`) }); console.log('  ok', name) }
 const step = async (name, f) => { try { await f(); await shot(name) } catch (e) { console.log('  FAIL', name, e.message.split('\n')[0]) } }
 const side = (label) => page.locator('.workspace').getByText(label, { exact: true }).first().click()
+const THEME = process.env.THEME ?? 'light'
+await page.emulateMedia({ colorScheme: THEME })
 
 await step('01-home', async () => {})
 await step('02-favoritos', () => side('Favoritos'))
@@ -60,7 +62,10 @@ await page.keyboard.press('Escape')
 await step('10-gerar-texto', async () => { await page.getByTestId('agency-generate').click() })
 await step('11-receitas', async () => { await page.getByTestId('agency-manage').click(); await page.getByTestId('workflow-library').waitFor() })
 await page.keyboard.press('Escape')
-await step('12-ajustes', () => side('Ajustes').catch(() => page.keyboard.press('Control+,')))
+await step('12-ajustes', () => page.evaluate(() => window.yogurt.nav.go('/settings')).then(() => page.waitForTimeout(500)))
+await step('12b-conexoes', () => side('Conexões'))
+await step('12c-receitas', () => side('Receitas'))
+await step('12d-perguntar', () => side('Perguntar'))
 await step('13-meu-contexto', () => page.getByText('Meu contexto', { exact: true }).first().scrollIntoViewIfNeeded())
 await step('14-lembrete', () => page.getByText(/Avisar antes das reuniões/).first().scrollIntoViewIfNeeded())
 await step('15-modelos-ia', () => page.locator('#settings-ai-models').scrollIntoViewIfNeeded())
