@@ -22,3 +22,16 @@ describe('the sidebar card says which AI does each job', () => {
     expect(aiLines({ ...groq, keys: { groq: 'gsk_…1234' } }, undefined)[1]).toMatchObject({ value: 'Groq · gpt-oss-20b', ready: true })
   })
 })
+
+import { cardLines } from '../src/renderer/src/components/AiStatusCard'
+describe('one provider for everything', () => {
+  it('shows one line when both jobs use the same ready provider', () => {
+    const groq = view({ settings: { ...DEFAULT_AI, transcription: { kind: 'groq', model: 'whisper-large-v3-turbo' }, summary: { kind: 'groq', model: 'openai/gpt-oss-20b' } }, keys: { groq: 'gsk_…1' } })
+    expect(cardLines(groq, undefined)).toEqual([expect.objectContaining({ label: 'Transcrição e resumo', value: 'Groq', ready: true })])
+    expect(cardLines(view(), undefined)).toEqual([expect.objectContaining({ label: 'Transcrição e resumo', value: 'Local' })])
+  })
+  it('keeps two lines when something is missing or the jobs are mixed', () => {
+    expect(cardLines(view({ settings: { ...DEFAULT_AI, transcription: { kind: 'groq', model: 'w' }, summary: { kind: 'groq', model: 's' } } }), undefined)).toHaveLength(2)
+    expect(cardLines(view({ settings: { ...DEFAULT_AI, summary: { kind: 'groq', model: 's' } }, keys: { groq: 'x' } }), undefined)).toHaveLength(2)
+  })
+})

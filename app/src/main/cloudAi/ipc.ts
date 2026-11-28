@@ -56,6 +56,16 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
     if (localNess(ai) !== localNess(next) && (s.aiChosen || s.introSeen)) void d.setup().reload()
     return view()
   })
+  /** one provider for everything: both jobs change together, so setup runs once with both */
+  ipcMain.handle('ai:set-both', async (_e, transcription: unknown, summary: unknown) => {
+    const ai = read(), t = valid(transcription, ai), sm = valid(summary, ai)
+    if (!t || !sm) return view()
+    const next = { ...ai, transcription: t, summary: sm }
+    save(next)
+    const s = loadSettings(d.file)
+    if (localNess(ai) !== localNess(next) && (s.aiChosen || s.introSeen)) void d.setup().reload()
+    return view()
+  })
   /** the first run: both choices at once, before any model downloads */
   ipcMain.handle('ai:first-run', async (_e, choices: unknown) => {
     const ai = read(), x = (choices ?? {}) as Record<string, unknown>

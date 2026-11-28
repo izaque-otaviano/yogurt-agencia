@@ -107,9 +107,9 @@ const since = () => seen.length
   console.log('2) Tudo pela Groq com uma única chave')
   const { app, page, profile } = await launch()
   await page.evaluate(async () => {
+    // "one provider for everything": both jobs in one change
     await window.yogurt.ai.saveKey('groq', 'gsk_teste_123456789')
-    await window.yogurt.ai.setChoice('transcription', { kind: 'groq', model: 'whisper-large-v3-turbo' })
-    await window.yogurt.ai.setChoice('summary', { kind: 'groq', model: 'openai/gpt-oss-20b' })
+    await window.yogurt.ai.setBoth({ kind: 'groq', model: 'whisper-large-v3-turbo' }, { kind: 'groq', model: 'openai/gpt-oss-20b' })
   })
   const test = await page.evaluate(() => Promise.all([window.yogurt.ai.test('transcription', 'groq', 'whisper-large-v3-turbo'), window.yogurt.ai.test('summary', 'groq', 'openai/gpt-oss-20b')]))
   check('testar conexão valida chave, modelo e recurso nas duas funções', test.every(t => t.ok), test.map(t => t.checked.map(c => c.what).join('+')).join(' / '))

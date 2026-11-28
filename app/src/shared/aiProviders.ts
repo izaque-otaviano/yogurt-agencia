@@ -50,3 +50,12 @@ export function whatIsSent(task: AiTask, c: AiChoice, providerName: string): str
     ? `O áudio gravado de cada reunião vai para ${providerName} depois que ela termina, para virar texto.`
     : `O texto da reunião (transcrição e suas notas) vai para ${providerName} para gerar o resumo e os textos que você pedir.`
 }
+
+/** One provider for everything: 'local', 'groq' or a custom provider id; null when the jobs are mixed */
+export function sharedProvider(ai: AiSettings): string | null {
+  const a = ai.transcription, b = ai.summary
+  if (a.kind === 'local' && b.kind === 'local') return 'local'
+  if (a.kind === 'groq' && b.kind === 'groq') return GROQ.id
+  if (a.kind === 'custom' && b.kind === 'custom' && a.providerId === b.providerId) return a.providerId
+  return null
+}

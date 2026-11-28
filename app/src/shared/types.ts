@@ -288,6 +288,8 @@ export type YogurtApi = {
   ai: {
     get(): Promise<import('../main/cloudAi/ipc').AiView>
     setChoice(task: import('./aiProviders').AiTask, choice: import('./aiProviders').AiChoice): Promise<import('../main/cloudAi/ipc').AiView>
+    /** one provider for everything: both jobs at once */
+    setBoth(transcription: import('./aiProviders').AiChoice, summary: import('./aiProviders').AiChoice): Promise<import('../main/cloudAi/ipc').AiView>
     /** the first run's answer: both jobs at once; starts the downloads a local job needs */
     firstRun(choices: { transcription: import('./aiProviders').AiChoice; summary: import('./aiProviders').AiChoice }): Promise<import('../main/cloudAi/ipc').AiView>
     saveKey(provider: string, key: string): Promise<import('../main/cloudAi/ipc').AiView>

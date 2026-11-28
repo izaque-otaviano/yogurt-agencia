@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AiView } from '../../../main/cloudAi/ipc'
-import { GROQ, keyIdOf, type AiTask } from '../../../shared/aiProviders'
+import { GROQ, keyIdOf, sharedProvider, type AiTask } from '../../../shared/aiProviders'
 import type { SetupState } from '../../../shared/types'
 
 /**
@@ -32,6 +32,15 @@ export function aiLines(view: AiView, setup: SetupState | undefined): Line[] {
   })
 }
 
+/** One provider doing both jobs, all ready: a single line ("Groq · transcrição e resumo"), the models in its tooltip */
+export function cardLines(view: AiView, setup: SetupState | undefined): Line[] {
+  const lines = aiLines(view, setup)
+  const one = sharedProvider(view.settings)
+  if (!one || !lines.every(l => l.ready)) return lines
+  const name = one === 'local' ? 'Local' : one === GROQ.id ? GROQ.name : view.settings.custom.find(p => p.id === one)?.name ?? 'API'
+  return [{ task: 'summary', label: 'Transcrição e resumo', value: name, full: lines.map(l => `${l.label}: ${l.full ?? l.value}`).join(' · '), ready: true }]
+}
+
 export function AiStatusCard({ go }: { go: (route: string) => void }) {
   const [view, setView] = useState<AiView>()
   const [setup, setSetup] = useState<SetupState>()
@@ -51,7 +60,7 @@ export function AiStatusCard({ go }: { go: (route: string) => void }) {
     return () => { offAi(); offSetup() }
   }, [])
   if (!view) return null
-  const lines = aiLines(view, setup)
+  const lines = cardLines(view, setup)
   const missing = lines.some(l => !l.ready && !l.busy)
   return <button type="button" data-testid="ai-status" className={`ai-status no-drag${missing ? ' ai-status-missing' : ''}`}
     onClick={() => go('/settings/ai-models')} aria-label={`Modelos de IA. ${lines.map(l => `${l.label}: ${l.value}`).join('. ')}`}>
