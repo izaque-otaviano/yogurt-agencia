@@ -85,8 +85,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   ]
   const folder = route.startsWith('/folder/') ? folders?.find((s) => route === `/folder/${s.id}`) : undefined
   const current = links.find((link) => link.route === section) ?? (route.startsWith('/folder/') ? { label: folder?.name ?? t('Folder') } : undefined)
-  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route.startsWith('/settings') ? t('Settings') : route === '/trash' ? t('Trash') : current?.label ?? shellLabels().home
-  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route.startsWith('/settings') ? t('Settings') : route === '/connections' ? settingsLabels().connections : route === '/trash' ? t('Trash') : current?.label ?? t('Meetings')
+  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route.startsWith('/settings') ? t('Settings') : route === '/connections' ? settingsLabels().connections : route === '/trash' ? t('Trash') : current?.label ?? shellLabels().home
   const nav = (link: typeof links[number]) => <button key={link.route} data-testid={link.testId}
     data-sidebar="menu-button" aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
     <link.Icon size={18} aria-hidden="true" /><span>{link.label}</span>

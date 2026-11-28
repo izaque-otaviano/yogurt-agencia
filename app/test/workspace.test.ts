@@ -4,10 +4,8 @@ import { shiftDay, stepAgendaDay, weekDates, eventPhase } from '../src/renderer/
 
 describe('workspace routes', () => {
   it('accepts only local destinations and meeting IDs', () => {
-    for (const route of ['', '/meetings', '/chat', '/trash', '/settings', '/settings/calendar', '/settings/recordings', '/settings/notes-model', '/note/a-123', '/chat/c-123', '/folder/b-456', '/favorites', '/people', '/people/ZW1haWw6YW5uQGFjbWUuY29t', '/companies', '/companies/acme.com.br', '/recipes']) expect(isAppRoute(route)).toBe(true)
-    for (const route of [null, 1, '/note/', '/note/../secrets', '/note/a?x=1', '/folder/', '/folder/../x', '/folders', '/settings/unknown', 'https://example.com', '/other', '/people/', '/people/a/b', '/companies/acme', '/companies/../x', '/companies/Acme.com', '/recipes/', '/recipes/x', '/recipe']) expect(isAppRoute(route)).toBe(false)
-    for (const route of ['', '/meetings', '/chat', '/trash', '/settings', '/settings/account', '/settings/calendar', '/settings/recordings', '/settings/notes-model', '/settings/ai-models', '/connections', '/note/a-123', '/chat/c-123', '/folder/b-456', '/favorites', '/people', '/people/ZW1haWw6YW5uQGFjbWUuY29t', '/companies', '/companies/acme.com.br']) expect(isAppRoute(route)).toBe(true)
-    for (const route of [null, 1, '/note/', '/note/../secrets', '/note/a?x=1', '/folder/', '/folder/../x', '/folders', '/settings/unknown', '/connections/x', '/connection', 'https://example.com', '/other', '/people/', '/people/a/b', '/companies/acme', '/companies/../x', '/companies/Acme.com']) expect(isAppRoute(route)).toBe(false)
+    for (const route of ['', '/meetings', '/chat', '/trash', '/settings', '/settings/calendar', '/settings/recordings', '/settings/notes-model', '/note/a-123', '/chat/c-123', '/folder/b-456', '/favorites', '/people', '/people/ZW1haWw6YW5uQGFjbWUuY29t', '/companies', '/companies/acme.com.br', '/recipes', '/settings/account', '/settings/ai-models', '/connections']) expect(isAppRoute(route)).toBe(true)
+    for (const route of [null, 1, '/note/', '/note/../secrets', '/note/a?x=1', '/folder/', '/folder/../x', '/folders', '/settings/unknown', 'https://example.com', '/other', '/people/', '/people/a/b', '/companies/acme', '/companies/../x', '/companies/Acme.com', '/recipes/', '/recipes/x', '/recipe', '/connections/x', '/connection']) expect(isAppRoute(route)).toBe(false)
   })
 })
 describe('agenda dates', () => {

@@ -9,10 +9,6 @@
   "{name} removed from meeting": "{name} poistettiin kokouksesta",
   "Record": "Tallenna",
   "Search meetings": "Hae kokouksia",
-  "About Goma": "Tietoja Gomaista",
-  "Like Goma? Sharing it or starring it on GitHub helps us keep building it.": "Pidätkö Gomaista? Kun jaat sen tai annat sille tähden GitHubissa, autat meitä jatkamaan sen kehittämistä.",
-  "Copy link": "Kopioi linkki",
-
   "Share": "Jaa",
   "Goma reads speaker names from supported call windows and adds them to the transcript.": "Goma lukee puhujien nimet tuettujen puhelusovellusten ikkunoista ja lisää ne litterointiin.",
   "Allow microphone access to transcribe your voice.": "Salli mikrofonin käyttö, jotta puheesi voidaan kirjoittaa tekstiksi.",
