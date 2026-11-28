@@ -1,0 +1,228 @@
+/*
+ * Goma: the note page (a meeting). Granola's structure (serif title, pill chips, Summary / My notes /
+ * Transcript tabs, a floating bar at the foot) in the Material 3 kit's language. Loaded last, so it only
+ * restyles; every class and data-testid of the note keeps its meaning.
+ */
+
+/* ---------- the page: a ~720px reading column ---------- */
+.note-layout .note-page-width { max-width: 792px; padding-inline: clamp(20px, calc(10cqw - 42px), 36px); }
+.note-transcript-pane { --transcript-inset: calc(max(0px, (100% - 792px) / 2) + clamp(20px, calc(10cqw - 42px), 36px)); }
+.note-layout .note-header { padding-top: clamp(40px, 9vh, 76px); }
+.note-layout .note-header .note-title-type {
+  font-family: var(--md-sys-font-display); font-weight: 700; font-size: 32px; line-height: 40px; letter-spacing: -0.01em;
+  color: var(--md-sys-color-on-surface); text-wrap: balance;
+}
+@media (max-width: 760px) { .note-layout .note-header .note-title-type { font-size: 26px; line-height: 34px; } }
+.note-title-btn { border-radius: var(--md-sys-shape-small); }
+.note-title-btn:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
+input.note-title-type { background: var(--md-sys-color-surface-container-low); box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary); }
+
+/* ---------- top-right actions: favorite, share, menu ---------- */
+.note-topbar { gap: 2px; }
+.note-topbar > div > button, .note-topbar .ghost-btn { color: var(--md-sys-color-on-surface-variant); border-radius: var(--md-sys-shape-full); }
+.note-topbar > div > button:hover:not(:disabled), .note-topbar .ghost-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); color: var(--md-sys-color-on-surface); }
+.note-topbar [data-testid="share-button"] { width: auto; height: 30px; padding-inline: 12px 14px; font-size: 12.5px; font-weight: 600; }
+.note-topbar [aria-pressed="true"] { color: var(--md-sys-color-primary); }
+.note-topbar .menu-entry:is([role="menu"], [data-testid="share-menu"]) {
+  min-width: 232px; padding: 6px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-medium);
+  background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2);
+}
+.note-topbar .menu-entry :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]) {
+  min-height: 36px; border-radius: var(--md-sys-shape-small); padding: 6px 10px; font-size: 13px; line-height: 20px;
+}
+.note-topbar .menu-entry :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):hover:not(:disabled),
+.note-topbar .menu-entry [data-focus-ring] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.note-topbar [data-testid="share-said"][data-tone] { border-radius: var(--md-sys-shape-small); }
+
+/* ---------- chips: date, people, folder, call link ---------- */
+.note-meta-row { margin-top: 14px; }
+.note-metadata { gap: 8px; }
+.note-layout .note-metadata :is(.note-chip, .note-folder-name > button) {
+  height: 32px; padding-inline: 12px 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-full);
+  background: transparent; color: var(--md-sys-color-on-surface-variant); font: 500 12.5px/18px var(--md-sys-font-interface);
+}
+.note-layout .note-metadata .note-chip:hover, .note-layout .note-metadata .note-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent); color: var(--md-sys-color-on-surface); }
+.note-metadata .note-chip:focus-visible, .note-join-button:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.note-layout .note-metadata a.note-join { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; color: var(--md-sys-color-primary); border-color: color-mix(in srgb, var(--md-sys-color-primary) 40%, transparent); }
+.note-layout .note-metadata a.note-join:hover { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); }
+.note-avatars { display: inline-flex; padding-inline-start: 7px; }
+.note-avatars img { box-sizing: border-box; width: 20px; height: 20px; margin-inline-start: -7px; border-radius: 50%; border: 2px solid var(--md-sys-color-surface); background: var(--md-sys-color-surface-container); }
+.note-avatars img:first-child { margin-inline-start: 0; }
+.note-header-actions { gap: 8px; }
+
+/* in the Trash */
+[data-testid="note-trashed"] {
+  margin-top: 16px; border: 0; border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container); padding: 10px 12px 10px 16px;
+}
+[data-testid="note-trashed"] svg { color: currentColor; }
+[data-testid="note-trashed"] .workspace-button { border-radius: var(--md-sys-shape-full); border-color: color-mix(in srgb, currentColor 35%, transparent); background: transparent; color: inherit; }
+
+/* ---------- tabs: Summary / My notes / Transcript (kit tabs) ---------- */
+.note-layout .note-primary-tabs { margin-top: 18px; gap: 4px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+.note-layout .note-primary-tabs [role="tab"] {
+  height: 40px; padding-inline: 14px; border-bottom: 0; border-radius: var(--md-sys-shape-small) var(--md-sys-shape-small) 0 0;
+  color: var(--md-sys-color-on-surface-variant); font: 600 13px/20px var(--md-sys-font-interface); background: transparent;
+  transition: background-color var(--md-sys-motion-fast) ease, color var(--md-sys-motion-fast) ease;
+}
+.note-layout .note-primary-tabs [role="tab"]:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent); color: var(--md-sys-color-on-surface); }
+.note-layout .note-primary-tabs [role="tab"][aria-selected="true"] { color: var(--md-sys-color-primary); background: transparent; }
+.note-primary-tabs [role="tab"]:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+.note-tab-indicator { height: 3px; border-radius: 3px 3px 0 0; background: var(--md-sys-color-primary); }
+.note-primary-tools { height: 40px; }
+
+/* ---------- the reading column ---------- */
+.note-notes-body { padding-top: 24px; padding-bottom: 148px; }
+.note-prose { font-size: 15px; line-height: 1.7; }
+.note-prose > * + * { margin-top: 0.55em; }
+.note-prose h1, .note-prose h2, .note-prose h3 { font-weight: 700; letter-spacing: -0.005em; }
+.note-prose h1 { font-size: 20px; margin-top: 1.6em; }
+.note-prose h2 { font-size: 17px; margin-top: 1.7em; }
+.note-prose h3 { font-size: 15px; margin-top: 1.4em; }
+.note-prose :is(h1, h2, h3) + :is(ul, ol, p) { margin-top: 0.4em; }
+.note-prose ul, .note-prose ol { padding-inline-start: 1.3em; }
+.note-prose li { margin-top: 0.3em; }
+.note-prose li::marker { color: var(--md-sys-color-outline); }
+.note-prose ul[data-type="taskList"] { list-style: none; padding-inline-start: 0; }
+.note-prose blockquote { border-inline-start: 3px solid var(--md-sys-color-outline-variant); padding-inline-start: 14px; color: var(--md-sys-color-on-surface-variant); }
+.note-prose code { padding: 1px 5px; border-radius: 4px; background: var(--md-sys-color-surface-container); font-size: 0.9em; }
+.note-prose a { color: var(--md-sys-color-primary); }
+.note-prose p.is-editor-empty:first-child::before { color: var(--md-sys-color-outline); }
+.note-empty, .summary-stopped p { color: var(--md-sys-color-on-surface-variant); }
+.summary-stopped { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.summary-stopped .summary-generate { border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-full); padding: 6px 14px; font-size: 13px; font-weight: 600; }
+/* generating: the skeleton bars in the kit's neutral */
+.summary-outline-bar, .summary-heading-bar { border-radius: var(--md-sys-shape-small); }
+
+/* errors and notices inside the page */
+.note-layout .inline-error {
+  border: 0; border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container); font-size: 13px;
+}
+.note-layout .inline-error .workspace-button { border-radius: var(--md-sys-shape-full); background: transparent; border-color: color-mix(in srgb, currentColor 40%, transparent); color: inherit; }
+[data-testid="note-people-changed"] { border-radius: var(--md-sys-shape-large); border-color: var(--md-sys-color-outline-variant); box-shadow: var(--md-sys-elevation-2); }
+[data-testid="note-people-changed"] .workspace-button { border-radius: var(--md-sys-shape-full); }
+
+/* ---------- transcript: avatars, times, speakers ---------- */
+.turn-head { align-items: center; }
+.turn-avatar { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--md-sys-color-surface-container); align-self: center; }
+.turn-head .line-who { font-weight: 600; color: var(--md-sys-color-on-surface); }
+.turn-head .turn-time { font-size: 11px; color: var(--md-sys-color-outline); }
+.bubble { border-radius: 14px; padding: 7px 12px; font-size: 14px; line-height: 1.55; }
+.bubble-them { background: var(--md-sys-color-surface-container-low); border: 1px solid var(--md-sys-color-outline-variant); border-start-start-radius: 4px; }
+.bubble-me { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); border-end-end-radius: 4px; }
+.bubble-me .line { color: inherit; }
+.note-transcript-pane .transcript-turn + .transcript-turn { margin-top: 6px; }
+.note-primary-tools .transcript-find-clip :is(input) { border-radius: var(--md-sys-shape-full); }
+
+/* audio player, in the kit's floating-bar look */
+.transcript-player-dock { bottom: 14px; }
+.transcript-player { border-radius: var(--md-sys-shape-extra-large); border: 1px solid var(--md-sys-color-outline-variant); background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2); }
+.player-btn { border-radius: 50%; }
+
+/* ---------- the floating bar at the foot ---------- */
+.note-footer { background: transparent; padding: 0 clamp(12px, 3cqw, 28px) 12px; pointer-events: none; }
+.note-footer::before {
+  content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: 36px; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg));
+}
+.note-footer > * { pointer-events: auto; }
+.note-reading-area { margin-bottom: -0px; }
+.note-dock { width: min(720px, 100%); margin-inline: auto; display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
+.note-dock-chips { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 0; }
+.note-dock-chips:empty { display: none; }
+.note-dock-chips .workspace-button, .note-join-button {
+  height: 32px; padding-inline: 14px; border-radius: var(--md-sys-shape-full); border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); font: 600 12.5px/18px var(--md-sys-font-interface);
+  box-shadow: var(--md-sys-elevation-1);
+}
+.note-dock-chips .workspace-button:hover:not(:disabled) { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.note-dock-chips .workspace-button.primary { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); border-color: transparent; }
+.note-join-button { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); border-color: transparent; }
+.note-join-button:hover { background: color-mix(in srgb, var(--md-sys-color-primary-container) 85%, var(--md-sys-color-primary)); }
+
+.note-dock-bar {
+  display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px;
+  border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-extra-large);
+  background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2);
+}
+.note-dock-bar .note-recorder-controls { flex: none; gap: 10px; padding-inline-start: 6px; }
+.note-dock-bar .note-recorder-controls:not(:has(*)) { display: none; }
+.note-dock[data-recording="true"] .note-dock-bar { border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, var(--md-sys-color-outline-variant)); }
+.note-elapsed { font: 600 13px/20px var(--md-sys-font-interface); font-variant-numeric: tabular-nums; color: var(--md-sys-color-on-surface); }
+.note-dock-bar .note-recording-group { gap: 6px; flex-wrap: nowrap; }
+.note-dock-bar .note-recording-group[data-recording="true"] { height: auto; gap: 6px; border: 0; border-radius: 0; background: transparent; }
+.note-dock-bar .note-record-action {
+  height: 36px; min-width: 36px; padding-inline: 14px; border: 0; border-radius: var(--md-sys-shape-full);
+  background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); font: 600 12.5px/18px var(--md-sys-font-interface);
+}
+.note-dock-bar .note-recording-group[data-recording="true"] .note-record-action { height: 36px; border: 0; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); }
+.note-dock-bar .note-recording-group[data-recording="true"] :is(.note-mic-action, .note-pause-action, .note-finish-action) { width: 36px; padding: 0; border-radius: 50%; }
+.note-dock-bar .note-recording-group[data-recording="true"] .note-record-action:hover:not(:disabled, [aria-pressed="true"]) { background: var(--md-sys-color-surface-container-highest); }
+.note-dock-bar .note-recording-group[data-recording="true"] .note-mic-action[aria-pressed="true"] { background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+.note-dock-bar .note-recording-group[data-recording="true"] .note-finish-action { background: var(--md-sys-color-error); color: var(--md-sys-color-on-error); }
+.note-dock-bar .note-finish-action::before { background: currentColor; width: 11px; height: 11px; border-radius: 2px; }
+.note-dock-bar .note-record-action.primary, .note-dock-bar .note-resume-action {
+  background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); box-shadow: none; padding-inline: 16px 18px; height: 40px;
+}
+.note-dock-bar .note-resume-action { border: 0; border-radius: var(--md-sys-shape-full); font: 600 12.5px/18px var(--md-sys-font-interface); }
+.note-dock-bar .note-record-action.primary:hover:not(:disabled), .note-dock-bar .note-resume-action:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-primary) 90%, var(--md-sys-color-on-primary)); }
+.note-dock-bar .note-finishing { border: 0; background: var(--md-sys-color-surface-container); border-radius: var(--md-sys-shape-full); height: 36px; padding-inline: 14px; }
+.note-dock-bar .recording-wave, .note-dock-bar [data-testid="note-wave"] { color: var(--md-sys-color-error); }
+.note-dock-bar :is(button, a):focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+
+/* the ask field: the existing Ask button, dressed as the "Ask about this meeting" input */
+.note-dock-bar > .chat-trigger {
+  flex: 1; min-width: 0; height: 40px; justify-content: flex-start; padding-inline: 14px 14px; gap: 10px;
+  border: 0; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-on-surface-variant);
+  font: 400 13.5px/20px var(--md-sys-font-interface);
+}
+.note-dock-bar > .chat-trigger:hover:not(:disabled) { background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); }
+.note-dock-bar > .chat-trigger .chat-trigger-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.note-dock-bar > .chat-trigger kbd { margin-inline-start: auto; padding: 1px 7px; border-radius: var(--md-sys-shape-small); background: var(--md-sys-color-surface-container); font-size: 11px; }
+.note-dock-bar > .chat-trigger:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+.note-dock .note-status { justify-content: center; padding-inline: 8px; font-size: 11px; color: var(--md-sys-color-on-surface-variant); }
+.note-dock .note-status button { font-size: 11px; }
+.note-footer > [data-testid="note-stop-unsaved"] { margin-bottom: 8px; }
+
+/* the Ask panel opens over the bar's column, like Granola's chat in the meeting */
+.chat-panel { inset-inline: auto; left: anchor(center); translate: -50% 0; position-anchor: --note-footer; width: min(720px, calc(100% - 32px)); }
+
+/* ---------- menus and dialogs opened from the note ---------- */
+.ask-actions-menu, .menu-entry.ask-actions-menu {
+  min-width: 220px; padding: 6px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-medium);
+  background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2);
+}
+.ask-actions-menu [role="menuitem"] { min-height: 36px; border-radius: var(--md-sys-shape-small); padding: 6px 10px; font-size: 13px; }
+.ask-actions-menu [role="menuitem"][data-highlighted], .ask-actions-menu [role="menuitem"]:hover:not([aria-disabled="true"]) { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+:is([data-testid="note-versions"], [data-testid="agency-draft"], [data-testid="resume-confirm"], [data-testid="snapshot-viewer"], [data-testid="task-suggestion-review"], [data-testid="approval-editor"]).app-modal {
+  border: 0; border-radius: var(--md-sys-shape-extra-large); background: var(--md-sys-color-surface-container-high); box-shadow: var(--md-sys-elevation-3);
+}
+[data-testid="agency-draft"].app-modal { width: min(520px, calc(100vw - 40px)); }
+:is([data-testid="note-versions"], [data-testid="agency-draft"], [data-testid="resume-confirm"]) .modal-button {
+  min-height: 40px; border-radius: var(--md-sys-shape-full); font-size: 13px; font-weight: 600;
+}
+:is([data-testid="note-versions"], [data-testid="agency-draft"], [data-testid="resume-confirm"]) .modal-button.primary { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+:is([data-testid="note-versions"], [data-testid="agency-draft"], [data-testid="resume-confirm"]) .workspace-button { height: 40px; border-radius: var(--md-sys-shape-full); font-size: 13px; font-weight: 600; background: transparent; }
+[data-testid="agency-draft"] textarea { border: 1px solid var(--md-sys-color-outline); border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-surface-container-lowest); font: 400 13.5px/1.6 var(--md-sys-font-interface); }
+[data-testid="agency-draft"] textarea:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+.note-version { border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-medium); background: var(--md-sys-color-surface-container-lowest); }
+
+@media (prefers-reduced-motion: reduce) {
+  .note-primary-tabs [role="tab"] { transition: none; }
+}
+@media (max-width: 720px) {
+  .note-dock-bar { flex-wrap: wrap; }
+  .note-dock-bar > .chat-trigger kbd { display: none; }
+}
+
+/* the summary's blank lines between blocks are spacing, not content: keep them slim so sections read as one page */
+.note-prose.enhanced > p:has(> br.ProseMirror-trailingBreak:only-child):not(:last-child) { height: 6px; margin-block: 0; overflow: hidden; }
+.note-prose.enhanced > p:has(> br.ProseMirror-trailingBreak:only-child):not(:last-child) + :is(h1, h2, h3) { margin-top: 1.1em; }
+
+/* the window capture button and its row, under the chips */
+.note-layout .note-header .workspace-button { height: 32px; padding-inline: 14px; border-radius: var(--md-sys-shape-full); border-color: var(--md-sys-color-outline-variant); background: transparent; color: var(--md-sys-color-on-surface-variant); font: 500 12.5px/18px var(--md-sys-font-interface); }
+.note-layout .note-header .workspace-button:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent); color: var(--md-sys-color-on-surface); }
+
+/* the top bar now also carries Share: leave it room beside the "back to recording" link */
+.workspace-toolbar[data-recording-return="true"][data-note="true"] { padding-inline-end: 204px; }

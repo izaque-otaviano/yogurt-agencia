@@ -8,12 +8,14 @@ import { Modal, ModalClose } from './Modal'
 import { Menu } from '@base-ui/react/menu'
 import { ChevronDown } from './Icons'
 
-export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, workflows, failed, reload, onAsk, children }: {
+export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, workflows, failed, reload, onAsk, children, lead }: {
   id: string; disabled: boolean; showShortcuts: boolean; beforeUse: () => Promise<boolean>
   workflows?: MeetingWorkflow[]; failed: boolean; reload: () => Promise<void>
   /** a recipe across meetings: asked in Ask (this note's folder, else all meetings), with sources */
   onAsk?: (question: string) => void
   children?: ReactNode
+  /** first in the row (the call link) */
+  lead?: ReactNode
 }) {
   const [action, setAction] = useState<MeetingWorkflow>()
   const [manage, setManage] = useState(false)
@@ -42,8 +44,14 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
   }
 
   return <>
-    <div className="mt-3 flex flex-wrap gap-2">
+    <div className="note-dock-chips" data-testid="note-dock-chips">
+      {lead}
       {children}
+      {/* the first recipe as a direct chip, like Granola's; the menu has all of them */}
+      {showShortcuts && actions.slice(0, 1).map(item => (
+        <button key={item.id} type="button" data-testid={`agency-chip-${item.id}`} className="workspace-button" disabled={disabled}
+          onClick={() => { trigger.current = menuTrigger.current; void generate(item) }}>{workflowName(item)}</button>
+      ))}
       {/* One menu for every text the meeting can turn into: Figma and WhatsApp first, then the agency's other actions */}
       <Menu.Root modal={false} onOpenChange={open => { if (open) void reload() }}>
         <Menu.Trigger ref={menuTrigger} data-testid="agency-generate" className="workspace-button">
