@@ -5,8 +5,9 @@ import { useSettingSave } from '../useSettingSave'
 import { AiModelsPanel } from '../components/AiModelsPanel'
 import { updateLabels } from '../../../shared/updateLabels'
 import { AccountSettings } from '../components/AccountSettings'
+import { ProgressBar } from '../components/ProgressBar'
 import { LoadingContent } from '../components/LoadingContent'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, Download, ExternalLink, Globe, Lock, Upload, FileText } from '../components/Icons'
 import type { Access, AppVisibility, PermissionKind, PermissionStatus, SetupState, Theme, UpdateStatus } from '../../../shared/types'
 import { notesDownloadText, notesUpgradeSize } from '../notesSetup'
@@ -21,7 +22,6 @@ import { approvalLabels } from '../approvalLabels'
 import { flushOpenNotes } from '../noteAutosave'
 import { Jargon } from '../components/Jargon'
 import { SpokenSetting } from '../components/SpokenSetting'
-import { useScrollMemory } from '../useScrollMemory'
 import { appShortcuts } from '../components/Shortcuts'
 import { CalendarSettings } from '../components/CalendarSettings'
 import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
@@ -29,8 +29,8 @@ import { PhoneSettings } from '../components/PhoneSettings'
 import { supportedKinds, settingsPage } from '../../../shared/platform'
 import { MyContextSetting } from '../components/MyContextSetting'
 
-/** the section a /settings/<focus> deep link opens */
-const sectionOf = (focus?: string): SettingsSection | undefined => (({ account: 'account', calendar: 'calendars', recordings: 'recording', 'notes-model': 'ai-models', 'ai-models': 'ai-models' }) as Record<string, SettingsSection>)[focus ?? '']
+/** Older entries still open the corresponding settings page. */
+const sectionAliases: Partial<Record<string, SettingsSection>> = { calendar: 'calendars', recordings: 'recording', 'notes-model': 'ai-models' }
 export function NextMeetingSetting({ visible, on, onChange }: { visible: boolean; on: boolean; onChange(on: boolean): void }) {
   if (!visible) return null
   return <div className="settings-row">
@@ -55,12 +55,12 @@ const trayLabel = () => window.yogurt.os === 'win32' ? t('Show Goma in the notif
 
 /** Settings, kept small: what Goma may use, your name, open at login, stop when the call ends, light or dark, a backup and updates. Nothing technical. */
 /** focus: the setting requested by the entry point */
-export function Settings({ revision = 0, focus }: { revision?: number; focus?: string }) {
+export function Settings({ revision = 0, focus, go }: { revision?: number; focus?: string; go: (route: string) => void }) {
   const [perms, setPerms] = useState<PermissionStatus>()
   const [prefs, setPrefs] = useState<Awaited<ReturnType<typeof window.yogurt.settings.get>>>()
   const [name, setName] = useState('')
   const [generalReady, setGeneralReady] = useState(false)
-  const scroll = useScrollMemory<HTMLDivElement>('settings', !!prefs && !!perms)
+  const scroll = useRef<HTMLDivElement>(null)
   useEffect(() => { void window.yogurt.settings.get().then(setPrefs) }, [revision])
   const reload = useCallback(() => { void window.yogurt.permissions.status().then(setPerms) }, [])
   useEffect(() => {
@@ -119,48 +119,30 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
 
   const labels = settingsLabels()
   const sections = settingsSections.filter(id => id !== 'calendars' || window.yogurt.capabilities.calendar)
-  const [active, setActive] = useState<SettingsSection>(() => sectionOf(focus) ?? 'general')
-  const jump = (id: SettingsSection) => {
-    setActive(id)
-    const heading = document.getElementById('settings-' + id)
-    heading?.scrollIntoView({ block: 'start' })
-    heading?.focus({ preventScroll: true })
-  }
-  // a deep link (/settings/calendar, /settings/ai-models…) opens its section
-  useEffect(() => {
-    const wanted = sectionOf(focus)
-    if (wanted) requestAnimationFrame(() => document.getElementById('settings-' + wanted)?.scrollIntoView({ block: 'start' }))
-  }, [focus])
-  // the navigation follows the section being read
-  const spy = () => {
-    const box = scroll.current
-    if (!box) return
-    const top = box.getBoundingClientRect().top + 96
-    let current: SettingsSection = sections[0]
-    for (const id of sections) {
-      const el = document.getElementById('settings-' + id)
-      if (el && el.getBoundingClientRect().top <= top) current = id
-    }
-    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) current = sections[sections.length - 1]
-    setActive(current)
-  }
+  const active = sections.find(id => id === (focus && (sectionAliases[focus] ?? focus))) ?? 'general'
+  useLayoutEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 0
+  }, [active])
   const title = (id: SettingsSection) => <h2 id={'settings-' + id} tabIndex={-1} className="gs-section-title">{labels.sections[id]}</h2>
 
   return (
     <div data-testid="settings" className="settings-screen gs-settings">
       <div className="settings-titlebar-space" />
-      <div className="settings-scroll" ref={scroll} onScroll={spy}>
+      <div className="settings-scroll" ref={scroll}>
         <div className="gs-layout">
           <nav className="gs-nav" aria-label={labels.nav}>
             <h1 data-testid="settings-heading" className="settings-heading">{t('Settings')}</h1>
             <ul>
-              {sections.map(id => <li key={id}><a href={'#settings-' + id} data-testid={'settings-nav-' + id} aria-current={active === id ? 'true' : undefined}
-                onClick={event => { event.preventDefault(); jump(id) }}>{labels.sections[id]}</a></li>)}
+              {sections.map(id => {
+                const route = id === 'general' ? '/settings' : '/settings/' + id
+                return <li key={id}><a href={route} data-testid={'settings-nav-' + id} aria-current={active === id ? 'page' : undefined}
+                  onClick={event => { event.preventDefault(); if (active !== id) go(route) }}>{labels.sections[id]}</a></li>
+              })}
             </ul>
           </nav>
-          <div className="settings-content gs-content">
+          <div className="settings-content gs-content" role="region" aria-labelledby={'settings-' + active}>
 
-            <section className="gs-section" data-section="general">
+            {active === 'general' && <section className="gs-section" data-section="general">
               {title('general')}
               <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
             <div className="settings-row">
@@ -234,19 +216,19 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
                 {appShortcuts().map(([label, keys]) =>
                   <div className="settings-row" key={keys}><dt>{label}</dt><dd><kbd>{keys}</kbd></dd></div>)}
               </dl>
-            </section>
+            </section>}
 
-            <section className="gs-section" data-section="account">
+            {active === 'account' && <section className="gs-section" data-section="account">
               {title('account')}
               <AccountSettings />
-            </section>
+            </section>}
 
-            {window.yogurt.capabilities.calendar && <section className="gs-section gs-solo" data-section="calendars">
+            {active === 'calendars' && <section className="gs-section gs-solo" data-section="calendars">
               {title('calendars')}
               <CalendarSettings connect={focus === 'calendar'} />
             </section>}
 
-            <section className="gs-section" data-section="recording">
+            {active === 'recording' && <section className="gs-section" data-section="recording">
               {title('recording')}
               <div className="settings-group"><LoadingContent pending={!prefs} onReady={() => setGeneralReady(true)}>
             <div className="settings-row">
@@ -288,20 +270,20 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
                 <SpokenSetting />
                 <Jargon />
               </div>
-            </section>
+            </section>}
 
-            <section className="gs-section gs-solo" data-section="ai-models">
+            {active === 'ai-models' && <section className="gs-section gs-solo" data-section="ai-models">
               {title('ai-models')}
               <div className="settings-group"><AiModelsReveal reveal={focus === 'ai-models'} /></div>
               <div className="settings-group"><NotesModel reveal={focus === 'notes-model'} /></div>
-            </section>
+            </section>}
 
-            <section className="gs-section gs-solo" data-section="my-context">
+            {active === 'my-context' && <section className="gs-section gs-solo" data-section="my-context">
               {title('my-context')}
               <MyContextSetting />
-            </section>
+            </section>}
 
-            <section className="gs-section" data-section="notifications">
+            {active === 'notifications' && <section className="gs-section" data-section="notifications">
               {title('notifications')}
               <div className="settings-group"><LoadingContent pending={!prefs}>
             <div className="settings-row">
@@ -315,25 +297,25 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
             </div>
                 <MeetingReminderSetting />
               </LoadingContent></div>
-            </section>
+            </section>}
 
-            <section className="gs-section" data-section="data">
+            {active === 'data' && <section className="gs-section" data-section="data">
               {title('data')}
               <Backup onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />
               <AiApps />
               <PhoneSettings />
               <p className="settings-privacy"><Lock size={12} aria-hidden="true" />{t('Goma stores your meetings, notes and audio on this computer.')}</p>
-            </section>
+            </section>}
 
-            <section className="gs-section gs-solo" data-section="updates">
+            {active === 'updates' && <section className="gs-section gs-solo" data-section="updates">
               {title('updates')}
               <Updates />
-            </section>
+            </section>}
 
-            <section className="gs-section gs-solo" data-section="about">
+            {active === 'about' && <section className="gs-section gs-solo" data-section="about">
               {title('about')}
               <AboutGoma />
-            </section>
+            </section>}
           </div>
         </div>
       </div>
@@ -373,6 +355,9 @@ function NotesModel({ reveal = false }: { reveal?: boolean }) {
         ? t('Removing this model restores the smaller one.')
         : t("More detailed, accurate notes. Replaces the current model, so you don't keep both.")}</p>
       {setup.notesRestoreFraction !== undefined && <p className="settings-description">{t('The larger model keeps running summaries and Ask until then, and is removed after.')}</p>}
+      {(setup.notesUpgradeDownloading || setup.notesUpgradeChanging || busy) && <ProgressBar
+        label={setup.notesRestoreFraction !== undefined ? t('Removing…') : t('Downloading AI')}
+        value={setup.notesRestoreFraction !== undefined ? setup.notesRestoreFraction * 100 : setup.notesUpgradeFraction === undefined ? undefined : setup.notesUpgradeFraction * 100} />}
       {setup.notesUpgradeError && <p className="settings-description">{setup.notesUpgradeError}</p>}
       {failed && <p role="alert" className="settings-description">{t("Goma couldn't change the notes model.")}</p>}
     </div>
@@ -456,7 +441,7 @@ export function PermissionRow({ kind, status, onAsk }: { kind: PermissionKind; s
       </div>
       {status !== 'restricted' && (ask || settingsPage(globalThis.window?.yogurt?.os ?? 'darwin', kind)) ? (
         <button data-testid={ask ? 'permission-ask' : 'permission-open'} onClick={ask ? onAsk : () => void window.yogurt.permissions.open(kind)}
-          className={`workspace-button settings-action${granted ? '' : ' primary'}`}>
+          className="workspace-button settings-action">
           <span>{!status || granted ? t('Manage') : turnOn ? t('Turn on') : osWords({ mac: t('Open System Settings'), other: t('Open Settings') })}</span>
           {!ask && <ExternalLink size={13} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />}
         </button>
@@ -507,7 +492,7 @@ function Backup({ onImported }: { onImported(): void }) {
       <div data-testid="backup" className="settings-group settings-backup">
         <p className="settings-description">{t('You can back up meetings, notes, transcripts and saved audio in one file.')}</p>
         <div className="settings-backup-actions">
-          <button data-testid="backup-export" disabled={!!busy} onClick={() => void exportAll()} className={pill}>
+          <button data-testid="backup-export" disabled={!!busy} onClick={() => void exportAll()} className={pill + ' primary'}>
             <Download size={14} aria-hidden="true" className="text-muted" />{busy === 'export' ? t('Exporting…') : t('Export backup')}
           </button>
           <button data-testid="backup-import" disabled={!!busy || recording} onClick={() => void importAll()} className={pill}>
@@ -515,6 +500,7 @@ function Backup({ onImported }: { onImported(): void }) {
           </button>
           {recording && <span data-testid="backup-wait" className="settings-description">{t('You can import once the recording stops.')}</span>}
         </div>
+        {busy && <ProgressBar label={busy === 'export' ? t('Exporting…') : t('Importing…')} />}
         <div aria-live="polite">
           {said && (
             <p data-testid="backup-said" data-kind={said.kind} className={`settings-backup-status ${said.kind === 'error' ? 'text-danger' : 'text-ink'}`}>
@@ -575,6 +561,7 @@ function Updates() {
           <div className="settings-row-copy" aria-live="polite">
             <p data-testid="updates-version" className="settings-label">{t('Version {version}', { version: status?.version ?? '' })}</p>
             {said && <p data-testid="updates-state" data-state={status?.state} className="settings-description">{said}</p>}
+            {(status?.state === 'checking' || status?.state === 'downloading') && <ProgressBar label={said} value={status.progress} showValue />}
             {blocked && <p className="settings-description">{t('You can restart once the recording stops.')}</p>}
           </div>
           {status?.state === 'download' &&

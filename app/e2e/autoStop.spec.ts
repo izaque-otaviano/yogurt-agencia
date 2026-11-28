@@ -94,6 +94,7 @@ test('switched off in Settings: it asks as before', async () => {
   const { app, page, userData } = await launch()
   try {
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-recording').click()
     const toggle = page.getByTestId('autostop-toggle')
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await toggle.click()

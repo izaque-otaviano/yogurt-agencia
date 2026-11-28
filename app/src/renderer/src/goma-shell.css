@@ -176,3 +176,15 @@
 .ob-ai .ai-mode[aria-checked="true"] { background: var(--md-sys-color-secondary-container, var(--selected)); color: var(--md-sys-color-on-secondary-container, var(--ink)); }
 .ob[data-step=ai] .ob-copy { max-width: 460px; }
 .ob[data-step=ai] .ob-text { max-width: 440px; min-height: 0; }
+
+/* Large neutral reading surfaces, toned navigation and small, distinct action accents. */
+.workspace-content { --reading-surface: var(--md-sys-color-surface-container-lowest); }
+.workspace { --chrome: var(--md-sys-color-surface-container); }
+.shell-btn.tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+.shell-btn.tonal:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-secondary-container) 88%, var(--md-sys-color-on-secondary-container));
+}

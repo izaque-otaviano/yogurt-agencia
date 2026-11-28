@@ -73,6 +73,7 @@ test('turning retention off deletes only after saved transcript and summary and 
   const { app, page, userData } = await launch({ YOGURT_FAKE_NOTES_MODEL_MS: '16000' })
   try {
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-recording').click()
     const toggle = page.getByTestId('keep-recordings-toggle')
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await toggle.click(); await expect(toggle).toHaveAttribute('aria-checked', 'false')
@@ -99,12 +100,14 @@ test('@everywhere a backup with deleted audio restores text without recreating r
   try {
     id = await fake<string>(a.app, 'bigMeeting', 4)
     expect(await a.page.evaluate(id => window.yogurt.audio.delete(id), id)).toBe('deleted')
-    await openFromCorner(a.page, 'settings-open'); await a.page.getByTestId('backup-export').click()
+    await openFromCorner(a.page, 'settings-open');
+    await a.page.getByTestId('settings-nav-data').click(); await a.page.getByTestId('backup-export').click()
     await expect(a.page.getByTestId('backup-said')).toContainText('Exported 1 meeting')
   } finally { await a.app.close() }
   const b = await launch({ YOGURT_BACKUP_PATH: file })
   try {
-    await openFromCorner(b.page, 'settings-open'); await b.page.getByTestId('backup-import').click()
+    await openFromCorner(b.page, 'settings-open');
+    await b.page.getByTestId('settings-nav-data').click(); await b.page.getByTestId('backup-import').click()
     await expect(b.page.getByTestId('backup-said')).toHaveText('Added 1 meeting.')
     expect(await b.page.evaluate(id => window.yogurt.audio.tracks(id), id)).toEqual([])
     expect((await b.page.evaluate(id => window.yogurt.transcript.get(id), id)).length).toBe(4)
@@ -138,6 +141,7 @@ test('turning retention off leaves older recordings even when their summaries ar
   try {
     const id = await fake<string>(app, 'bigMeeting', 4)
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-recording').click()
     // inside the setting itself: the loading view shows the same words for a moment
     await expect(page.getByTestId('recording-setting').getByText("When off, new meetings' audio is deleted once the summary is saved.")).toBeVisible()
     await page.getByTestId('keep-recordings-toggle').click()

@@ -28,6 +28,7 @@ test('calendar selection persists, filters matching copies, and keeps separate t
     await page.reload()
     await expect(page.getByTestId('event')).toHaveCount(2)
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-calendars').click()
     const calendars = page.getByTestId('calendar-settings-toggle')
     await expect(calendars).toHaveAttribute('aria-expanded', 'false')
     await expect(page.getByTestId('calendar-choice').first()).not.toBeVisible()

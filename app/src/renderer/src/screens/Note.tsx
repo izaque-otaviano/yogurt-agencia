@@ -1,6 +1,7 @@
+import { ProgressBar } from '../components/ProgressBar'
 import { InlineError, ReadError } from '../components/InlineError'
 import { TranscriptionControl, transcriptionNotice } from '../components/Transcription'
-import { transcriptionBusy } from '../../../shared/transcription'
+import { transcriptionBusy, transcriptionLabel } from '../../../shared/transcription'
 import { citationTargetIndex } from '../../../shared/citations'
 import { NoteReadingPane } from '../components/NoteReadingPane'
 import type { LibrarySource } from '../../../shared/types'
@@ -442,6 +443,11 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               </div>
             )}
 
+          {(transcribing || summarizing || starting) && <div className="note-task-progress">
+            {transcribing && <ProgressBar label={transcriptionLabel(m.transcriptionState) ?? t('Transcribing…')} showLabel />}
+            {summarizing && <ProgressBar label={finishing ? t('Stopping…') : notes.status === 'waiting' ? t('Preparing…') : t('Writing the summary')} showLabel />}
+            {starting && <ProgressBar label={t('Preparing…')} showLabel />}
+          </div>}
           {!trashed && <MeetingSnapshots key={`snapshots-${id}`} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}
             capturing={recording && (window.yogurt.platform === 'darwin' || window.yogurt.fake)} canCapture={!m.paused && !finishing} />}
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>

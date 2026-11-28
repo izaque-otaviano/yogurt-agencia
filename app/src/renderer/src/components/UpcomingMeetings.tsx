@@ -62,8 +62,8 @@ function UpcomingCard({ event, recording, now, onStart, onPrepare }: {
       {mine ? <span className="upcoming-badge live">{recording.paused ? L.paused : L.recordingNow}</span>
         : <>
           {!recording && joinable && url
-            ? <button type="button" className="shell-btn primary" disabled={!!pending} onClick={() => run('start', () => onStart(event.id, url))}><Video size={16} aria-hidden="true" />{L.joinAndRecord}</button>
-            : !recording && <button type="button" className={`shell-btn${live ? ' primary' : ' quiet'}`} disabled={!!pending} onClick={() => run('start', () => onStart(event.id))}><Mic size={14} aria-hidden="true" />{L.record}</button>}
+            ? <button type="button" className="shell-btn tonal" disabled={!!pending} onClick={() => run('start', () => onStart(event.id, url))}><Video size={16} aria-hidden="true" />{L.joinAndRecord}</button>
+            : !recording && <button type="button" className={`shell-btn${live ? ' tonal' : ' quiet'}`} disabled={!!pending} onClick={() => run('start', () => onStart(event.id))}><Mic size={14} aria-hidden="true" />{L.record}</button>}
           {!live && <button type="button" className="shell-btn" disabled={!!pending} onClick={() => run('prepare', () => onPrepare(event))}>{L.prepare}</button>}
         </>}
     </div>

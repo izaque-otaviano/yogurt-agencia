@@ -24,6 +24,7 @@ test('every meeting goes to one file and into a fresh Goma, with notes, transcri
     await fake(a.app, 'manyMeetings', { n: 3, clean: true })
     id = await fake<string>(a.app, 'bigMeeting', 4)
     await openFromCorner(a.page, 'settings-open')
+    await a.page.getByTestId('settings-nav-data').click()
     await a.page.getByTestId('backup-export').click()
     await expect(a.page.getByTestId('backup-said')).toContainText('Exported 4 meetings')
     await expect(a.page.getByTestId('backup-show')).toBeVisible()
@@ -34,6 +35,7 @@ test('every meeting goes to one file and into a fresh Goma, with notes, transcri
   try {
     await expect(b.page.getByTestId('past-note')).toHaveCount(0)
     await openFromCorner(b.page, 'settings-open')
+    await b.page.getByTestId('settings-nav-data').click()
     await b.page.getByTestId('backup-import').click()
     await expect(b.page.getByTestId('backup-said')).toHaveText('Added 4 meetings.')
     await b.page.getByTestId('nav-home').click()
@@ -60,7 +62,7 @@ test('every meeting goes to one file and into a fresh Goma, with notes, transcri
     await expect(b.page.getByTestId('transcript-line')).toHaveCount(4)
     await expect(b.page.getByTestId('transcript-line').first()).toContainText('Line 1 of the long meeting.')
 
-    await fake(b.app, 'go', '/settings')
+    await fake(b.app, 'go', '/settings/data')
     await b.page.getByTestId('backup-import').click()
     await expect(b.page.getByTestId('backup-said')).toHaveText('Nothing new in this backup. 4 were already here.')
     await b.page.getByTestId('nav-home').click()
@@ -76,12 +78,14 @@ test('@everywhere a backup restores into a fresh Goma on this computer, recordin
   try {
     id = await fake<string>(a.app, 'bigMeeting', 4)
     await openFromCorner(a.page, 'settings-open')
+    await a.page.getByTestId('settings-nav-data').click()
     await a.page.getByTestId('backup-export').click()
     await expect(a.page.getByTestId('backup-said')).toContainText('Exported 1 meeting')
   } finally { await a.app.close() }
   const b = await launch({ YOGURT_BACKUP_PATH: file })
   try {
     await openFromCorner(b.page, 'settings-open')
+    await b.page.getByTestId('settings-nav-data').click()
     await b.page.getByTestId('backup-import').click()
     await expect(b.page.getByTestId('backup-said')).toHaveText('Added 1 meeting.')
     expect(existsSync(join(b.userData, 'meetings', id, 'me.wav'))).toBe(true)
@@ -93,12 +97,13 @@ test('import waits while a meeting records, and an unreadable file reports a ret
   const { app, page } = await launch({ YOGURT_BACKUP_PATH: join(dir, 'missing.zip') })
   try {
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-data').click()
     await page.getByTestId('backup-import').click()
     await expect(page.getByTestId('backup-said')).toHaveText("Couldn't import that backup. Try again.")
     // a new note from the menu bar starts recording
     await fake(app, 'trayClick', 'new')
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording')
-    await fake(app, 'go', '/settings')
+    await fake(app, 'go', '/settings/data')
     await expect(page.getByTestId('backup-import')).toBeDisabled()
     await expect(page.getByTestId('backup-wait')).toBeVisible()
     await expect(page.getByTestId('backup-export')).toBeEnabled()
@@ -109,6 +114,7 @@ test('Settings shows rejected backup requests and allows retrying', async () => 
   const { app, page } = await launch({})
   try {
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-data').click()
     await app.evaluate(({ ipcMain }) => {
       for (const name of ['backup:export', 'backup:import']) {
         ipcMain.removeHandler(name)

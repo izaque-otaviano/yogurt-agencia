@@ -58,6 +58,7 @@ test('the spoken language picker: English only by default, Multi-language for th
     // Settings → Language shows the same choice, and changes it back
     await page.getByTestId('note-stop').click()
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-recording').click()
     await expect(page.getByTestId('settings-spoken-multi')).toHaveAttribute('aria-checked', 'true')
     await page.getByTestId('settings-spoken-en').click()
     await expect(page.getByTestId('settings-spoken-en')).toHaveAttribute('aria-checked', 'true')

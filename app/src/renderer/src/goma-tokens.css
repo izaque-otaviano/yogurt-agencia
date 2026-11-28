@@ -1,4 +1,4 @@
-/* Goma design tokens: the Material 3 kit (plum, Noto Serif for titles, Open Sans for the interface). Light is :root; dark follows the system. */
+/* Goma design tokens: the Material 3 kit (plum, Noto Serif for titles, Google Sans Flex for the interface). Light is :root; dark follows the system. */
 :root {
   --md-sys-color-info-container: #E1EBFF;
   --md-sys-color-on-info-container: #244A82;
@@ -75,7 +75,7 @@
   --md-sys-motion-standard: 200ms;
   --md-sys-motion-slow: 320ms;
   --md-sys-font-display: "Noto Serif", Georgia, serif;
-  --md-sys-font-interface: "Open Sans", Arial, sans-serif;
+  --md-sys-font-interface: "Google Sans Flex Variable", "Segoe UI", system-ui, sans-serif;
   --md-sys-type-display-large: 700 57px/64px var(--md-sys-font-display);
   --md-sys-tracking-display-large: -1.5px;
   --md-sys-type-display-medium: 700 45px/52px var(--md-sys-font-display);

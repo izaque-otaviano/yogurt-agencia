@@ -1,3 +1,4 @@
+import { ProgressBar } from './ProgressBar'
 import { Children, cloneElement, isValidElement, useLayoutEffect, useRef, type ReactElement, type ReactNode } from 'react'
 import { t } from '../../../shared/i18n'
 import { useLoadingState } from '../useLoadingState'
@@ -25,7 +26,7 @@ export function LoadingContent({ pending, children, skeleton, testId, className 
   useLayoutEffect(() => { if (!loading) ready.current?.() }, [loading])
   return <div className={`loading-content ${className}`} data-loading-phase={phase} aria-busy={loading}>
     {phase !== 'ready' && <div className="loading-placeholder" data-testid={testId}>
-      {loading && <span className="sr-only" role="status">{t('Loading…')}</span>}
+      {phase === 'skeleton' && <ProgressBar label={t('Loading…')} className="task-progress-overlay" />}
       <div className="loading-mask" aria-hidden="true" inert ref={el => {
         // Mirrored controls are decoration, never alternate label targets during the crossfade.
         if (skeleton === undefined) el?.querySelectorAll('[id],[data-testid]').forEach(node => { node.removeAttribute('id'); node.removeAttribute('data-testid') })

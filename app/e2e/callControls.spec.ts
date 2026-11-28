@@ -90,6 +90,7 @@ test('Custom words has the same visible unfocused field boundary in light and da
   const { app, page } = await launch()
   try {
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-recording').click()
     for (const theme of ['light', 'dark'] as const) {
       await page.evaluate(theme => window.yogurt.settings.setTheme(theme), theme)
       const input = page.getByTestId('jargon-input')
