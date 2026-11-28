@@ -180,3 +180,25 @@ test('the window is away: clicking the "Take notes?" notification starts the not
     expect(await notice()).toBeNull()
   } finally { await app.close() }
 })
+
+test('Yogurt Agência: the same call again after its note was stopped: Start recording records on, it does not only open the note', async () => {
+  const { app, page } = await launch({ askFirst: true })
+  try {
+    await signals(app, { micApps: [zoom], events: [event()] })
+    await (await card(app)).getByTestId('prompt-take-notes').click()
+    await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording')
+    await advance(app, 20_000)
+    await app.evaluate(() => (globalThis as any).__fake__.silence(60_000))
+    await signals(app, { micApps: [], events: [event()] })
+    await advance(app, 31_000)
+    await advance(app, 6 * 60_000)
+    await (await card(app)).getByTestId('prompt-stop').click()
+    await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', /^(stopped|done)$/)
+    // the call goes quiet, then comes back (the same event): the card offers notes again
+    await signals(app, { micApps: [], events: [event()] })
+    await advance(app, 60_000)
+    await signals(app, { micApps: [zoom], events: [event()] })
+    await (await card(app)).getByTestId('prompt-take-notes').click()
+    await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording', { timeout: 30_000 })
+  } finally { await app.close() }
+})

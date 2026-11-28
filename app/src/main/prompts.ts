@@ -43,6 +43,8 @@ export function createPrompts(d: {
   /** is a Yogurt window on screen? If not, a system notification says it too */
   windowVisible(): boolean
   takeNotes(p: Prompt): void
+  /** the Take notes click could not start a recording */
+  startFailed?(): void
   stop(meetingId: string): void
   dismissed(key: string): void
   keepGoing(): void
@@ -70,10 +72,14 @@ export function createPrompts(d: {
   /** a button on the card, or a click on its notification (the card's yes: take notes, or stop) */
   const act = (action: PromptAction) => {
     const v = view, p = prompt
+    console.log(`call card: ${action}${v ? ` (${v.kind})` : ' (no card shown)'}`)
     close()
     if (!v) return
     if (v.kind === 'start') {
-      if (action === 'take-notes' && p) d.takeNotes(p)
+      if (action === 'take-notes' && p) {
+        // a failure here used to vanish (the card closed and nothing recorded): it is logged and said
+        try { d.takeNotes(p) } catch (e) { console.error('call card: could not start the notes', e); d.startFailed?.() }
+      }
       else d.dismissed(v.key)
     } else if (activeMeeting()?.id === v.meetingId) {
       if (action === 'stop') d.stop(v.meetingId)

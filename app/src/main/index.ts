@@ -376,6 +376,8 @@ let storeRef: Store | undefined
 let indexerRef: { schedule(): Promise<unknown> } | undefined
 
 /** Notice calls, offer to take notes, stop when the call ends (or ask, with that setting off). Starts nothing without a click. */
+/** set once the app is ready: records on in a finished note (the call card's yes) */
+let resumeRecordingOf: (id: string) => Promise<StartResult> = async () => ({ error: 'failed' })
 function startDetection() {
   if (isFake()) setHelper(fakeHelper)
   // On a Mac one mic watch runs for Yogurt's whole life: a new helper per reading wore out coreaudiod and powerd (#143)
@@ -406,7 +408,16 @@ function startDetection() {
   onMeetingStop(() => { watcher.cleared() })
   const prompts = createPrompts({
     windowVisible: () => !!win && win.isVisible() && !win.isMinimized(),
-    takeNotes: (p) => begin({ title: p.title || t('{app} call', { app: p.app ?? '' }).trim(), event: p.event, app: p.app }),
+    // The card's "Start recording" is an explicit yes: a note this event already has (a finished one, from an earlier try
+    // or call) records on from where it ended instead of only opening, which looked like a button that does nothing.
+    takeNotes: (p) => {
+      const r = begin({ title: p.title || t('{app} call', { app: p.app ?? '' }).trim(), event: p.event, app: p.app }, { resumeNow: true })
+      if (r.resumeRequested) void resumeRecordingOf(r.id).then((x) => { if ('error' in x) console.error('the card could not resume the recording', r.id, x.error) })
+    },
+    startFailed: () => {
+      goTo('')
+      if (Notification.isSupported()) new Notification({ title: 'Não foi possível iniciar a gravação', body: 'Abra a reunião e use Gravar. Se continuar, veja main.log.' }).show()
+    },
     stop: (id) => { stopMeeting(id, 'card') },
     dismissed: (key) => watcher.dismiss(key),
     keepGoing: () => watcher.keepGoing(),
@@ -439,11 +450,12 @@ function startDetection() {
   updateWidgetVisibility = widget.visibilityChanged
   sendWidgetTranscript = widget.transcript
   /** The one way notes start: the card's Take notes, and home's Start notes and New note. Opens the note. */
-  function begin(p: { title: string; event: CalEvent | null; app: string | null; folderId?: string }) {
+  // resumeNow: the call card's own yes (main resumes the finished note itself, the page is not asked to)
+  function begin(p: { title: string; event: CalEvent | null; app: string | null; folderId?: string }, o: { resumeNow?: boolean } = {}) {
     const alreadyRecording = !!activeMeeting()
     const m = startMeeting(p)
     const resume = resumesNote(m)
-    prompts.hide(); watcher.cleared(); goTo(`/note/${m.id}`, resume)
+    prompts.hide(); watcher.cleared(); goTo(`/note/${m.id}`, resume && !o.resumeNow)
     return { id: m.id, ...(resume ? { resumeRequested: true as const } : {}), ...(alreadyRecording ? { alreadyRecording: true as const } : {}) }
   }
   // home: Start notes for a calendar event (looked up here, never taken from the page), or New note with none; an AI
@@ -937,7 +949,7 @@ app.whenReady().then(() => {
     if(preparing){await uploads.cancel(preparing.owner,preparing.file.token);return}
     savedTranscriptions.stop(id)
   })
-  ipcMain.handle('meetings:resume', async (_e, id: unknown): Promise<StartResult> => {
+  const resumeRecording = async (id: unknown): Promise<StartResult> => {
     if (!isId(id)) return { error: 'gone' }
     const current = activeMeeting()
     if (current) { goTo(`/note/${current.id}`); return { id: current.id } }
@@ -971,7 +983,9 @@ app.whenReady().then(() => {
     } finally {
       clearTimeout(timer); resumingId = null; analysis.release(!started)
     }
-  })
+  }
+  resumeRecordingOf = resumeRecording
+  ipcMain.handle('meetings:resume', (_e, id: unknown) => resumeRecording(id))
   const waitsForMeeting = () => smallMac && !!activeMeeting()
   const askUnavailable = () => platform === 'darwin' && waitsForMeeting()
   ipcMain.handle('workflows:list', (e) => {
