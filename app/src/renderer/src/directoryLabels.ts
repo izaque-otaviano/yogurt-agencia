@@ -3,6 +3,7 @@ import { language } from '../../shared/i18n'
 const labels = {
   en: {
     favorites: 'Favorites', people: 'People', companies: 'Companies',
+    favoritesSub: 'The meetings you starred.', peopleSub: 'Everyone you have met, most recent first.', companiesSub: 'The companies behind the people you meet.',
     star: 'Add to Favorites', unstar: 'Remove from Favorites', starred: 'Favorite',
     favoritesEmpty: 'No favorites yet', favoritesEmptyHint: 'Star a meeting from its note or its row to keep it here.',
     peopleEmpty: 'No one here yet', peopleEmptyHint: 'People invited to or added to your meetings show up here.',
@@ -18,6 +19,7 @@ const labels = {
   },
   'pt-BR': {
     favorites: 'Favoritos', people: 'Pessoas', companies: 'Empresas',
+    favoritesSub: 'As reuniões que você marcou com estrela.', peopleSub: 'Todas as pessoas com quem você se reuniu, as mais recentes primeiro.', companiesSub: 'As empresas das pessoas com quem você se reúne.',
     star: 'Adicionar aos favoritos', unstar: 'Remover dos favoritos', starred: 'Favorito',
     favoritesEmpty: 'Nenhum favorito ainda', favoritesEmptyHint: 'Marque uma reunião com a estrela na nota ou na lista para guardá-la aqui.',
     peopleEmpty: 'Ninguém por aqui ainda', peopleEmptyHint: 'Quem foi convidado ou adicionado às suas reuniões aparece aqui.',

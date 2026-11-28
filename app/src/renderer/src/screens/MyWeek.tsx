@@ -12,7 +12,6 @@ import { InlineError } from '../components/InlineError'
 import { TaskMetadata } from '../components/ProjectTasks'
 import { SnapshotDialog } from '../components/MeetingSnapshots'
 
-const filterField = 'min-w-0 rounded-lg border border-line bg-[var(--control)] px-2.5 py-2 text-sm text-ink'
 
 export function MyWeek({ folders, filters, setFilters, openFolder, openSource }: {
   folders?: Folder[]; filters: WeekFilters; setFilters: (value: WeekFilters) => void
@@ -68,30 +67,30 @@ export function MyWeek({ folders, filters, setFilters, openFolder, openSource }:
     } catch { setSaveFailed(true) } finally { setSaving(undefined) }
   }
 
-  return <div ref={scroll} className="native-library" data-testid="my-week" tabIndex={-1}>
+  return <div className="native-folder"><div ref={scroll} className="native-library" data-testid="my-week" tabIndex={-1}>
     <header className="library-page-heading">
       <div className="min-w-0">
         <h1 ref={sectionHeading} tabIndex={-1}>{labels.title}</h1>
-        <p className="mt-1 text-sm text-muted">{new Intl.DateTimeFormat(language(), { dateStyle: 'full' }).format(new Date(day))}</p>
+        <p className="list-page-sub">{new Intl.DateTimeFormat(language(), { dateStyle: 'full' }).format(new Date(day))}</p>
       </div>
     </header>
     <div className="grid gap-5 pb-8">
-      <div className="flex flex-wrap gap-3">
-        <label className="grid min-w-[10rem] max-w-full gap-1 text-xs text-muted">{labels.project}
-          <select className={filterField} value={folder} onChange={e => setFilters({ ...filters, folder: e.target.value, owner: '' })}>
+      <div className="week-filters">
+        <label>{labels.project}
+          <select className="week-select" value={folder} onChange={e => setFilters({ ...filters, folder: e.target.value, owner: '' })}>
             <option value="">{labels.allProjects}</option>
             {folders?.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <label className="grid min-w-[10rem] max-w-full gap-1 text-xs text-muted">{project.owner}
-          <select className={filterField} value={owner} onChange={e => setFilters({ ...filters, folder, owner: e.target.value })}>
+        <label>{project.owner}
+          <select className="week-select" value={owner} onChange={e => setFilters({ ...filters, folder, owner: e.target.value })}>
             <option value="">{labels.allOwners}</option>
             {owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
       </div>
-      <div className="flex flex-wrap gap-2" aria-label={labels.title} role="group">
-        {weekViews.map(view => <button type="button" key={view} className="workspace-button aria-pressed:border-accent aria-pressed:bg-accent-soft" aria-pressed={filters.view === view}
+      <div className="week-views" aria-label={labels.title} role="group">
+        {weekViews.map(view => <button type="button" key={view} aria-pressed={filters.view === view}
           onClick={() => setFilters({ folder, owner, view })}>
           {labels[view]}{tasks && <span className={view === 'overdue' && results.counts[view] ? 'text-danger' : 'text-muted'}>{results.counts[view]}</span>}
         </button>)}
@@ -100,11 +99,11 @@ export function MyWeek({ folders, filters, setFilters, openFolder, openSource }:
       {saveFailed && <InlineError testId="week-status-error">{t("Couldn't save your changes")}</InlineError>}
       {!tasks && !readFailed && <p role="status" className="text-sm text-muted">{t('Preparing…')}</p>}
       {tasks && !weekGroups.some(group => results.groups[group].length > 0) &&
-        <p role="status" className="rounded-xl border border-line bg-card p-4 text-sm text-muted">{tasks.length ? labels.noTasks : labels.noProjects}</p>}
-      {weekGroups.map(group => results.groups[group].length > 0 && <section key={group} aria-labelledby={`week-${group}`}>
+        <p role="status" className="week-empty">{tasks.length ? labels.noTasks : labels.noProjects}</p>}
+      {weekGroups.map(group => results.groups[group].length > 0 && <section key={group} className="week-group" aria-labelledby={`week-${group}`}>
         <h2 id={`week-${group}`} className="mb-2 text-sm font-semibold">{group === 'week' ? labels.upcoming : labels[group]}</h2>
-        <ul className="divide-y divide-[var(--line)] rounded-xl border border-line bg-card">
-          {results.groups[group].map(item => <li key={item.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+        <ul className="week-list">
+          {results.groups[group].map(item => <li key={item.id} className="week-item">
             <div className="min-w-[min(13rem,100%)] flex-1">
               <p className="break-words text-sm font-medium">{item.title}</p>
               <TaskMetadata task={item} />
@@ -116,7 +115,7 @@ export function MyWeek({ folders, filters, setFilters, openFolder, openSource }:
                 {item.snapshot && <button type="button" className="text-action" onClick={e => { opener.current = e.currentTarget; setViewing(item) }}>{snapshotLabels().open}</button>}
               </div>
             </div>
-            <select className="workspace-button" aria-label={`${project.status} · ${item.title}`} value={item.status} disabled={!!saving}
+            <select className="week-status" aria-label={`${project.status} · ${item.title}`} value={item.status} disabled={!!saving}
               onChange={e => void changeStatus(item, e.target.value as TaskStatus)}>
               {taskStatuses.map(status => <option key={status} value={status}>{project[status]}</option>)}
             </select>
@@ -127,5 +126,5 @@ export function MyWeek({ folders, filters, setFilters, openFolder, openSource }:
     {viewing?.snapshot && <SnapshotDialog snapshot={viewing.snapshot} onClose={() => {
       setViewing(undefined); opener.current?.focus({ preventScroll: true })
     }} openSource={viewing.source ? () => { setViewing(undefined); if (viewing.source) openSource(viewing.source) } : undefined} />}
-  </div>
+  </div></div>
 }

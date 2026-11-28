@@ -5,7 +5,7 @@ import { Popover } from '@base-ui/react/popover'
 import { ArrowDown, ArrowUp, Check, Ellipsis, Maximize2, Square, X, Copy } from './Icons'
 import { attachContext, mentionAt, type ContextTarget } from '../../../shared/askContext'
 import type { AskStep, ConversationTurn, ConversationView, LibrarySource } from '../../../shared/types'
-import { moreItems, t } from '../../../shared/i18n'
+import { moreItems, t, language } from '../../../shared/i18n'
 import { stepText, STEP_EVERY_MS } from '../../../shared/askStep'
 import { dayLabel } from '../dates'
 import { useSmoothText } from '../useSmoothText'
@@ -28,8 +28,14 @@ import { mentionPosition, textareaMentionRect } from '../mentionPlacement'
 import { recipeQuestion, type MeetingWorkflow } from '../../../shared/meetingWorkflows'
 import { workflowLabels, workflowName } from '../workflowLabels'
 import { MaterialSymbol } from './ui/material-symbol'
+import { AskSymbol } from './ui/ask-symbols'
+import { askLabels } from '../askLabels'
+import { directoryLabels } from '../directoryLabels'
+import { useAiMissingKey } from '../useAiGap'
 
 const drafts = new Map<string, string>()
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase()
+type PickKind = 'folder' | 'person' | 'company'
 /** Goma: the recipes offered beside the starters, real ones only: one meeting's for a chat about one meeting, else those across meetings */
 export const RECIPE_CHIPS = 3
 export function recipeChips(workflows: MeetingWorkflow[] | undefined, chips: ContextTarget[]): MeetingWorkflow[] {
@@ -43,8 +49,10 @@ const starters = (chips: ContextTarget[], recording: boolean) => chips.length ==
     : [t('What are my next steps this week?'), t('What did we decide last week?'), t('Catch me up on yesterday')]
 
 /** One composer and thread for both the page and the note panel. Draft writes never wait for the model. */
-export function AskConversation({ id, pendingDraftKey, initial, loadError = false, home = false, panel = false, recording = false, onSelect, onSource, onDeleted, onClose, onExpand }: {
+export function AskConversation({ id, pendingDraftKey, initial, loadError = false, home = false, panel = false, recording = false, onSelect, onSource, onDeleted, onClose, onExpand, openRecipes, openSettings }: {
   id: string; pendingDraftKey?: string; initial?: ConversationView; loadError?: boolean; home?: boolean; panel?: boolean; recording?: boolean; onDeleted: () => void; onClose?: () => void; onExpand?: () => void; onSelect: (id: string) => void; onSource: (source: LibrarySource, match?: string) => void
+  /** Goma: the Ask page's shortcuts: all recipes, and Settings > AI models */
+  openRecipes?: () => void; openSettings?: () => void
 }) {
   const [chat, setChat] = useState(initial)
   const [recipes, setRecipes] = useState<MeetingWorkflow[]>()
@@ -77,13 +85,22 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
   const chooseScope = t('Choose meetings or folders')
   const scopeName = chips.length > 1 ? `${chooseScope} · ${chipTitle(chips[0])} ${moreItems(chips.length - 1)}` : chooseScope
   const inScope = (c: ContextTarget) => chips.some(x => x.kind === c.kind && x.id === c.id)
-  const items = (targetResults?.items ?? []).filter(c => query ? true : !inScope(c))
+  // Goma: the picker also offers people and companies, from the same lists as the People and Companies pages
+  const [pickKind, setPickKind] = useState<PickKind>()
+  const [directory, setDirectory] = useState<ContextTarget[]>()
+  const found = (directory ?? []).filter(c => query ? fold(c.title).includes(fold(query)) : true)
+  const items = [...(targetResults?.items ?? []), ...found].filter(c => query ? true : !inScope(c)).filter(c => !pickKind || c.kind === pickKind)
   const meetings = items.filter(c => c.kind === 'meeting')
   const folders = items.filter(c => c.kind === 'folder')
-  const shownFolders = folders.slice(0, targetResults?.query ? 4 : 2)
+  const peopleHits = items.filter(c => c.kind === 'person')
+  const companyHits = items.filter(c => c.kind === 'company')
+  const cap = (n: number) => pickKind ? 8 : n
+  const shownFolders = folders.slice(0, cap(targetResults?.query ? 4 : 2))
+  const shownPeople = peopleHits.slice(0, cap(targetResults?.query ? 3 : 2))
+  const shownCompanies = companyHits.slice(0, cap(targetResults?.query ? 3 : 2))
   const shownMeetings = meetings.slice(0, targetResults?.query ? 10 - shownFolders.length : folders.length ? 3 : 5)
-  const allTargets = [...meetings, ...folders]
-  const targets = expanded ? allTargets : [...shownMeetings, ...shownFolders]
+  const allTargets = [...meetings, ...folders, ...peopleHits, ...companyHits]
+  const targets = expanded ? allTargets : [...shownMeetings, ...shownFolders, ...shownPeople, ...shownCompanies]
   const more = allTargets.length - targets.length
   const scoped = selector && !query ? chips.slice(0, scopeExpanded ? undefined : 3) : []
   const scopeMore = selector && !query ? chips.length - scoped.length : 0
@@ -148,6 +165,18 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     load(true)
     return () => { active = false; off(); offMeetings(); offFolders() }
   }, [id])
+  const pickerOpen = query !== undefined
+  useEffect(() => {
+    if (!pickerOpen || directory) return
+    let active = true
+    void Promise.all([window.yogurt.people.list(), window.yogurt.companies.list()]).then(([people, companies]) => {
+      if (active) setDirectory([
+        ...people.map(p => ({ kind: 'person' as const, id: p.key, title: (p.name || p.email || '').trim() })),
+        ...companies.map(c => ({ kind: 'company' as const, id: c.domain, title: c.label })),
+      ])
+    }).catch(() => {})
+    return () => { active = false }
+  }, [pickerOpen])
   useEffect(() => {
     let active = true
     if (query === undefined) { setTargetResults(undefined); setSelected(0); setExpanded(false); return }
@@ -285,7 +314,32 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     if (!chat || changing) return
     void window.yogurt.conversations.current(attachContext(chat.chips, chat.draftChips), true).then(onSelect).catch(() => setError(true))
   }
+  const changePicker = (open: boolean, kind?: PickKind) => {
+    setMention(undefined)
+    setPickKind(open ? kind : undefined)
+    setTargetResults(open && bare.current ? { query: '', items: bare.current } : undefined); setSelected(0); setExpanded(false); setScopeExpanded(false)
+    // Closing from the pill leaves focus on it; hand it back to the text unless the click went somewhere else.
+    if (!open) requestAnimationFrame(() => { const at = document.activeElement; if (!at || at === document.body || at.closest('.ask-scope, .ask-selector, .ask-scope-choices')) input.current?.focus({ preventScroll: true }) })
+    if (open) savedSelection.current = { start: input.current?.selectionStart ?? text.length, end: input.current?.selectionEnd ?? text.length }
+    setSelector(open ? { query: '' } : undefined)
+  }
   const startersHidden = !panel && (!!text || !!selector)
+  const pt = language() === 'pt-BR'
+  const aiMissing = useAiMissingKey()
+  const scopeChoices = landing && !panel && <div className="ask-scope-choices" role="group" aria-label={askLabels().scopeLabel} data-testid="ask-scope-choices">
+    <span className="ask-scope-choices-label">{askLabels().scopeLabel}</span>
+    <button type="button" aria-pressed={!chips.length && !selector} disabled={busy} data-testid="ask-scope-all" onClick={() => { if (selector) changePicker(false); if (chips.length) void remove(chips) }}>
+      <AskSymbol name="search" size={14} />{askLabels().everything}</button>
+    {([['folder', 'folder', askLabels().folder], ['person', 'person', askLabels().person], ['company', 'corporate_fare', askLabels().company]] as const).map(([kind, icon, name]) =>
+      <button type="button" key={kind} disabled={busy} data-testid={`ask-scope-${kind}`} aria-pressed={pickKind === kind || (!selector && chips[0]?.kind === kind) || undefined}
+        onMouseDown={e => e.preventDefault()} onClick={() => { prefetch(); changePicker(true, kind) }}>
+        <AskSymbol name={icon} size={14} />{name}</button>)}
+  </div>
+  const aiBanner = landing && !panel && aiMissing && <div className="ask-ai-banner" data-testid="ask-ai-missing" role="status">
+    <AskSymbol name="info" size={18} />
+    <span><strong>{askLabels().aiMissingTitle}</strong><small>{askLabels().aiMissing}</small></span>
+    {openSettings && <button type="button" className="recipe-btn recipe-btn-small" data-testid="ask-open-ai" onClick={openSettings}>{askLabels().openAiSettings}</button>}
+  </div>
   const suggestions = unsent && (landing || panel) && (!panel || !text) && <div data-testid={panel ? 'chat-suggestions' : 'chat-starters'} aria-hidden={startersHidden || undefined} data-instant={!!selector || undefined} inert={startersHidden} className={`ask-starters${panel ? '' : ' ask-home-starters'}`}>
     {starters(chips, recording).map(q => <button type="button" key={q} title={q} data-testid={panel ? 'chat-suggestion' : 'chat-starter'} disabled={busy || startersHidden} onClick={() => send(q)}>{q}</button>)}
     {!recording && recipeChips(recipes, chips).map(item => <button type="button" key={`recipe:${item.id}`} title={item.description || workflowName(item)}
@@ -293,6 +347,8 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
       disabled={busy || startersHidden} onClick={() => send(recipeQuestion({ name: workflowName(item), instruction: item.instruction }))}>
       <MaterialSymbol name="wand_stars" size={14} />{workflowName(item)}
     </button>)}
+    {!recording && !panel && openRecipes && <button type="button" className="ask-recipe-chip ask-recipes-all" data-testid="chat-recipes-all" disabled={busy || startersHidden} onClick={openRecipes}>
+      {askLabels().seeAllRecipes}<AskSymbol name="chevron_right" size={14} /></button>}
   </div>
   const targetRow = (c: ContextTarget, i: number) => <button type="button" role="option" tabIndex={-1} disabled={busy}
     aria-selected={selector ? inScope(c) : selected === i} data-active={selected === i || undefined} id={`${prefix}-context-${i}`} key={`${c.kind}:${c.id}`}
@@ -300,6 +356,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     <ContextIcon target={c} /><span>{chipTitle(c)}</span>
     {inScope(c) ? <Check size={14} aria-hidden="true" /> : c.startedAt && <small>{dayLabel(c.startedAt)}</small>}
   </button>
+  const groupName = (kind: ContextTarget['kind']) => kind === 'meeting' ? t('Meetings') : kind === 'folder' ? t('Folders') : kind === 'person' ? directoryLabels().people : directoryLabels().companies
   const results = <>
     {!!offset && <>
       {!!scoped.length && <div role="group" aria-label={t('In this chat')}><h3>{t('In this chat')}<button type="button" className="text-action ask-picker-clear" disabled={busy}
@@ -309,8 +366,8 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
           onMouseDown={e => e.preventDefault()} onClick={() => setScopeExpanded(true)}><Ellipsis size={14} aria-hidden="true" /><span>{moreItems(scopeMore)}</span></button>}
       </div>}
     </>}
-    {(['meeting', 'folder'] as const).map(kind => targets.some(c => c.kind === kind) && <div key={kind} role="group" aria-label={kind === 'meeting' ? t('Meetings') : t('Folders')}>
-      <h3>{kind === 'meeting' ? t('Meetings') : t('Folders')}</h3>
+    {(['meeting', 'folder', 'person', 'company'] as const).map(kind => targets.some(c => c.kind === kind) && <div key={kind} role="group" aria-label={groupName(kind)}>
+      <h3>{groupName(kind)}</h3>
       {targets.map((c, i) => c.kind === kind && targetRow(c, offset + i))}
     </div>)}
     {!!more && <button type="button" role="option" tabIndex={-1} disabled={busy} className="text-muted" aria-selected={selector ? false : selected === offset + targets.length} data-active={selected === offset + targets.length || undefined} id={`${prefix}-context-${offset + targets.length}`}
@@ -321,7 +378,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     {targetResults && !targets.length && !offset && <p>{t('Nothing found for “{query}”.', { query: targetResults.query })}</p>}
   </>
   return <div data-testid={landing ? "chat-empty" : undefined} aria-busy={last?.status === 'answering'} className={`ask-conversation${landing ? ' ask-landing' : ''}`}>
-    {landing ? <h1 className="ask-home-title">{t('Ask about your meetings')}</h1> : <header className="ask-conversation-head">
+    {landing ? <h1 className="ask-home-title">{pt ? askLabels().greeting : t('Ask about your meetings')}</h1> : <header className="ask-conversation-head">
       <h2 id={panel ? 'meeting-chat-title' : undefined} title={[chat?.title || t('New chat'), ...(chat?.chips.map(chipTitle) ?? [])].join('\n')}>{chat?.title || t('New chat')}</h2>
       <div className="ask-header-actions">
         {chat && <ConversationActions id={id} title={chat.title} onNew={fresh} onDeleted={onDeleted} />}
@@ -333,13 +390,14 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
       <ScrollFade><div className={`ask-thread${panel ? " chat-history" : ""}${unsent ? ' ask-thread-empty' : ''}`} ref={scroll}>
         <div ref={content} className="ask-thread-content">
         <LoadingContent pending={loadingChat} skeleton={<Loading layout="chat" testId="chat-thread-loading" />}>
-        {!landing && turns.map(turn => <Turn key={turn.id} showCopy={turn === last} turn={turn} chat={chat!} panel={panel} onSource={onSource} retryDisabled={recordingWait} onRetry={() => send(turn.question)} />)}
+        {!landing && turns.map(turn => <Turn key={turn.id} showCopy={turn === last} turn={turn} chat={chat!} panel={panel} onSource={onSource} openSettings={openSettings} retryDisabled={recordingWait} onRetry={() => send(turn.question)} />)}
         {panel && suggestions}</LoadingContent>
         </div>
       </div></ScrollFade>
       {follow.behind && <button className="workspace-button workspace-icon chat-latest" data-testid="chat-latest" aria-label={t('Back to latest')} onClick={follow.latest}><ArrowDown size={15} /></button>}
     </div>
     <div className={`ask-composer${panel ? ' chat-composer' : ''}`}>
+      {aiBanner}
       {readFailed && <InlineError testId="conversation-read-error"><span>{t("Couldn't load this conversation.")}</span>
         <button className="workspace-button" data-testid="conversation-load-retry" onClick={() => retryRead.current()}>{t('Try again')}</button>
       </InlineError>}
@@ -349,7 +407,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
         <Tooltip.Root disabled={!recordingWait}>
           <Tooltip.Trigger render={<div />} delay={180} closeOnClick={false}>
             <textarea autoFocus={panel} ref={input} id={panel ? 'meeting-question' : 'library-question'} data-testid={`${prefix}-input`} rows={1} maxLength={4000}
-              placeholder={landing ? undefined : panel ? t('Ask anything') : t('Ask about your meetings')} aria-label={panel ? t('Ask anything') : t('Ask about your meetings')} value={text} disabled={!panel && !chat} readOnly={recordingWait || sending || changing}
+              placeholder={landing ? (pt ? askLabels().placeholder : undefined) : panel ? t('Ask anything') : t('Ask about your meetings')} aria-label={panel ? t('Ask anything') : t('Ask about your meetings')} value={text} disabled={!panel && !chat} readOnly={recordingWait || sending || changing}
               aria-disabled={recordingWait || undefined} aria-description={waitReason}
               role="combobox" aria-autocomplete="list" aria-expanded={!!mention} aria-controls={mention ? `${prefix}-contexts` : undefined}
               aria-activedescendant={mention && selected < rowCount ? `${prefix}-context-${selected}` : undefined}
@@ -364,14 +422,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
           </Tooltip.Portal>}
         </Tooltip.Root>
         <div className="ask-box-actions">
-          <Popover.Root open={!!selector} onOpenChange={open => {
-            setMention(undefined)
-            setTargetResults(open && bare.current ? { query: '', items: bare.current } : undefined); setSelected(0); setExpanded(false); setScopeExpanded(false)
-            // Closing from the pill leaves focus on it; hand it back to the text unless the click went somewhere else.
-            if (!open) requestAnimationFrame(() => { const at = document.activeElement; if (!at || at === document.body || at.closest('.ask-scope, .ask-selector')) input.current?.focus({ preventScroll: true }) })
-            if (open) savedSelection.current = { start: input.current?.selectionStart ?? text.length, end: input.current?.selectionEnd ?? text.length }
-            setSelector(open ? { query: '' } : undefined)
-          }}>
+          <Popover.Root open={!!selector} onOpenChange={open => changePicker(open)}>
             <span className="ask-scope-group">
               <Popover.Trigger type="button" className={chips.length ? 'ask-scope ask-scope-selected' : 'ask-scope ghost-btn'} data-testid="ask-scope" onPointerEnter={prefetch} onFocus={prefetch} disabled={busy} aria-label={scopeName} title={chooseScope}><AskContext chips={chips} /></Popover.Trigger>
               {!!chips.length && <button type="button" className="ask-scope-clear" data-testid="ask-scope-clear" disabled={busy} aria-label={t('Clear meetings')} title={t('Clear meetings')}
@@ -396,14 +447,16 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
         {mention && createPortal(<div ref={mentionMenu} className="ask-picker ask-mention" id={`${prefix}-contexts`} role="listbox" aria-label={t('Add context')}>{results}</div>, input.current?.closest('dialog') ?? document.body)}
       </form></LoadingContent>
     </div>
+    {scopeChoices}
     {!panel && suggestions}
     <p data-testid={`${prefix}-announce`} className="sr-only" aria-live="polite">{last?.status === 'done' ? last.answer : ''}</p>
   </div>
 }
-function Turn({ turn, chat, panel, showCopy, onSource, onRetry, retryDisabled }: { showCopy: boolean; turn: ConversationTurn; chat: ConversationView; panel: boolean; onSource: (s: LibrarySource, match?: string) => void; onRetry: () => void; retryDisabled: boolean }) {
+function Turn({ turn, chat, panel, showCopy, onSource, onRetry, retryDisabled, openSettings }: { openSettings?: () => void; showCopy: boolean; turn: ConversationTurn; chat: ConversationView; panel: boolean; onSource: (s: LibrarySource, match?: string) => void; onRetry: () => void; retryDisabled: boolean }) {
   const live = turn.status === 'answering', answer = useSmoothText(turn.answer, live)
   const [copied, setCopied] = useState(false), [failed, setFailed] = useState(false)
   const prefix = panel ? 'chat' : 'chat-page'
+  const pt = language() === 'pt-BR'
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 1800); return () => clearTimeout(timer) }, [copied])
   return <div data-testid={`${prefix}-turn`} data-status={turn.status} data-show-copy={showCopy || undefined} className="ask-turn">
     <p className="ask-question" data-testid={`${prefix}-question`}>{turn.question}</p>
@@ -415,7 +468,24 @@ function Turn({ turn, chat, panel, showCopy, onSource, onRetry, retryDisabled }:
       void navigator.clipboard.writeText(turn.answer).then(() => { setCopied(true); setFailed(false) }).catch(() => setFailed(true))
     }}><Swap show={copied ? 'done' : 'copy'} options={{ copy: <Copy className="flex-none" size={13} />, done: <Check size={13} /> }} /><SwapText text={copied ? t('Copied') : t('Copy')} /></button>{turn.scope && <AnswerScope chips={turn.scope} />}<span role="status" className={failed ? 'text-danger' : 'sr-only'}>{failed ? t("Goma couldn't copy.") : copied ? t('Copied') : ''}</span></div>}
     {turn.status === 'stopped' && <p className="text-xs text-muted">{answer ? t('Stopped') : t('Stopped before answering')}</p>}
-    {turn.status === 'failed' && <InlineError testId="chat-answer-error"><span>{t("Goma couldn't answer that.")}</span><button type="button" className="workspace-button" disabled={retryDisabled} onClick={onRetry}>{t('Try again')}</button></InlineError>}
+    {turn.status === 'done' && !!answer && !live && (turn.sources.length
+      ? <SourceList sources={turn.sources} onSource={onSource} />
+      : panel ? null : <p className="ask-no-sources" data-testid="chat-no-sources"><AskSymbol name="info" size={14} /><span><strong>{askLabels().noSources}</strong> {askLabels().noSourcesHint}</span></p>)}
+    {turn.status === 'failed' && <InlineError testId="chat-answer-error" className="ask-answer-error">
+      <span>{pt ? askLabels().failed : t("Goma couldn't answer that.")}{!navigator.onLine && <small>{askLabels().offline}</small>}</span>
+      {openSettings && <button type="button" className="workspace-button" data-testid="chat-open-ai" onClick={openSettings}>{askLabels().openAiSettings}</button>}
+      <button type="button" className="workspace-button" disabled={retryDisabled} onClick={onRetry}>{t('Try again')}</button></InlineError>}
+  </div>
+}
+
+/** The meetings an answer drew on, each one opening its note (and the passage, when the citation has one) */
+function SourceList({ sources, onSource }: { sources: LibrarySource[]; onSource: (s: LibrarySource, match?: string) => void }) {
+  const seen = new Set<string>(), unique = sources.filter(s => !seen.has(s.meetingId) && !!seen.add(s.meetingId))
+  return <div className="ask-sources" data-testid="chat-sources" role="group" aria-label={askLabels().sources}>
+    <span className="ask-sources-label">{askLabels().sources}</span>
+    {unique.slice(0, 6).map(source => <button type="button" key={source.meetingId} data-testid="chat-source" title={source.title || t('Untitled meeting')} onClick={() => onSource(source)}>
+      <AskSymbol name="description" size={14} /><span>{source.title || t('Untitled meeting')}</span></button>)}
+    {unique.length > 6 && <span className="ask-sources-more">{moreItems(unique.length - 6)}</span>}
   </div>
 }
 
