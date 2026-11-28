@@ -1140,7 +1140,7 @@ it.each([true, false])('focuses the first available Share action when a summary 
   find(render(), 'share-button').props.onClick({ detail: 0 })
   const menu = find(render(), 'share-menu')
   const items = menu.props.children.filter((item: ReactElement<any>) => item.props.role === 'menuitem')
-  expect(items.map((item: ReactElement<any>) => item.props['data-testid'])).toEqual(['share-copy-summary', 'share-copy-notes', 'share-copy-transcript', 'share-export'])
+  expect(items.map((item: ReactElement<any>) => item.props['data-testid'])).toEqual(['share-copy-summary', 'share-copy-notes', 'share-copy-transcript', 'share-export', 'share-export-txt', 'share-export-json'])
   const focused = vi.fn()
   for (const item of items) item.props.ref({ disabled: item.props.disabled, focus: () => focused(item.props['data-testid']) })
   const cleanup = vi.mocked(useEffect).mock.calls.find(([, deps]) => deps?.includes('keyboard'))![0]()
@@ -1162,7 +1162,7 @@ it('retains an export error and reopens the file save action on retry', async ()
   const notice = toast.mock.lastCall?.[0]
   expect(notice).toMatchObject({ title: "Couldn't save the file", timeout: 0, actionProps: { children: 'Try again' } })
   await (notice!.actionProps!.onClick as Function)()
-  expect(save.mock.calls).toEqual([['note', 'mine'], ['note', 'mine']])
+  expect(save.mock.calls).toEqual([['note', 'mine', 'md'], ['note', 'mine', 'md']])
 })
 
 

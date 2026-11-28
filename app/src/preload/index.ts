@@ -142,6 +142,8 @@ const api: YogurtApi = {
     writeAgain: (id, note, templateId) => ipcRenderer.invoke('notes:write-again', id, note, templateId),
     agencyDraft: (id, kind) => ipcRenderer.invoke('notes:agency-draft', id, kind),
     stop: (id) => ipcRenderer.invoke('notes:stop', id),
+    versions: (id) => ipcRenderer.invoke('notes:versions', id),
+    restoreVersion: (id, versionId) => ipcRenderer.invoke('notes:restore-version', id, versionId),
     onChange: (cb) => {
       const on = (_e: unknown, v: NoteView) => cb(v)
       ipcRenderer.on('notes:changed', on)
@@ -166,7 +168,7 @@ const api: YogurtApi = {
   share: {
     appLink: (x, y) => ipcRenderer.invoke('share:app-link', x, y),
     copy: (id, what, side) => ipcRenderer.invoke('share:copy', id, what, side),
-    save: (id, side) => ipcRenderer.invoke('share:save', id, side),
+    save: (id, side, format) => ipcRenderer.invoke('share:save', id, side, format),
   },
   audioUpload,
   audio: {

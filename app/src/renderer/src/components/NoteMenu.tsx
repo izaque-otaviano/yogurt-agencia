@@ -1,7 +1,8 @@
 import { Tooltip } from '@base-ui/react/tooltip'
 import { usePopoverPresence } from '../motion'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { AudioLines, ChevronRight, Ellipsis, Folder as FolderIcon, Pencil, RotateCcw, Trash2 } from './Icons'
+import { AudioLines, ChevronRight, Clock, Ellipsis, Folder as FolderIcon, Pencil, RotateCcw, Trash2 } from './Icons'
+import { noteVersionLabels } from '../noteVersionLabels'
 import { RegenerateForm } from './RegenerateForm'
 import { t } from '../../../shared/i18n'
 import type { MeetingWorkflow } from '../../../shared/meetingWorkflows'
@@ -18,7 +19,7 @@ export function summaryAction({ hasSummary, hasContent, recording, busy, downloa
 }
 
 /** The note's actions share one menu and one anchor for folders and generation. */
-export function NoteMenu({ transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain, templates }: {
+export function NoteMenu({ transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain, templates, onVersions }: {
   transcription?: {reason?:string;run:()=>void}
   recording: boolean; savePending?: boolean; onRename: () => void; onDelete: () => void; folders?: (close: () => void) => ReactNode
   /** in the Trash already: Delete is for good */
@@ -26,6 +27,8 @@ export function NoteMenu({ transcription, recording, savePending, onRename, onDe
   generation: ReturnType<typeof summaryAction>; hasSummary: boolean; edited: boolean
   rewriteOpen: boolean; setRewriteOpen: (open: boolean) => void; onWriteAgain: (note: string, templateId?: string) => void
   templates?: MeetingWorkflow[]
+  /** opens the summary's earlier versions (left out in the Trash) */
+  onVersions?: () => void
 }) {
   const [open, setOpen] = useState<false | 'pointer' | 'keyboard'>(false)
   const presence = usePopoverPresence(rewriteOpen && generation ? 'rewrite' : open)
@@ -91,6 +94,9 @@ export function NoteMenu({ transcription, recording, savePending, onRename, onDe
               <Tooltip.Popup role="tooltip" className="rounded-md border border-line bg-float px-2 py-1 text-xs whitespace-nowrap text-ink shadow-[var(--shadow)]">{generation.reason}</Tooltip.Popup>
             </Tooltip.Positioner></Tooltip.Portal>
           </Tooltip.Root>}
+          {onVersions && <button role="menuitem" data-testid="note-versions-open" onClick={() => run(onVersions)} className={`${row} whitespace-nowrap`}>
+            <Clock size={15} aria-hidden="true" className="text-muted" />{noteVersionLabels().menu}
+          </button>}
           <button role="menuitem" data-testid="note-delete" disabled={recording || savePending} onClick={() => run(() => { button.current?.focus(); onDelete() })} className={`${row} text-danger`}>
             <Trash2 size={15} aria-hidden="true" />
             <span className="flex flex-col">

@@ -1,11 +1,13 @@
 import { usePopoverPresence } from '../motion'
 import { retryToast, toasts } from './TrashToast'
-import { Copy, Check, CircleAlert, FileDown, ShareTray } from './Icons'
+import { Copy, Check, CircleAlert, FileDown, FileText, ShareTray } from './Icons'
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { t } from '../../../shared/i18n'
 import { command, onMac } from '../keys'
 import { flushOpenNotes } from '../noteAutosave'
 import { shareTarget } from '../../../shared/exportNotes'
+import { exportLabels } from '../../../shared/exportLabels'
+import type { ExportFormat } from '../../../shared/exportMeeting'
 import type { NoteStatus } from '../../../shared/types'
 
 type Feedback = { text: string; kind: 'copied' | 'saved' | 'notice' | 'error' }
@@ -40,25 +42,26 @@ export function ShareMenu({ id, shown, status, hasEnhanced, beforeUse }: { id: s
       r === 'failed' ? 'error' : r === 'nothing' ? 'notice' : 'copied')
   }, [id, shown, status, hasEnhanced, beforeUse, say])
   const exporting = useRef(false)
-  const save = async (retry = false) => {
+  // Markdown is the side shown; text and JSON carry the whole meeting, so only a summary being written holds them back
+  const save = async (retry = false, format: ExportFormat = 'md') => {
     if (exporting.current) return
     const toastId = 'share-export-error-' + id
     toasts.close(toastId)
-    const failed = (message: string) => retryToast(toastId, message, 'share-export-retry', () => save(true), 'share-export-error')
+    const failed = (message: string) => retryToast(toastId, message, 'share-export-retry', () => save(true, format), 'share-export-error')
     setSaid(undefined)
-    if (writing) { say(t('Still generating your summary')); return }
+    if (writing || (format !== 'md' && (status === 'waiting' || status === 'writing'))) { say(t('Still generating your summary')); return }
     exporting.current = true
     try {
       if (!await beforeUse() || (retry && !await flushOpenNotes())) { failed(t("Couldn't save your latest changes. Try again before exporting.")); return }
-      if (retry && side === 'enhanced') {
+      if (retry && (side === 'enhanced' || format !== 'md')) {
         const current = await window.yogurt.notes.get(id)
         if (shareTarget(side, current.status, current.enhanced != null).writing) {
           failed(t('Still generating your summary'))
           return
         }
       }
-      const r = await window.yogurt.share.save(id, side)
-      if (r === 'saved') say(fellBack ? t('Saved your notes') : t('Saved'), 'saved')
+      const r = await window.yogurt.share.save(id, side, format)
+      if (r === 'saved') say(fellBack && format === 'md' ? t('Saved your notes') : t('Saved'), 'saved')
       else if (r === 'failed') failed(t("Couldn't save the file"))
     } catch { failed(t("Couldn't save the file")) }
     finally { exporting.current = false }
@@ -128,6 +131,12 @@ export function ShareMenu({ id, shown, status, hasEnhanced, beforeUse }: { id: s
           <div role="separator" className="meeting-menu-divider" />
           <button ref={(el) => { items.current[3] = el }} role="menuitem" data-testid="share-export" onClick={() => run(() => void save())} className={row}>
             <FileDown size={15} aria-hidden="true" className="text-muted" />{t('Save Markdown…')}
+          </button>
+          <button ref={(el) => { items.current[4] = el }} role="menuitem" data-testid="share-export-txt" onClick={() => run(() => void save(false, 'txt'))} className={row}>
+            <FileText size={15} aria-hidden="true" className="text-muted" />{exportLabels().saveText}
+          </button>
+          <button ref={(el) => { items.current[5] = el }} role="menuitem" data-testid="share-export-json" onClick={() => run(() => void save(false, 'json'))} className={row}>
+            <FileText size={15} aria-hidden="true" className="text-muted" />{exportLabels().saveJson}
           </button>
         </div>
       )}

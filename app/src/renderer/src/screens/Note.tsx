@@ -29,6 +29,7 @@ import { MicToggle, MicFeedback } from '../components/MicToggle'
 import { RecordingAction } from '../components/RecordingAction'
 import { ShareMenu } from '../components/ShareMenu'
 import { NoteMenu, summaryAction } from '../components/NoteMenu'
+import { NoteVersions } from '../components/NoteVersions'
 import { AgencyDraftActions } from '../components/AgencyDraftActions'
 import { RecordApproval } from '../components/ProjectApprovals'
 import { TaskSuggestionReview } from '../components/TaskSuggestionReview'
@@ -152,6 +153,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const notesButton = useRef<HTMLButtonElement>(null)
   const summaryButton = useRef<HTMLButtonElement>(null)
   const [rewriteOpen, setRewriteOpen] = useState(false)
+  const [versionsOpen, setVersionsOpen] = useState(false)
+  useEffect(() => { setVersionsOpen(false) }, [id])
   const [editedHere, setEditedHere] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -400,8 +403,10 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           <NoteMenu key={id} transcription={{reason:transcriptReason,run:()=>void runTranscript(true)}} generation={generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
             templates={workflows?.filter(item => item.kind === 'template')}
             onWriteAgain={(note, templateId) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note, templateId) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
-            folders={(close) => <FolderPicker testId="note-menu-folders" meetingId={id} onNew={() => { close(); setNamingFolder(true) }} />} />
+            folders={(close) => <FolderPicker testId="note-menu-folders" meetingId={id} onNew={() => { close(); setNamingFolder(true) }} />}
+            onVersions={trashed ? undefined : () => setVersionsOpen(true)} />
       </div>
+      {versionsOpen && <NoteVersions key={id} id={id} beforeUse={saveAll} onClose={() => setVersionsOpen(false)} />}
       <div className="note-layout relative flex min-w-0 flex-1 flex-col" data-tab-pointer={tabPointer}>
         <header className="note-header note-page-width">
           <Title id={id} title={m.title} editing={renaming} onEdit={setRenaming} />

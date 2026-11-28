@@ -183,4 +183,28 @@ describe('share:save', () => {
     expect(await call('share:save', 7, 'mine')).toBe('failed')
     expect(writeFile).not.toHaveBeenCalled()
   })
+  it('saves the whole meeting as text or JSON, with its folders and tasks, and refuses other formats', async () => {
+    store.notes = () => ({ mine: 'my line', enhanced: '## Done\n- shipped', edited: false })
+    segments = [{ id: 1, meetingId: 'm', track: 'them', startMs: 61_000, endMs: 62_000, text: 'Shipped.', speaker: 'Ana' }]
+    const whole = { ...store, foldersOf: () => [{ id: 'f', name: 'Acme' }], projectTasks: () => [
+      { id: 't', title: 'Send it', owner: '', due: '', meetingId: 'm', atMs: null, status: 'open', folderId: 'f', folderName: 'Acme' },
+      { id: 'u', title: 'Elsewhere', owner: '', due: '', meetingId: 'other', atMs: null, status: 'open', folderId: 'f', folderName: 'Acme' }] }
+    hookShare({ store: whole as never, includeRecordingCredit: () => includeCredit, window: () => undefined })
+    state.dialog = { canceled: false, filePath: join(dir, 'sync.txt') }
+    expect(await call('share:save', 'm', 'mine', 'txt')).toBe('saved')
+    const text = readFileSync(join(dir, 'sync.txt'), 'utf8')
+    expect(text).toContain('[00:01:01] Ana: Shipped.')
+    expect(text).toContain('• shipped')
+    expect(text).toContain('my line')
+    expect(text).toContain('Send it')
+    expect(text).not.toContain('Elsewhere')
+    state.dialog = { canceled: false, filePath: join(dir, 'sync.json') }
+    expect(await call('share:save', 'm', 'enhanced', 'json')).toBe('saved')
+    const json = JSON.parse(readFileSync(join(dir, 'sync.json'), 'utf8'))
+    expect(json.folders).toEqual([{ id: 'f', name: 'Acme' }])
+    expect(json.tasks.map((t: { id: string }) => t.id)).toEqual(['t'])
+    expect(json.transcript).toEqual([{ startMs: 61_000, endMs: 62_000, speaker: 'Ana', track: 'them', text: 'Shipped.' }])
+    expect(await call('share:save', 'm', 'mine', 'pdf')).toBe('failed')
+    expect(readdirSync(dir).sort()).toEqual(['sync.json', 'sync.txt'])
+  })
 })

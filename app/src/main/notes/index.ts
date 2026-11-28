@@ -5,6 +5,7 @@ import type { NoteSaveResult, NoteSide, NoteStatus, NoteView } from '../../share
 import { cleanTitle, enhance, languageName, titlePrompt, type Llm, type PartSummary } from './enhance'
 import { meetingWords } from '../vocab'
 import type { Queue } from './queue'
+import type { RestoreVersionResult } from '../../shared/noteVersions'
 
 /** The notes wait for the transcript and the names from the call, but never longer than this for the names */
 export const NAMES_WAIT_MS = 60_000
@@ -20,7 +21,7 @@ const DRAFT_EVERY_MS = 50
  * the one model queue, streamed to the window as they are written, then saved. "Write again" goes the same way.
  */
 export function hookNotes(p: {
-  store: Pick<Store, 'meeting' | 'notes' | 'setNotes' | 'writtenWith' | 'setWrittenWith' | 'attendeeNoticeDismissed' | 'setDismissedAttendees' | 'segments' | 'updateMeeting' | 'unenhancedMeetings'>
+  store: Pick<Store, 'meeting' | 'notes' | 'setNotes' | 'noteVersions' | 'restoreNoteVersion' | 'writtenWith' | 'setWrittenWith' | 'attendeeNoticeDismissed' | 'setDismissedAttendees' | 'segments' | 'updateMeeting' | 'unenhancedMeetings'>
   queue: Queue
   model: Pick<NotesModel, 'llm'> & Partial<Pick<NotesModel, 'needsLoad'>>
   /** Windows and Linux: say when the notes wait for the model to load (a Mac shows what it always did) */
@@ -99,7 +100,7 @@ export function hookNotes(p: {
       // A draft arriving during generation is retained rather than silently ignored.
       if (md.length > NOTES_MAX) edit.reason = 'too-long'
       else if (side !== 'enhanced' || live.get(id)?.status !== 'writing') {
-        p.store.setNotes(id, side === 'mine' ? { mine: md } : { enhanced: md, edited: true })
+        p.store.setNotes(id, side === 'mine' ? { mine: md } : { enhanced: md, edited: true }, side === 'enhanced' ? 'edited' : undefined)
         edit.status = 'saved'; delete edit.text
       }
     } catch (e) { console.error('note edit was not saved; kept for retry', id, side, e) }
@@ -161,7 +162,7 @@ export function hookNotes(p: {
         if (signal.aborted || live.has(id)) return
         if (now.edited || now.enhanced !== was.enhanced) { queueTitle(id); return }
         stampBefore.set(id, p.store.writtenWith(id))
-        p.store.setNotes(id, { enhanced: md, edited: false })
+        p.store.setNotes(id, { enhanced: md, edited: false }, 'rewritten')
         p.store.setWrittenWith(id, used.stamp)
         p.send({ ...view(id), rewrittenFrom: was.enhanced ?? '' })
         queueTitle(id, askTitle, m.attendees)
@@ -169,8 +170,9 @@ export function hookNotes(p: {
         return
       }
       signal.throwIfAborted()
-      // the person's own notes stay as they typed them, even if they typed on while this was written
-      p.store.setNotes(id, { enhanced: md, edited: false })
+      // the person's own notes stay as they typed them, even if they typed on while this was written; the summary
+      // written over goes into its versions
+      p.store.setNotes(id, { enhanced: md, edited: false }, 'rewritten')
       p.store.setWrittenWith(id, used.stamp)
       finish(m, 'done')
       queueTitle(id, askTitle, m.attendees)
@@ -333,10 +335,25 @@ export function hookNotes(p: {
       if (md.length > NOTES_MAX) return 'too-long'
       const status = live.get(id)?.status
       if (edits.get(id)?.[side]?.text !== undefined || (side === 'enhanced' && (status === 'waiting' || status === 'writing'))) return 'busy'
-      try { p.store.setNotes(id, side === 'mine' ? { mine: md } : { enhanced: md, edited: true }) } catch (e) { console.error('notes from another app were not saved', id, side, e); return 'failed' }
+      try { p.store.setNotes(id, side === 'mine' ? { mine: md } : { enhanced: md, edited: true }, side === 'enhanced' ? 'replaced' : undefined) } catch (e) { console.error('notes from another app were not saved', id, side, e); return 'failed' }
       p.send(view(id))
       return 'saved'
     },
+    /**
+     * An earlier summary back (the one there now is kept as a version first). Never over a summary being written or an
+     * edit not saved yet: either would be lost or write over this.
+     */
+    restoreVersion(id: string, versionId: number): RestoreVersionResult {
+      if (!p.store.meeting(id)) return 'missing'
+      const status = live.get(id)?.status
+      if (edits.get(id)?.enhanced?.text !== undefined || status === 'waiting' || status === 'writing') return 'busy'
+      const was = p.store.notes(id).enhanced ?? ''
+      try { if (!p.store.restoreNoteVersion(id, versionId)) return 'missing' } catch (e) { console.error('the earlier summary was not restored', id, e); return 'failed' }
+      // as a rewrite: the open note shows it in place of the summary it replaced (noteMerge.ts)
+      p.send({ ...view(id), rewrittenFrom: was })
+      return 'restored'
+    },
+    versions: (id: string) => p.store.noteVersions(id),
     setMine: (id: string, md: string, revision?: number) => saveEdit(id, 'mine', md, revision),
     /** My notes from the iPhone: a new revision, and an open editor hears what they replaced so it can take them */
     phoneMine: (id: string, md: string) => saveEdit(id, 'mine', md, undefined, { mineFrom: currentNotes(id).mine }),

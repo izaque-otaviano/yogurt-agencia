@@ -8,6 +8,8 @@ import type { FolderAppearance } from './folderAppearance'
 import type { LiveWord } from './liveWords'
 import type { Meeting, MeetingCard as StoredMeetingCard, Person, Segment, SnippetPart, Folder } from '../main/store'
 import type { CalEvent, CalendarSource, CalendarStatus } from '../main/calendar'
+import type { NoteVersion, RestoreVersionResult } from './noteVersions'
+import type { ExportFormat } from './exportMeeting'
 /** a connected calendar link, as the window sees it: never its address */
 export type CalendarLinkInfo = { id: string; name: string; host: string }
 import type { Access, PermissionKind, PermissionStatus } from '../main/permissions'
@@ -168,6 +170,10 @@ export type YogurtApi = {
     writeAgain(meetingId: string, note?: string, templateId?: string): Promise<boolean>
     agencyDraft(meetingId: string, actionId: string): Promise<AgencyDraftResult>
     stop(meetingId: string): Promise<void>
+    /** the summaries written over (by Write again, an AI app, a restore or the first edit), newest first */
+    versions(meetingId: string): Promise<NoteVersion[]>
+    /** puts an earlier summary back, keeping the one there now as a version first */
+    restoreVersion(meetingId: string, versionId: number): Promise<RestoreVersionResult>
     /** status, the draft as it is written, and the saved notes; returns the way to stop listening */
     onChange(cb: (v: NoteView) => void): () => void
   }
@@ -187,8 +193,8 @@ export type YogurtApi = {
     appLink(x: number, y: number): Promise<boolean>
     /** puts the notes or the transcript on the clipboard as text and HTML; nothing: there was nothing to copy */
     copy(meetingId: string, what: 'notes' | 'transcript', side: 'mine' | 'enhanced'): Promise<'copied' | 'nothing' | 'failed'>
-    /** asks where to save a Markdown file, then writes it */
-    save(meetingId: string, side: 'mine' | 'enhanced'): Promise<'saved' | 'cancelled' | 'failed'>
+    /** asks where to save the file, then writes it: Markdown (the side shown), or plain text or JSON (the whole meeting) */
+    save(meetingId: string, side: 'mine' | 'enhanced', format?: ExportFormat): Promise<'saved' | 'cancelled' | 'failed'>
   }
   /** every meeting in one file and back (Settings): import adds the ones that are not here, never changes one that is */
   /** AI apps on this Mac reading meetings through MCP (Settings) */

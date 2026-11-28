@@ -149,14 +149,14 @@ export function toMarkdownFile(meeting: Meeting, notes: string, segments: Segmen
   return out.join('\n\n') + '\n'
 }
 
-/** "<title> <day>.md" with nothing a file name cannot hold; never a hidden file or a very long one */
-export function fileNameFor(title: string, startedAt: number): string {
+/** "<title> <day>.md" (or .txt, .json) with nothing a file name cannot hold; never a hidden file or a very long one */
+export function fileNameFor(title: string, startedAt: number, extension: 'md' | 'txt' | 'json' = 'md'): string {
   const d = new Date(startedAt)
   const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const clean = title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '').trim()
   // cut by whole characters, never through an emoji
   const short = Array.from(clean).slice(0, 80).join('').trim()
-  return `${short || t('Meeting')} ${day}.md`
+  return `${short || t('Meeting')} ${day}.${extension}`
 }
 
 /**

@@ -501,6 +501,12 @@ html.widget, .widget-pill[data-illustration] { --pill:#232326;--pill-ink:#F7F7FA
 .app-modal[data-testid=delete-confirm] .modal-button { min-height:32px;border-radius:8px; }
 
 .modal-copy { padding:22px 20px 18px; }
+/* Earlier summaries: wider than a confirmation, and the list scrolls inside the dialog */
+.app-modal[data-testid=note-versions] { width:min(520px,calc(100vw - 40px)); }
+.note-versions-body { display:flex;flex-direction:column;gap:10px;padding:0 20px 16px; }
+.note-versions-list { display:flex;flex-direction:column;gap:8px;max-height:min(420px,calc(100vh - 260px));overflow:auto; }
+.note-version { padding:10px 12px;border:1px solid var(--line);border-radius:10px; }
+.note-version-full { max-height:280px;overflow:auto; }
 .modal-copy h2 { font-size:14px;line-height:20px;font-weight:600;letter-spacing:-.15px;overflow-wrap:anywhere; }
 .modal-copy p { margin-top:8px;color:var(--muted);font-size:12px;line-height:18px; }
 .inline-error { display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--float);color:var(--written);font-size:13px;line-height:20px;text-align:start;text-overflow:ellipsis; }

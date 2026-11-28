@@ -1112,6 +1112,10 @@ app.whenReady().then(() => {
     if (known(id) && typeof membership === 'string') notes.dismissPeopleChange(id, membership)
   })
   ipcMain.handle('notes:stop', (_e, id: unknown) => { if (known(id)) return notes.stop(id) })
+  // earlier summaries of a note, and putting one back (the one there now is kept first)
+  ipcMain.handle('notes:versions', (_e, id: unknown) => (known(id) ? notes.versions(id) : []))
+  ipcMain.handle('notes:restore-version', (e, id: unknown, versionId: unknown) =>
+    e.sender === win?.webContents && known(id) && Number.isSafeInteger(versionId) ? notes.restoreVersion(id, Number(versionId)) : 'failed')
   // "Write again", from the note or an AI app; false when it can't start now
   const writeAgain = (id: unknown, note: unknown, templateId?: unknown): boolean => {
     const instruction = rewriteNote(note)

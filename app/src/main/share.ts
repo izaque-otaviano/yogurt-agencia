@@ -2,7 +2,9 @@ import { app, clipboard, ClipboardItem, dialog, ipcMain, ShareMenu, type Browser
 import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileNameFor, toClipboard, toMarkdownFile, transcriptClipboard } from '../shared/exportNotes'
-import type { Store } from './store'
+import { isExportFormat, toJsonFile, toTextFile, type ExportFormat } from '../shared/exportMeeting'
+import { exportLabels } from '../shared/exportLabels'
+import type { Meeting, Store } from './store'
 import { isFake } from './paths'
 import { t } from '../shared/i18n'
 import { projectWebsite } from '../shared/project'
@@ -13,11 +15,19 @@ function notesOf(store: Pick<Store, 'notes'>, id: string, side: unknown) {
   return side === 'enhanced' && enhanced != null ? { md: enhanced, summary: true } : { md: mine, summary: false }
 }
 
+/** The whole meeting as text or JSON: both sides of the notes, whatever tab is shown, and the tasks taken from it */
+function wholeMeeting(store: Pick<Store, 'notes' | 'segments' | 'foldersOf' | 'projectTasks'>, m: Meeting, format: 'txt' | 'json') {
+  const { mine, enhanced, edited } = store.notes(m.id)
+  const x = { meeting: m, folders: store.foldersOf(m.id).map((f) => ({ id: f.id, name: f.name })), mine, enhanced, edited,
+    segments: store.segments(m.id), tasks: store.projectTasks().filter((task) => task.meetingId === m.id) }
+  return format === 'txt' ? toTextFile(x) : toJsonFile(x)
+}
+
 /**
  * Copy and export. The window only says which meeting and which side; the text is built here from what is saved,
  * and the file goes where the save dialog says, never to a path the window made up.
  */
-export function hookShare(d: { store: Pick<Store, 'meeting' | 'notes' | 'segments'>; window: () => BrowserWindow | undefined; includeRecordingCredit: () => boolean }) {
+export function hookShare(d: { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'foldersOf' | 'projectTasks'>; window: () => BrowserWindow | undefined; includeRecordingCredit: () => boolean }) {
   ipcMain.handle('share:app-link', (event, x: unknown, y: unknown) => {
     const win = d.window()
     if (process.platform !== 'darwin' || !win || win.isDestroyed() || win.webContents !== event.sender || event.senderFrame !== event.sender.mainFrame) return false
@@ -46,13 +56,17 @@ export function hookShare(d: { store: Pick<Store, 'meeting' | 'notes' | 'segment
       return 'failed'
     }
   })
-  ipcMain.handle('share:save', async (_e, id: unknown, side: unknown): Promise<'saved' | 'cancelled' | 'failed'> => {
+  ipcMain.handle('share:save', async (_e, id: unknown, side: unknown, kind: unknown = 'md'): Promise<'saved' | 'cancelled' | 'failed'> => {
     const m = typeof id === 'string' ? d.store.meeting(id) : undefined
-    if (!m) return 'failed'
+    if (!m || !isExportFormat(kind)) return 'failed'
+    const format: ExportFormat = kind
     // tests name the file themselves; people get the Mac's save panel
     let path: string | undefined = isFake() ? process.env.YOGURT_EXPORT_PATH : undefined
     if (!path) {
-      const opts = { title: t('Export Markdown'), defaultPath: join(app.getPath('documents'), fileNameFor(m.title, m.startedAt)), filters: [{ name: 'Markdown', extensions: ['md'] }] }
+      const l = exportLabels()
+      const dialogTitle = format === 'md' ? t('Export Markdown') : format === 'txt' ? l.exportText : l.exportJson
+      const filter = format === 'md' ? { name: 'Markdown', extensions: ['md'] } : format === 'txt' ? { name: l.textFiles, extensions: ['txt'] } : { name: 'JSON', extensions: ['json'] }
+      const opts = { title: dialogTitle, defaultPath: join(app.getPath('documents'), fileNameFor(m.title, m.startedAt, format)), filters: [filter] }
       const win = d.window()
       const r = win ? await dialog.showSaveDialog(win, opts) : await dialog.showSaveDialog(opts)
       if (r.canceled || !r.filePath) return 'cancelled'
@@ -62,8 +76,8 @@ export function hookShare(d: { store: Pick<Store, 'meeting' | 'notes' | 'segment
     try {
       // Stage on the destination's filesystem: a failed write must not truncate an earlier export.
       staging = await mkdtemp(join(dirname(path), '.yogurt-export-'))
-      const file = join(staging, 'notes.md')
-      await writeFile(file, toMarkdownFile(m, notesOf(d.store, m.id, side).md, d.store.segments(m.id), d.includeRecordingCredit()), 'utf8')
+      const file = join(staging, `notes.${format}`)
+      await writeFile(file, format === 'md' ? toMarkdownFile(m, notesOf(d.store, m.id, side).md, d.store.segments(m.id), d.includeRecordingCredit()) : wholeMeeting(d.store, m, format), 'utf8')
       await rename(file, path)
       return 'saved'
     } catch (err) {

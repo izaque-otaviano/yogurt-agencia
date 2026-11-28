@@ -20,6 +20,7 @@ import type { ApprovalInput, ProjectApproval } from '../shared/projectApprovals'
 import type { ProjectUpdate } from '../shared/projectUpdate'
 import type { ReviewedTask, TaskSuggestion } from '../shared/taskSuggestions'
 import { defaultWorkflows, type MeetingWorkflow, type WorkflowInput } from '../shared/meetingWorkflows'
+import { NOTE_VERSIONS_MAX, type NoteVersion, type NoteVersionReason } from '../shared/noteVersions'
 
 type Row = Record<string, unknown>
 
@@ -283,6 +284,11 @@ export class Store {
         folder_id TEXT NOT NULL REFERENCES folders(id) ON DELETE CASCADE, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
         added_at INTEGER NOT NULL, PRIMARY KEY (folder_id, meeting_id));
       CREATE INDEX IF NOT EXISTS folder_meetings_meeting ON folder_meetings(meeting_id);
+      -- summaries written over, newest last: they go with the meeting (and so with the Trash when it is emptied)
+      CREATE TABLE IF NOT EXISTS note_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE,
+        enhanced TEXT NOT NULL, created_at INTEGER NOT NULL, reason TEXT NOT NULL, edited INTEGER NOT NULL DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS note_versions_meeting ON note_versions(meeting_id, id);
     `)
     const folderCols = (this.db.prepare('PRAGMA table_info(folders)').all() as Row[]).map((r) => r.name)
     const taskCols = this.db.prepare('PRAGMA table_info(project_tasks)').all()
@@ -665,13 +671,42 @@ export class Store {
     const r = this.db.prepare('SELECT mine, enhanced, edited FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
     return r ? { mine: String(r.mine), enhanced: r.enhanced == null ? null : String(r.enhanced), edited: Number(r.edited) === 1 } : { mine: '', enhanced: null, edited: false }
   }
-  setNotes(meetingId: string, patch: Partial<Notes>) {
+  /** keep: the summary there is goes into its versions first, when this replaces it with other text */
+  setNotes(meetingId: string, patch: Partial<Notes>, keep?: NoteVersionReason) {
     const cur = this.notes(meetingId)
     const mine = patch.mine ?? cur.mine
     const enhanced = patch.enhanced === undefined ? cur.enhanced : patch.enhanced
     const edited = patch.edited ?? cur.edited
-    this.db.prepare('INSERT INTO notes (meeting_id, mine, enhanced, edited) VALUES (?, ?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET mine = excluded.mine, enhanced = excluded.enhanced, edited = excluded.edited')
+    const write = () => this.db.prepare('INSERT INTO notes (meeting_id, mine, enhanced, edited) VALUES (?, ?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET mine = excluded.mine, enhanced = excluded.enhanced, edited = excluded.edited')
       .run(meetingId, mine, enhanced, edited ? 1 : 0)
+    // the old summary is kept only if the new one is saved too
+    // an edit keeps only the summary as written, before the person's first change: not every keystroke after it
+    if (keep && enhanced !== cur.enhanced && !(keep === 'edited' && cur.edited)) this.writeAtomically(() => { this.keepVersion(meetingId, cur, keep); write() })
+    else write()
+  }
+  /** Earlier summaries, newest first */
+  noteVersions(meetingId: string): NoteVersion[] {
+    return (this.db.prepare('SELECT * FROM note_versions WHERE meeting_id = ? ORDER BY id DESC').all(meetingId) as Row[]).map((r) => ({
+      id: Number(r.id), meetingId: String(r.meeting_id), enhanced: String(r.enhanced), createdAt: Number(r.created_at),
+      reason: String(r.reason) as NoteVersionReason, edited: Number(r.edited) === 1 }))
+  }
+  /**
+   * An earlier summary back in place. The one there now is kept first, so a restore can be undone the same way.
+   * It counts as the person's choice (edited): Yogurt won't write over it by itself for new people.
+   */
+  restoreNoteVersion(meetingId: string, versionId: number): boolean {
+    const v = this.db.prepare('SELECT enhanced FROM note_versions WHERE id = ? AND meeting_id = ?').get(versionId, meetingId) as Row | undefined
+    if (!v) return false
+    this.setNotes(meetingId, { enhanced: String(v.enhanced), edited: true }, 'restored')
+    return true
+  }
+  /** blank summaries are nothing to keep; the same text as the newest version is kept once; past the cap the oldest go */
+  private keepVersion(meetingId: string, cur: Notes, reason: NoteVersionReason) {
+    if (!cur.enhanced?.trim()) return
+    const last = this.db.prepare('SELECT enhanced FROM note_versions WHERE meeting_id = ? ORDER BY id DESC LIMIT 1').get(meetingId) as Row | undefined
+    if (last && String(last.enhanced) === cur.enhanced) return
+    this.db.prepare('INSERT INTO note_versions (meeting_id, enhanced, created_at, reason, edited) VALUES (?, ?, ?, ?, ?)').run(meetingId, cur.enhanced, Date.now(), reason, cur.edited ? 1 : 0)
+    this.db.prepare('DELETE FROM note_versions WHERE meeting_id = ? AND id NOT IN (SELECT id FROM note_versions WHERE meeting_id = ? ORDER BY id DESC LIMIT ?)').run(meetingId, meetingId, NOTE_VERSIONS_MAX)
   }
 
   /** Who was at the meeting when the enhanced notes were last written (null: not recorded) */
