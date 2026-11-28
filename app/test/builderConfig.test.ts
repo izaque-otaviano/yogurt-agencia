@@ -11,9 +11,9 @@ it('uninstalling on Windows never deletes the profile: it holds every meeting', 
 })
 
 it('Windows and Linux builds have fixed file names, like the Mac one', () => {
-  expect(config).toContain('artifactName: Yogurt-mac-${arch}.${ext}')
-  expect(config).toContain('artifactName: Yogurt-Agencia-windows-${arch}.${ext}')
-  expect(config).toContain('artifactName: Yogurt-linux-${arch}.${ext}')
+  expect(config).toContain('artifactName: Goma-mac-${arch}.${ext}')
+  expect(config).toContain('artifactName: Goma-windows-${arch}.${ext}')
+  expect(config).toContain('artifactName: Goma-linux-${arch}.${ext}')
 })
 
 it('ships the compact and titled Mac tray templates at both display scales', () => {
@@ -47,7 +47,7 @@ it('the Linux build starts through the launcher that picks X11 on Wayland (#8)',
   expect(config).toMatch(/^afterPack: scripts\/linux-launcher\.cjs$/m)
 })
 
-it('Windows signs its libraries too when a certificate is set up (#99), and Yogurt Agência has its own release workflow', () => {
+it('Windows signs its libraries too when a certificate is set up (#99), and Goma has its own release workflow', () => {
   expect(config).toMatch(/signExts: \[".dll", ".node"\]/)
   // the original's release.yml and preview.yml (its tags and its signatures) are gone; ours publishes both installers
   const publish = readFileSync(join(__dirname, '../../.github/workflows/publicar-versao.yml'), 'utf8')

@@ -295,7 +295,7 @@ export class Store {
       CREATE INDEX IF NOT EXISTS note_versions_meeting ON note_versions(meeting_id, id);
     `)
     const folderCols = (this.db.prepare('PRAGMA table_info(folders)').all() as Row[]).map((r) => r.name)
-    // Yogurt Agência: actions became recipes, with a description and a scope (one meeting or several)
+    // Goma: actions became recipes, with a description and a scope (one meeting or several)
     const workflowCols = (this.db.prepare('PRAGMA table_info(meeting_workflows)').all() as Row[]).map((r) => String(r.name))
     if (!workflowCols.includes('description')) this.db.exec("ALTER TABLE meeting_workflows ADD COLUMN description TEXT NOT NULL DEFAULT ''")
     if (!workflowCols.includes('scope')) this.db.exec("ALTER TABLE meeting_workflows ADD COLUMN scope TEXT NOT NULL DEFAULT 'meeting'")
@@ -705,7 +705,7 @@ export class Store {
   }
   /**
    * An earlier summary back in place. The one there now is kept first, so a restore can be undone the same way.
-   * It counts as the person's choice (edited): Yogurt won't write over it by itself for new people.
+   * It counts as the person's choice (edited): Goma won't write over it by itself for new people.
    */
   restoreNoteVersion(meetingId: string, versionId: number): boolean {
     const v = this.db.prepare('SELECT enhanced FROM note_versions WHERE id = ? AND meeting_id = ?').get(versionId, meetingId) as Row | undefined

@@ -1,4 +1,4 @@
-# Yogurt para reuniões de design · V8
+# Goma para reuniões de design · V8
 
 ## Rodar no iMac
 
@@ -9,18 +9,18 @@ Extraia este ZIP e abra o Terminal na pasta `yogurt-agencia-v8`.
 ```sh
 pnpm install --frozen-lockfile
 pnpm -C app native
-YOGURT_USER_DATA="$HOME/Library/Application Support/Yogurt Agencia" pnpm dev
+YOGURT_USER_DATA="$HOME/Library/Application Support/Goma" pnpm dev
 ```
 
 Esse comando usa o mesmo perfil indicado nas versões anteriores. Se você usou outro
 caminho para seus dados, passe esse caminho em `YOGURT_USER_DATA`. Na primeira
-execução em um perfil vazio, o Yogurt baixa os modelos de IA. O guia original
+execução em um perfil vazio, o Goma baixa os modelos de IA. O guia original
 de compilação está em `docs/building.md`.
 
 ## Preparar uma atualização para o cliente
 
 1. Abra a pasta do projeto e clique em **Gerar atualização**.
-2. Revise a mensagem. O Yogurt reúne as aprovações vigentes e as tarefas
+2. Revise a mensagem. O Goma reúne as aprovações vigentes e as tarefas
    concluídas, em andamento, por fazer ou que aguardam o cliente.
 3. Edite o que precisar e clique em **Copiar para o WhatsApp**. Cole a
    mensagem na conversa com o cliente.
@@ -67,7 +67,7 @@ Use o mesmo perfil da V5 para manter seu histórico e suas pendências.
 
 ## Revisar pendências sugeridas
 
-Quando o resumo de uma reunião com transcrição termina, o Yogurt procura
+Quando o resumo de uma reunião com transcrição termina, o Goma procura
 compromissos na transcrição com a IA local. Abra **Sugestões de pendências**
 na nota para revisar o resultado. Em uma reunião anterior, use **Sugerir
 pendências** para iniciar a análise.
@@ -106,7 +106,7 @@ manter modelos, ações, reuniões, pendências e capturas.
 
 1. Na nota da reunião, com a gravação em andamento, clique em **Capturar janela**.
 2. Escolha a janela que contém o layout apresentado. Se o macOS pedir permissão,
-   permita a captura de tela para o Yogurt nos Ajustes do Sistema e tente de novo.
+   permita a captura de tela para o Goma nos Ajustes do Sistema e tente de novo.
 3. Confirme em **Capturar janela** para salvar a imagem e seu horário na reunião.
    Use **Capturas** para abrir as imagens. **Abrir na transcrição** vai até o
    momento da captura.
@@ -115,7 +115,7 @@ manter modelos, ações, reuniões, pendências e capturas.
    diferente do horário da imagem, selecione também o **Trecho da transcrição**.
 5. Use **Ver captura** na pendência para conferir o layout referenciado.
 
-As imagens ficam no perfil local do Yogurt e entram no backup do aplicativo.
+As imagens ficam no perfil local do Goma e entram no backup do aplicativo.
 Excluir uma imagem em **Capturas** remove o vínculo com as pendências e mantém
 as tarefas cadastradas. A captura de novas imagens nesta versão é voltada para macOS.
 
@@ -131,7 +131,7 @@ as tarefas cadastradas. A captura de novas imagens nesta versão é voltada para
 5. Atualize o status entre **Em aberto**, **Em andamento**, **Aguardando
    cliente** e **Concluída**. Clique em **Editar** para corrigir os detalhes.
 
-As pendências são cadastradas manualmente e entram no backup do Yogurt.
+As pendências são cadastradas manualmente e entram no backup do Goma.
 
 ## Preparar a próxima reunião
 

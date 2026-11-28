@@ -1,5 +1,5 @@
 /**
- * Earlier summaries of a meeting, kept when Yogurt (or an AI app) writes over one, so a rewrite never loses what was
+ * Earlier summaries of a meeting, kept when Goma (or an AI app) writes over one, so a rewrite never loses what was
  * there. Only the summary: the person's own notes are never versioned or replaced by a rewrite.
  */
 

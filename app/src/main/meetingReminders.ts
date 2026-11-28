@@ -1,4 +1,4 @@
-// Yogurt Agência: a notification a few minutes before a meeting starts (Settings → General, "Remind me before meetings").
+// Goma: a notification a few minutes before a meeting starts (Settings → General, "Remind me before meetings").
 // Polled, never one long timer per event: each tick reads the calendar again (so a moved, cancelled or hidden event is
 // never announced), and a Mac waking from sleep just catches up on the next tick, announcing only what hasn't started.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'

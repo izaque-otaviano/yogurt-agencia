@@ -1,4 +1,4 @@
-// Which calendars feed Yogurt (Settings → Calendars): hiddenCalendarIds turns one off; shownCalendarIds turns on one
+// Which calendars feed Goma (Settings → Calendars): hiddenCalendarIds turns one off; shownCalendarIds turns on one
 // that is off by default (a Google calendar unticked at Google). google:<email> on its own, from older settings, is a
 // whole Google account turned off: its calendars count as off until one of them is turned on again.
 import type { CalendarSource } from './calendar'

@@ -56,10 +56,10 @@ export class SignInError extends Error {
 }
 
 /** The page the browser shows after Google answers */
-const page = (ok: boolean) => `<!doctype html><meta charset="utf-8"><title>Yogurt Agência</title>
+const page = (ok: boolean) => `<!doctype html><meta charset="utf-8"><title>Goma</title>
 <body style="font:15px/1.5 -apple-system,system-ui,sans-serif;display:grid;place-items:center;height:90vh;color:#211B26;background:#FBF7FA">
 <div style="text-align:center"><h1 style="font-size:20px">${ok ? 'Pronto, você entrou.' : 'Não deu para entrar.'}</h1>
-<p>${ok ? 'Pode fechar esta aba e voltar para o Yogurt Agência.' : 'Volte para o Yogurt Agência e tente de novo.'}</p></div>`
+<p>${ok ? 'Pode fechar esta aba e voltar para o Goma.' : 'Volte para o Goma e tente de novo.'}</p></div>`
 
 /**
  * Opens Google's sign-in in the browser and waits (up to 5 minutes) for the answer.

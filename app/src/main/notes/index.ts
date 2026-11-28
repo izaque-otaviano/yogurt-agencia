@@ -36,7 +36,7 @@ export function hookNotes(p: {
   summaryLanguage?: () => string
   /** "Meu contexto", read when writing */
   aboutMe?: () => string
-  /** Yogurt Agência: the transcript is still to come from the cloud (sent after the meeting): the notes wait for it */
+  /** Goma: the transcript is still to come from the cloud (sent after the meeting): the notes wait for it */
   waitsForTranscript?: (id: string) => boolean
   onStop: (fn: (m: Meeting) => void) => unknown
   /** a meeting's notes changed: status, draft or saved text */

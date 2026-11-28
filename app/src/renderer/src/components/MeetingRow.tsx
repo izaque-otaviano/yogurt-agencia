@@ -17,7 +17,7 @@ export const StarFilled = symbolIcon('star'), StarOutline = symbolIcon('star_out
 /** Adds to or takes out of Favorites; a failure says so rather than leaving the star wrong */
 export async function toggleStar(id: string, starred: boolean): Promise<boolean> {
   const done = await window.yogurt.meetings.setStarred(id, starred).catch(() => false)
-  if (!done) toasts.add({ title: t("Yogurt couldn't make that change. Try again.") })
+  if (!done) toasts.add({ title: t("Goma couldn't make that change. Try again.") })
   return done
 }
 
@@ -89,7 +89,7 @@ export function MeetingRow({ id, recording, starred, children, selected, targets
     </div>, document.body)}
     {namingFolder && <FolderName onDone={(made) => {
       setNamingFolder(false); focusRow()
-      if (made) void addMeetingsToFolder(made.id, folderTargets).catch(() => toasts.add({ title: t("Yogurt couldn't make that change. Try again.") }))
+      if (made) void addMeetingsToFolder(made.id, folderTargets).catch(() => toasts.add({ title: t("Goma couldn't make that change. Try again.") }))
     }} />}
   </li>
 }

@@ -1,5 +1,5 @@
 /**
- * A whole meeting out of Yogurt as plain text or JSON: its details, people, folders, summary, the person's own notes,
+ * A whole meeting out of Goma as plain text or JSON: its details, people, folders, summary, the person's own notes,
  * the transcript and the tasks taken from it. Built only from the meeting's own rows: never a setting or a key.
  * The Markdown file (exportNotes.ts) stays the way to export one side of the notes as shown.
  */

@@ -1,11 +1,11 @@
 import { language } from '../../shared/i18n'
 import type { NoteVersionReason } from '../../shared/noteVersions'
 
-/** Yogurt Agência: words for the summary's earlier versions (note menu and its dialog) */
+/** Goma: words for the summary's earlier versions (note menu and its dialog) */
 const labels = {
   en: {
     menu: 'Previous summary versions', title: 'Previous summary versions',
-    description: 'Yogurt keeps the summary each time it is written again or replaced, up to 20 per meeting. Your own notes are never changed.',
+    description: 'Goma keeps the summary each time it is written again or replaced, up to 20 per meeting. Your own notes are never changed.',
     empty: 'No previous versions yet. They appear here when the summary is written again, replaced or restored.',
     loading: 'Loading…', loadFailed: "Couldn't load the previous versions.",
     view: 'View', hide: 'Hide', restore: 'Restore', restoring: 'Restoring…', close: 'Close',
@@ -17,7 +17,7 @@ const labels = {
   },
   'pt-BR': {
     menu: 'Versões anteriores do resumo', title: 'Versões anteriores do resumo',
-    description: 'O Yogurt guarda o resumo sempre que ele é reescrito ou substituído, até 20 por reunião. Suas próprias notas nunca são alteradas.',
+    description: 'O Goma guarda o resumo sempre que ele é reescrito ou substituído, até 20 por reunião. Suas próprias notas nunca são alteradas.',
     empty: 'Ainda não há versões anteriores. Elas aparecem aqui quando o resumo é reescrito, substituído ou restaurado.',
     loading: 'Carregando…', loadFailed: 'Não foi possível carregar as versões anteriores.',
     view: 'Ver', hide: 'Ocultar', restore: 'Restaurar', restoring: 'Restaurando…', close: 'Fechar',

@@ -1,4 +1,4 @@
-// Yogurt Agência: what the first run downloads depends on which jobs run on this computer
+// Goma: what the first run downloads depends on which jobs run on this computer
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

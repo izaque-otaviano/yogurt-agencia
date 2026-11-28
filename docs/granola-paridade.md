@@ -1,6 +1,6 @@
-# Yogurt Agência: comparação com o Granola
+# Goma: comparação com o Granola
 
-Auditoria feita a partir de 37 telas do Granola (Windows, 28/11/2026), cruzadas com o código do Yogurt Agência.
+Auditoria feita a partir de 37 telas do Granola (Windows, 28/11/2026), cruzadas com o código do Goma.
 
 ## Já existia antes desta rodada
 - Home com próximas reuniões e histórico; entrar no Meet/Zoom pelo evento.

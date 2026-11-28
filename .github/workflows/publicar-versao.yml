@@ -1,4 +1,4 @@
-# Yogurt Agência: publishes when app/package.json's version changes on main, or from Actions → "Publicar versão".
+# Goma: publishes when app/package.json's version changes on main, or from Actions → "Publicar versão".
 # Builds the Mac (.dmg) and Windows (.exe) through mac-teste.yml and windows-teste.yml, then makes the GitHub release
 # v<version> with both. Installed Windows copies download it themselves and install it on quit (latest.yml);
 # installed Macs see "Version X is available" with a download button (no Developer ID, so no self-install).
@@ -88,13 +88,13 @@ jobs:
         run: |
           ls -la files
           grep -Fxq "version: $VERSION" files/latest.yml || { echo "::error::latest.yml is not for $VERSION"; cat files/latest.yml; exit 1; }
-          installer=Yogurt-Agencia-windows-x64.exe
+          installer=Goma-windows-x64.exe
           grep -Fx "path: $installer" files/latest.yml
           checksum=$(openssl dgst -sha512 -binary "files/$installer" | openssl base64 -A)
           grep -Fxq "sha512: $checksum" files/latest.yml || { echo "::error::latest.yml checksum does not match the Windows installer"; exit 1; }
-          body="${NOTES:-Nova versão do Yogurt Agência.}
+          body="${NOTES:-Nova versão do Goma.}
 
-          **Windows:** abra Configurações → Atualizações → Procurar atualizações. O app baixa a nova versão e oferece a opção de reiniciar para instalar. Com as atualizações automáticas ativadas, ela também é instalada ao fechar o app. Para instalar do zero, baixe Yogurt-Agencia-windows-x64.exe.
-          **Mac:** o app avisa que há versão nova. Baixe Yogurt-Agencia-mac-arm64.dmg, arraste para Aplicativos e substitua o anterior."
-          gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yogurt Agência $VERSION" --notes "$body" \
-            files/Yogurt-Agencia-mac-arm64.dmg files/Yogurt-Agencia-windows-x64.exe files/Yogurt-Agencia-windows-x64.exe.blockmap files/latest.yml
+          **Windows:** abra Configurações → Atualizações → Procurar atualizações. O app baixa a nova versão e oferece a opção de reiniciar para instalar. Com as atualizações automáticas ativadas, ela também é instalada ao fechar o app. Para instalar do zero, baixe Goma-windows-x64.exe.
+          **Mac:** o app avisa que há versão nova. Baixe Goma-mac-arm64.dmg, arraste para Aplicativos e substitua o anterior."
+          gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Goma $VERSION" --notes "$body" \
+            files/Goma-mac-arm64.dmg files/Goma-windows-x64.exe files/Goma-windows-x64.exe.blockmap files/latest.yml

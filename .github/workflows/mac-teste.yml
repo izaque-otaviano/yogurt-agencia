@@ -1,7 +1,7 @@
-# Yogurt Agência: a Mac test build (.dmg) made by hand (Actions → "Mac: build de teste" → Run workflow).
+# Goma: a Mac test build (.dmg) made by hand (Actions → "Mac: build de teste" → Run workflow).
 # Not signed with a Developer ID or notarized: the app gets an ad-hoc signature (no hardened runtime), so it opens
 # after removing the download quarantine (see the run summary). It never looks for updates (yogurtPreview), so it can't
-# be replaced by the original Yogurt's releases.
+# be replaced by the original Goma's releases.
 name: 'Mac: build de teste'
 
 on:
@@ -55,7 +55,7 @@ jobs:
         run: cd app && pnpm exec electron-builder --mac dir --arm64 --publish never ${{ inputs.version == '' && '-c.extraMetadata.yogurtPreview=true' || '' }}
       - name: Ad-hoc signature
         run: |
-          app="app/dist/mac-arm64/Yogurt Agencia.app"
+          app="app/dist/mac-arm64/Goma.app"
           # No hardened runtime: with an ad-hoc signature it turns on library validation, which then refuses to load
           # Electron's own framework (no Team ID to match) and the app quits at launch. Without it, macOS still asks
           # for the microphone and the call's sound from the usage texts in Info.plist.
@@ -70,14 +70,14 @@ jobs:
           codesign --verify --deep --strict --verbose=2 "$app"
       - name: The app opens and keeps running
         run: |
-          app="app/dist/mac-arm64/Yogurt Agencia.app"
+          app="app/dist/mac-arm64/Goma.app"
           profile=$(mktemp -d)
           # the normal mode, as on your Mac, with an empty profile of its own
-          YOGURT_USER_DATA="$profile" "$app/Contents/MacOS/Yogurt Agencia" > launch.log 2>&1 &
+          YOGURT_USER_DATA="$profile" "$app/Contents/MacOS/Goma" > launch.log 2>&1 &
           pid=$!
           sleep 25
           if ! kill -0 "$pid" 2>/dev/null; then
-            echo "::error::Yogurt Agencia quit during its first 25 seconds"; cat launch.log
+            echo "::error::Goma quit during its first 25 seconds"; cat launch.log
             ls -t ~/Library/Logs/DiagnosticReports 2>/dev/null | head -3 | while read -r r; do head -60 ~/Library/Logs/DiagnosticReports/"$r"; done
             exit 1
           fi
@@ -85,26 +85,26 @@ jobs:
           kill "$pid"; wait "$pid" 2>/dev/null || true
       - name: Check the app
         run: |
-          node app/scripts/asar-check.mjs "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
-          pnpm -C app exec electron scripts/engine-smoke.cjs "dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar"
-          node -e "const p=JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json'));const want=process.argv[2]==='test';if((p.yogurtPreview===true)!==want){console.error('yogurtPreview is',p.yogurtPreview,'but this is',want?'a test build':'a release');process.exit(1)}" "app/dist/mac-arm64/Yogurt Agencia.app/Contents/Resources/app.asar" ${{ inputs.version == '' && 'test' || 'release' }}
+          node app/scripts/asar-check.mjs "app/dist/mac-arm64/Goma.app/Contents/Resources/app.asar"
+          pnpm -C app exec electron scripts/engine-smoke.cjs "dist/mac-arm64/Goma.app/Contents/Resources/app.asar"
+          node -e "const p=JSON.parse(require('@electron/asar').extractFile(process.argv[1],'package.json'));const want=process.argv[2]==='test';if((p.yogurtPreview===true)!==want){console.error('yogurtPreview is',p.yogurtPreview,'but this is',want?'a test build':'a release');process.exit(1)}" "app/dist/mac-arm64/Goma.app/Contents/Resources/app.asar" ${{ inputs.version == '' && 'test' || 'release' }}
       - name: Disk image
         run: |
           stage=$(mktemp -d)
-          ditto "app/dist/mac-arm64/Yogurt Agencia.app" "$stage/Yogurt Agencia.app"
+          ditto "app/dist/mac-arm64/Goma.app" "$stage/Goma.app"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname "Yogurt Agencia" -srcfolder "$stage" -ov -format UDZO "Yogurt-Agencia-mac-arm64.dmg"
+          hdiutil create -volname "Goma" -srcfolder "$stage" -ov -format UDZO "Goma-mac-arm64.dmg"
       - uses: actions/upload-artifact@v4
         with:
-          name: Yogurt-Agencia-mac-arm64
-          path: Yogurt-Agencia-mac-arm64.dmg
+          name: Goma-mac-arm64
+          path: Goma-mac-arm64.dmg
           retention-days: 14
       - name: How to open it
         run: |
           {
-            echo "## Yogurt Agência: build de teste"
-            echo "1. Baixe **Yogurt-Agencia-mac-arm64** em Artifacts, abaixo, e abra o .zip e depois o .dmg."
-            echo "2. Arraste **Yogurt Agencia** para Aplicativos."
-            echo "3. No Terminal, uma vez: \`xattr -dr com.apple.quarantine \"/Applications/Yogurt Agencia.app\"\`"
-            echo "4. Abra o app. Ele usa a pasta de dados ~/Library/Application Support/Yogurt Agencia."
+            echo "## Goma: build de teste"
+            echo "1. Baixe **Goma-mac-arm64** em Artifacts, abaixo, e abra o .zip e depois o .dmg."
+            echo "2. Arraste **Goma** para Aplicativos."
+            echo "3. No Terminal, uma vez: \`xattr -dr com.apple.quarantine \"/Applications/Goma.app\"\`"
+            echo "4. Abra o app. Ele usa a pasta de dados ~/Library/Application Support/Goma."
           } >> "$GITHUB_STEP_SUMMARY"

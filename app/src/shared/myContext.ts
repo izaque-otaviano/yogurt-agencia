@@ -1,4 +1,4 @@
-// Yogurt Agência: "Meu contexto", a few lines the person writes about themselves (role, agency, clients, how they
+// Goma: "Meu contexto", a few lines the person writes about themselves (role, agency, clients, how they
 // like their notes). It goes into the summary and Ask prompts as background, never as meeting content or a source.
 
 export const MY_CONTEXT_MAX = 2000

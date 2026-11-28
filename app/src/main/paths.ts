@@ -1,13 +1,18 @@
 // a default import, so plain Node (local recording checks) can load this file too
 import electron from 'electron'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 
 /**
- * One profile folder however Yogurt Agência is started (dev, packaged): ~/Library/Application Support/Yogurt Agencia,
- * the profile INICIO.md has used since V1, apart from the original Yogurt's. YOGURT_USER_DATA uses a separate one (tests)
+ * One profile folder however Goma is started (dev, packaged): ~/Library/Application Support/Goma,
+ * the profile INICIO.md has used since V1, apart from the original Goma's. YOGURT_USER_DATA uses a separate one (tests)
  */
-export const userDataDir = (): string => process.env.YOGURT_USER_DATA ?? join(electron.app.getPath('appData'), 'Yogurt Agencia')
+export const userDataDir = (): string => {
+  if (process.env.YOGURT_USER_DATA) return process.env.YOGURT_USER_DATA
+  const base = electron.app.getPath('appData'), now = join(base, 'Goma'), before = join(base, 'Yogurt Agencia')
+  // the app was called Yogurt Agência before: a computer that has that folder and no Goma one keeps its meetings, settings and keys
+  return !existsSync(now) && existsSync(before) ? before : now
+}
 
 /**
  * Where the downloaded models live (5 to 12 GB): YOGURT_MODELS_DIR, else the folder the Windows installer asked for

@@ -155,7 +155,7 @@ export function chatPrompt(i: { context: string; question: string; history: Hist
 }
 
 type Deps = { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits'>; queue: Pick<Queue, 'enqueue'>; model: Pick<NotesModel, 'llm'> & Partial<Pick<NotesModel, 'needsLoad'>>
-  /** Yogurt Agência: "Meu contexto", read for each question */
+  /** Goma: "Meu contexto", read for each question */
   aboutMe?: () => string }
 type Model = Awaited<ReturnType<NotesModel['llm']>>
 

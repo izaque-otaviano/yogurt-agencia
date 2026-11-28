@@ -36,9 +36,9 @@ export type SetupDeps = {
   upgradePreference?: { load(): boolean; save(skipped: boolean): void }
   /** Windows and Linux: the speed check picks the speech model (a Mac never has it: turbo, as always) */
   speed?: SpeedDeps
-  /** Yogurt Agência: which jobs run on this computer; a job done in the cloud downloads nothing (local when left out) */
+  /** Goma: which jobs run on this computer; a job done in the cloud downloads nothing (local when left out) */
   providers?: () => { transcription: 'local' | 'cloud'; summary: 'local' | 'cloud' }
-  /** Yogurt Agência: a model the person picked in Settings → AI models (catalog ids), used when it is already downloaded */
+  /** Goma: a model the person picked in Settings → AI models (catalog ids), used when it is already downloaded */
   localChoice?: () => { asr?: string; llm?: string }
 }
 
@@ -355,7 +355,7 @@ export class SetupController {
   }
 
   /**
-   * The first notes model downloads while Yogurt already records: it is tried until it lands (meetings recorded
+   * The first notes model downloads while Goma already records: it is tried until it lands (meetings recorded
    * meanwhile get their notes then). The bigger one follows.
    */
   private startNotes(first: Item, embed: Item) {
@@ -414,7 +414,7 @@ export class SetupController {
     })()
   }
 
-  /** The bigger notes model downloads while Yogurt is already usable. Failing here is not an error screen. */
+  /** The bigger notes model downloads while Goma is already usable. Failing here is not an error screen. */
   private startBackground(item: Item): Promise<void> {
     if (this._state.notesUpgradeSkipped || this.upgradeChange || this.paths?.recommendedLlm) return Promise.resolve()
     if (this.upgradeAbort) return this.upgradeDownload!
@@ -456,7 +456,7 @@ export class SetupController {
 
   private sha(i: Item) { return this.deps.sha256Override ?? i.sha256 }
 
-  /** Yogurt Agência, Settings → AI models: the local models that run well here, which one is recommended, on disk, in use */
+  /** Goma, Settings → AI models: the local models that run well here, which one is recommended, on disk, in use */
   async localModels(): Promise<LocalModels> {
     const [hw, catalog] = await Promise.all([this.deps.getHardware(), this.deps.getCatalog()])
     const dirs = { asr: join(this.deps.modelsDir, 'asr'), llm: join(this.deps.modelsDir, 'llm') }

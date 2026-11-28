@@ -25,9 +25,9 @@ describe('nothing leaves the Mac', () => {
     const src = join(__dirname, '../src')
     // files allowed to make requests: model downloads from the catalog's pinned URLs, whisper-server on 127.0.0.1
     // and the person's own calendar link (Windows and Linux), straight from this computer to their calendar provider
-    // Yogurt Agência: the Google account the person signs in to (sign-in, their Calendar, the app's own Drive folder)
+    // Goma: the Google account the person signs in to (sign-in, their Calendar, the app's own Drive folder)
     const google = ['main/cloud/account.ts', 'main/cloud/drive.ts', 'main/cloud/googleAuth.ts', 'main/cloud/googleCalendar.ts']
-    // and Yogurt Agência's own releases page, read by the Mac's update check (updates.ts, api.github.com only)
+    // and Goma's own releases page, read by the Mac's update check (updates.ts, api.github.com only)
     const allowed = new Set(['main/downloader.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/updates.ts', 'main/cloudAi/openaiCompat.ts', ...google])
     const calls = files(src).filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /(?<![.\w]|async )fetch\(|(\?\?|=) fetch\b|net\.request|from 'node:https?'|require\('https?'\)|new WebSocket|XMLHttpRequest|raw\.githubusercontent/.test(readFileSync(f, 'utf8')))

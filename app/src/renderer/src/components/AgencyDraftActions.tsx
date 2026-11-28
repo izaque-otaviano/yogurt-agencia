@@ -97,7 +97,7 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
             catch { setCopyStatus('failed') }
           }}>{t('Copy')}</button>
           {copyStatus && <p role="status" className={copyStatus === 'failed' ? 'text-xs text-danger' : 'text-xs text-muted'}>
-            {copyStatus === 'failed' ? t("Yogurt couldn't copy.") : t('Copied')}
+            {copyStatus === 'failed' ? t("Goma couldn't copy.") : t('Copied')}
           </p>}
         </>}
         {!busy && <ModalClose data-dialog-cancel className="workspace-button">{t('Close')}</ModalClose>}

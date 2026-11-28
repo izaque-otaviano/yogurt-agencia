@@ -44,7 +44,7 @@ export function Folder({ folder, open, onUploaded, openSource }: {
     if (createPending.current) return
     createPending.current = true; setCreating(true)
     try { open(await window.yogurt.meetings.createFolderNote(folder.id)) }
-    catch { toasts.add({ title: t("Yogurt couldn't start the notes. Try again in a moment.") }) }
+    catch { toasts.add({ title: t("Goma couldn't start the notes. Try again in a moment.") }) }
     finally { createPending.current = false; setCreating(false) }
   }
   const past = usePastNotes(folder.id)

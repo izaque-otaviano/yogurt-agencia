@@ -30,7 +30,7 @@ export function updateCheckDue(o: { now: number; last: number | undefined; jitte
  * Test installers can also move to the next published release from this repository.
  */
 export function updatesOn(o: { packaged: boolean; fake: boolean; profile: boolean; feed: boolean; platform?: string; appImage?: boolean; preview?: boolean }): boolean {
-  // Yogurt Agência: a test build updates to a published release too (both come from this repository), so the
+  // Goma: a test build updates to a published release too (both come from this repository), so the
   // first release reaches whoever installed a test build
   return o.packaged && !o.fake && !o.profile && o.feed && (o.platform !== 'linux' || !!o.appImage)
 }
@@ -40,7 +40,7 @@ export const isPreviewBuild = (packageJson: string): boolean => {
   try { return JSON.parse(packageJson).yogurtPreview === true } catch { return false }
 }
 
-/** Yogurt Agência's releases: the Mac checks these itself (no Developer ID, so it can't install an update on its own) */
+/** Goma's releases: the Mac checks these itself (no Developer ID, so it can't install an update on its own) */
 export const RELEASES_API = 'https://api.github.com/repos/izaque-otaviano/yogurt-agencia/releases/latest'
 
 /** a > b for versions like 0.4.0 or v0.4.1 (pre-release tags never count as newer) */
@@ -73,7 +73,7 @@ export function finishQuit(): void {
 }
 
 /**
- * Settings → Updates: the version, a manual check, the automatic updates switch and Restart Yogurt once a version is ready.
+ * Settings → Updates: the version, a manual check, the automatic updates switch and Restart Goma once a version is ready.
  * available: false in a build that never updates (see updatesOn); Settings then shows only the version.
  * Checks and downloads may run while recording, but restarting must wait.
  */
@@ -97,7 +97,7 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   ipcMain.handle('updates:set', (_e, on: unknown) => {
     if (typeof on !== 'boolean') return status()
     updateSettings(d.file, { autoUpdate: on ? undefined : false })
-    // off means off: a version that already downloaded doesn't install on quit either (Restart Yogurt still can)
+    // off means off: a version that already downloaded doesn't install on quit either (Restart Goma still can)
     if (updater) updater.autoInstallOnAppQuit = on
     if (on) check()
     return status()
@@ -112,7 +112,7 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   })
   ipcMain.handle('updates:restart', () => {
     if (state !== 'ready' || d.recording()) return false
-    // fake mode: as if Yogurt came back on the new version
+    // fake mode: as if Goma came back on the new version
     if (d.fake) {
       d.fake.restarted()
       runningVersion = d.fake.version
@@ -174,8 +174,8 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   updater.on('update-downloaded', (info) => {
     set('ready', info.version)
     if (!Notification.isSupported() || d.quiet?.()) return
-    const body = updater?.autoInstallOnAppQuit ? t('It installs the next time you quit Yogurt.') : t('Restart Yogurt')
-    new Notification({ title: t('Yogurt {version} is ready', { version: info.version }), body }).show()
+    const body = updater?.autoInstallOnAppQuit ? t('It installs the next time you quit Goma.') : t('Restart Goma')
+    new Notification({ title: t('Goma {version} is ready', { version: info.version }), body }).show()
   })
   updater.on('error', (err) => {
     console.warn('checking for a new version failed', err.message)

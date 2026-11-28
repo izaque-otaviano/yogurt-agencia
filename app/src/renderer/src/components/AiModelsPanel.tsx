@@ -7,7 +7,7 @@ import type { SetupState } from '../../../shared/types'
 
 /*
  * Settings → AI models (and the first run's same choice): for transcription and for summaries apart, Local (the models
- * Yogurt already offers), Groq, xAI (Grok, summaries only: it has no speech-to-text), or any OpenAI-compatible API. One Groq key serves both jobs; a custom provider added
+ * Goma already offers), Groq, xAI (Grok, summaries only: it has no speech-to-text), or any OpenAI-compatible API. One Groq key serves both jobs; a custom provider added
  * once can be picked in both. Keys are typed here, saved in the main process sealed, and never shown again.
  */
 

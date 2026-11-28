@@ -1,5 +1,5 @@
-# Yogurt Agência: a Windows test installer (.exe) made by hand (Actions → "Windows: build de teste" → Run workflow).
-# Unsigned test installers also look for updates in Yogurt Agência's GitHub Releases.
+# Goma: a Windows test installer (.exe) made by hand (Actions → "Windows: build de teste" → Run workflow).
+# Unsigned test installers also look for updates in Goma's GitHub Releases.
 # The steps follow the original preview.yml: Rust helpers, whisper-server with Vulkan, the NSIS installer.
 name: 'Windows: build de teste'
 
@@ -80,11 +80,11 @@ jobs:
       # kept before the checks, so the installer is there even when one of them fails
       - uses: actions/upload-artifact@v4
         with:
-          name: Yogurt-Agencia-windows-x64
+          name: Goma-windows-x64
           # latest.yml and the blockmap: what installed copies read to update themselves
           path: |
-            app/dist/Yogurt-Agencia-windows-x64.exe
-            app/dist/Yogurt-Agencia-windows-x64.exe.blockmap
+            app/dist/Goma-windows-x64.exe
+            app/dist/Goma-windows-x64.exe.blockmap
             app/dist/latest.yml
           if-no-files-found: error
           retention-days: 14
@@ -97,16 +97,16 @@ jobs:
           pnpm exec electron scripts/engine-smoke.cjs dist/win-unpacked/resources/app.asar
       - name: Install it (just for this user, as on a person's PC)
         run: |
-          ./app/dist/Yogurt-Agencia-windows-x64.exe //S
+          ./app/dist/Goma-windows-x64.exe //S
           # wherever the per-user installer puts it under Programs (its folder name follows electron-builder's rules)
           for i in $(seq 1 90); do
             # "|| true": not installed yet is a normal answer while the installer runs (bash -e -o pipefail)
-            exe=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -iname yogurt-agencia.exe 2>/dev/null | head -1 || true)
+            exe=$(find "$LOCALAPPDATA/Programs" -maxdepth 2 -iname goma.exe 2>/dev/null | head -1 || true)
             [ -n "$exe" ] && [ -f "$(dirname "$exe")/resources/bin/yogurt-audio.exe" ] && break; sleep 2
           done
           ls -la "$LOCALAPPDATA/Programs"
-          [ -n "$exe" ] || { echo "::error::the installer didn't put yogurt-agencia.exe under Programs"; exit 1; }
-          case "$exe" in *[Pp]rograms/yogurt-agencia/*) ;; *) echo "::error::installed in $exe, not Programs\\yogurt-agencia (the original Yogurt uses Programs\\yogurt)"; exit 1 ;; esac
+          [ -n "$exe" ] || { echo "::error::the installer didn't put goma.exe under Programs"; exit 1; }
+          case "$exe" in *[Pp]rograms/goma/*) ;; *) echo "::error::installed in $exe, not Programs\\goma"; exit 1 ;; esac
           dir=$(dirname "$exe"); echo "installed in $dir"; ls -la "$dir" "$dir/resources/bin"
           feed="$dir/resources/app-update.yml"
           grep -Fx 'provider: github' "$feed"
@@ -122,18 +122,18 @@ jobs:
           $dataDir = Join-Path $env:RUNNER_TEMP 'yogurt-profile'
           New-Item -ItemType Directory -Force $dataDir | Out-Null
           $env:YOGURT_USER_DATA = $dataDir
-          $p = Start-Process -FilePath (Join-Path $env:INSTALLED 'yogurt-agencia.exe') -PassThru
+          $p = Start-Process -FilePath (Join-Path $env:INSTALLED 'goma.exe') -PassThru
           Start-Sleep -Seconds 25
-          if ($p.HasExited) { Get-Content "$dataDir\logs\main.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw "Yogurt Agencia quit during its first 25 seconds (code $($p.ExitCode))" }
+          if ($p.HasExited) { Get-Content "$dataDir\logs\main.log" -ErrorAction SilentlyContinue | Select-Object -Last 40; throw "Goma quit during its first 25 seconds (code $($p.ExitCode))" }
           Write-Host 'still running after 25 s'
           Get-Content "$dataDir\logs\main.log" -ErrorAction SilentlyContinue | Select-Object -Last 15
           Stop-Process -Id $p.Id -Force
       - name: How to install it
         run: |
           {
-            echo "## Yogurt Agência para Windows: build de teste"
-            echo "1. Baixe **Yogurt-Agencia-windows-x64** em Artifacts, abaixo, e abra o .zip."
-            echo "2. Dê dois cliques em **Yogurt-Agencia-windows-x64.exe**."
+            echo "## Goma para Windows: build de teste"
+            echo "1. Baixe **Goma-windows-x64** em Artifacts, abaixo, e abra o .zip."
+            echo "2. Dê dois cliques em **Goma-windows-x64.exe**."
             echo "3. Se o Windows avisar \"O Windows protegeu o computador\", clique em **Mais informações → Executar assim mesmo**."
-            echo "4. Os dados ficam em %APPDATA%\\Yogurt Agencia."
+            echo "4. Os dados ficam em %APPDATA%\\Goma."
           } >> "$GITHUB_STEP_SUMMARY"

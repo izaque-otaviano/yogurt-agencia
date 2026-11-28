@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ChevronDown } from './Icons'
 import { reminderLabels } from '../../../shared/reminderLabels'
 
-/** Yogurt Agência: how long before a meeting its notification comes (Off, 1, 5 or 10 minutes) */
+/** Goma: how long before a meeting its notification comes (Off, 1, 5 or 10 minutes) */
 export function MeetingReminderSetting() {
   const [minutes, setMinutes] = useState<number>()
   useEffect(() => { void window.yogurt.settings.meetingReminder?.().then(setMinutes, () => setMinutes(1)) }, [])

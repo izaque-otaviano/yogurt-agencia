@@ -12,7 +12,7 @@ const labels = {
     peopleCount: (n: number) => n === 1 ? '1 person' : `${n} people`,
     lastMet: (when: string) => `Last met: ${when}`,
     meetingsWith: 'Meetings', openTasks: 'Open tasks', noEmail: 'No email', personal: 'Personal address',
-    askPerson: 'Ask about this person', askCompany: 'Ask about this company', askFailed: "Yogurt couldn't open Ask. Try again.",
+    askPerson: 'Ask about this person', askCompany: 'Ask about this company', askFailed: "Goma couldn't open Ask. Try again.",
     personGone: 'This person is no longer in any meeting.', companyGone: 'This company is no longer in any meeting.',
     peopleAt: 'People', company: 'Company', inFolder: (folder: string) => `In ${folder}`,
   },

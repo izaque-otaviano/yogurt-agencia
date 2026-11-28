@@ -28,7 +28,7 @@ export function seal(key: Uint8Array, name: string, plaintext: Uint8Array): Uint
 
 /** Throws when the file was changed, renamed, or sealed under another key */
 export function open(key: Uint8Array, name: string, sealed: Uint8Array): Uint8Array {
-  if (sealed.length < MAGIC.length + NONCE + TAG || MAGIC.some((b, i) => sealed[i] !== b)) throw new Error('envelope: not a Yogurt Agência file')
+  if (sealed.length < MAGIC.length + NONCE + TAG || MAGIC.some((b, i) => sealed[i] !== b)) throw new Error('envelope: not a Goma file')
   try {
     return sodium().crypto_aead_xchacha20poly1305_ietf_decrypt(null, sealed.subarray(MAGIC.length + NONCE), adFor(name),
       sealed.subarray(MAGIC.length, MAGIC.length + NONCE), key)

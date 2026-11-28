@@ -109,7 +109,7 @@ it('clears a waiting label left on a meeting whose transcript is already done (#
  expect(store.meeting(id)?.transcriptionState).toBeUndefined();expect(changed).toHaveBeenCalledWith(id)
  expect(store.meeting(upload)?.transcriptionState).toBe('preparing')
 })
-it('Yogurt Agência: a meeting skipped while its live transcript was still closing is read once that finishes, with no restart',async()=>{
+it('Goma: a meeting skipped while its live transcript was still closing is read once that finishes, with no restart',async()=>{
  const id=note().id;store.updateMeeting(id,{transcriptionPending:true})
  let open=true,finish!:()=>void
  const done=new Promise<void>(r=>{finish=r})

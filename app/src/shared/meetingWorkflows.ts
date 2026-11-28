@@ -6,7 +6,7 @@ export const WORKFLOW_PROMPT_MAX = 1200
 export const WORKFLOW_DESCRIPTION_MAX = 160
 export type WorkflowKind = 'template' | 'action'
 /**
- * Yogurt Agência: an action is a "receita" (recipe). 'meeting' runs on one meeting (the note's drafts);
+ * Goma: an action is a "receita" (recipe). 'meeting' runs on one meeting (the note's drafts);
  * 'multiple' runs through Ask, across a folder or the whole history, with sources. Templates are always 'meeting'.
  */
 export type RecipeScope = 'meeting' | 'multiple'

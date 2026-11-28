@@ -198,7 +198,7 @@ export type YogurtApi = {
     test(input: WorkflowInput, meetingId?: string): Promise<RecipeTestResult>
   }
   share: {
-    /** opens the Mac share menu for the public Yogurt website, anchored in renderer CSS pixels */
+    /** opens the Mac share menu for the public Goma website, anchored in renderer CSS pixels */
     appLink(x: number, y: number): Promise<boolean>
     /** puts the notes or the transcript on the clipboard as text and HTML; nothing: there was nothing to copy */
     copy(meetingId: string, what: 'notes' | 'transcript', side: 'mine' | 'enhanced'): Promise<'copied' | 'nothing' | 'failed'>
@@ -299,7 +299,7 @@ export type YogurtApi = {
     onList(cb: (l: ConversationSummary[]) => void): () => void
   }
   /** the Mac's calendar: what is still to come today and tomorrow */
-  /** Yogurt Agência: Settings → AI models (local, Groq or a custom OpenAI-compatible API, per job) */
+  /** Goma: Settings → AI models (local, Groq or a custom OpenAI-compatible API, per job) */
   ai: {
     get(): Promise<import('../main/cloudAi/ipc').AiView>
     setChoice(task: import('./aiProviders').AiTask, choice: import('./aiProviders').AiChoice): Promise<import('../main/cloudAi/ipc').AiView>
@@ -320,7 +320,7 @@ export type YogurtApi = {
     /** a cloud job stopped (no key, offline, limit…); the meeting keeps what it had */
     onError(cb: (e: { task: 'transcription' | 'summary'; kind: string; meetingId: string }) => void): () => void
   }
-  /** Yogurt Agência: the Google account behind Google Calendar and sync between computers */
+  /** Goma: the Google account behind Google Calendar and sync between computers */
   account: {
     status(): Promise<import('../main/cloud/account').AccountStatus>
     /** opens Google's sign-in in the browser; the first computer gets its recovery key back, once */
@@ -334,7 +334,7 @@ export type YogurtApi = {
   calendar: {
     /** status: any calendar at all; systemStatus: the Mac's own calendars, apart from calendar links. link: a calendar link (removable) */
     list(): Promise<{ status: CalendarStatus; systemStatus?: CalendarStatus; calendars: (CalendarSource & { enabled: boolean; link?: boolean })[]; hideEventsWithoutCallLink: boolean
-      /** Yogurt Agência: the Google account's calendar list couldn't be read (offline, access expired or not granted) */
+      /** Goma: the Google account's calendar list couldn't be read (offline, access expired or not granted) */
       googleError?: import('../main/cloud/googleCalendar').GoogleListError }>
     setEnabled(id: string, enabled: boolean): Promise<boolean>
     setHideWithoutLink(hide: boolean): Promise<boolean>
@@ -350,12 +350,12 @@ export type YogurtApi = {
     addLink(url: string): Promise<{ ok: true; id: string; name: string } | { ok: false; error: 'bad-url' | 'unreachable' | 'not-calendar' | 'public-address' | 'too-big' }>
     removeLink(id: string): Promise<boolean>
   }
-  /** what Yogurt may use: read it, ask for it (the Mac's own prompt), or open its pane of System Settings */
+  /** what Goma may use: read it, ask for it (the Mac's own prompt), or open its pane of System Settings */
   permissions: {
     status(): Promise<PermissionStatus>
     request(kind: PermissionKind): Promise<Access>
     open(kind: PermissionKind): Promise<void>
-    /** quit and open Yogurt again, for a permission the Mac applies only then; false while recording */
+    /** quit and open Goma again, for a permission the Mac applies only then; false while recording */
     relaunch(): Promise<boolean>
   }
   /** first run: the intro and the questions still to ask (none once answered or put off); home's Finish setup after */
@@ -372,7 +372,7 @@ export type YogurtApi = {
   }
   settings: {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
-    get(): Promise<{ theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** "Meu contexto": background about the person for the AI */ myContext: string }>
+    get(): Promise<{ theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Goma's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** "Meu contexto": background about the person for the AI */ myContext: string }>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
     /** saves "Meu contexto"; what was kept comes back */
@@ -385,7 +385,7 @@ export type YogurtApi = {
     setAppVisibility(choice: AppVisibility): Promise<void>
     setStopWhenCallEnds(on: boolean): Promise<void>
     setRecordingReminder(on: boolean): Promise<void>
-    /** Yogurt Agência: minutes before a meeting for its notification (0 off, 1, 5 or 10); gives back the one saved */
+    /** Goma: minutes before a meeting for its notification (0 off, 1, 5 or 10); gives back the one saved */
     meetingReminder(): Promise<number>
     setMeetingReminder(minutes: number): Promise<number>
     setIncludeRecordingCredit(on: boolean): Promise<void>
@@ -460,7 +460,7 @@ export type YogurtApi = {
 /** First-run setup: the models this Mac needs. Ready (recording works) once the speech model is in place; the notes models keep downloading after. */
 export type SetupState = {
   phase: 'checking' | 'downloading' | 'ready' | 'error'
-  /** Yogurt Agência: a model being downloaded from Settings → AI models */
+  /** Goma: a model being downloaded from Settings → AI models */
   aiModelDownload?: { kind: 'asr' | 'llm'; id: string; fraction: number; totalBytes: number; error?: string }
   /** 0 to 1 over what ready waits for */
   fraction: number
@@ -602,5 +602,5 @@ export type ConversationSummary = { id: string; title: string; updatedAt: number
 /** changes: AI apps may also change meetings, notes and a few settings (off unless turned on) */
 export type McpStatus = { enabled: boolean; changes: boolean; clients: string[]; command: string }
 /** Settings → Updates. available: this build updates itself (not in development or a preview); next: the version found */
-/** download: Yogurt Agência on a Mac without a Developer ID can't install updates itself; a newer version waits to be downloaded */
+/** download: Goma on a Mac without a Developer ID can't install updates itself; a newer version waits to be downloaded */
 export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'download' | 'error'; next?: string; dismissed?: boolean }

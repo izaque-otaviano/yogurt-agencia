@@ -26,9 +26,9 @@ function review(store: Store, title = 'Home review') {
 }
 const photo = Uint8Array.from([255, 216, 255, 217])
 
-it('lists only windows outside Yogurt and saves the chosen window at the recording position', async () => {
+it('lists only windows outside Goma and saves the chosen window at the recording position', async () => {
   expect(snapshotWindows([
-    { id: 'screen:0:0', name: 'Entire screen' }, { id: 'window:8:1', name: 'Yogurt' }, { id: 'window:9:0', name: ' Figma ' },
+    { id: 'screen:0:0', name: 'Entire screen' }, { id: 'window:8:1', name: 'Goma' }, { id: 'window:9:0', name: ' Figma ' },
   ])).toEqual([{ id: 'window:9:0', title: 'Figma' }])
   const { store } = profile()
   const meeting = review(store)

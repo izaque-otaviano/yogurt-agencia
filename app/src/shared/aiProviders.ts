@@ -1,4 +1,4 @@
-// Yogurt Agência: which AI does each job. Transcription and summaries are chosen apart, so the audio can stay on this
+// Goma: which AI does each job. Transcription and summaries are chosen apart, so the audio can stay on this
 // computer (local Whisper) while only the text goes to a cloud model, or the other way round.
 // Keys are never here: they live sealed in ai-keys.json (main/cloudAi/keys.ts).
 export type AiTask = 'transcription' | 'summary'
@@ -23,7 +23,7 @@ export const XAI = {
   models: { summary: ['grok-3-mini', 'grok-3'] },
 } as const
 
-/** The jobs a built-in provider can do (a custom provider: both, as far as Yogurt knows; its test says) */
+/** The jobs a built-in provider can do (a custom provider: both, as far as Goma knows; its test says) */
 export const providerTasks = (kind: AiChoice['kind']): readonly AiTask[] => (kind === 'xai' ? ['summary'] : ['transcription', 'summary'])
 
 /** A provider the person added: any API that follows OpenAI's (chat/completions, audio/transcriptions) */

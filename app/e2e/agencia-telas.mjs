@@ -1,4 +1,4 @@
-// Yogurt Agência: opens the real app (fake mode) with a few seeded meetings and takes a screenshot of each new screen.
+// Goma: opens the real app (fake mode) with a few seeded meetings and takes a screenshot of each new screen.
 // Run: pnpm -C app exec electron-vite build && xvfb-run -a node app/e2e/agencia-telas.mjs <output folder>
 import { _electron as electron } from '@playwright/test'
 import { DatabaseSync } from 'node:sqlite'

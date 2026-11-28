@@ -20,7 +20,7 @@ import { t } from '../../../shared/i18n'
 export function Onboarding({ state, plan, onDone }: { state: SetupState; plan: OnboardingPlan; onDone(): void }) {
   const screens = useMemo(() => screensOf(plan.steps), [plan])
   const [stage, setStage] = useState<'intro' | 'ai' | 'steps' | 'progress'>(plan.intro ? 'intro' : screens.length ? 'steps' : 'progress')
-  // Yogurt Agência: a new install chooses where the AI runs before any model downloads
+  // Goma: a new install chooses where the AI runs before any model downloads
   const [askAi, setAskAi] = useState(false)
   useEffect(() => { void window.yogurt.ai?.get?.().then(v => setAskAi(v.firstRun)).catch(() => {}) }, [])
   const [i, setI] = useState(0)
@@ -98,8 +98,8 @@ function useFocus(ref: RefObject<HTMLButtonElement | null>, deps: unknown[]) {
   useEffect(() => { ref.current?.focus() }, deps)
 }
 
-/** What Yogurt is, in the website's words */
-/** Yogurt Agência: local models or a cloud API, for transcription and summaries apart, before anything downloads */
+/** What Goma is, in the website's words */
+/** Goma: local models or a cloud API, for transcription and summaries apart, before anything downloads */
 function AiChoiceScreen({ state, progress, onDone }: { state: SetupState; progress: Progress; onDone(): void }) {
   return (
     <Layout
@@ -176,7 +176,7 @@ function Ask({ screen, step, leaving, state, progress, onOn, onLater }: {
   const label = back ? t('Continue') : away || denied ? t('Open System Settings') : t('Allow')
   const note = away ? <GuideNote kind={kind} />
     : flow.phase === 'failed' ? <p data-testid="step-access-status" role="status" className="ob-note">{t("Couldn't check access. Try again.")}</p>
-      : flow.phase === 'idle' && denied ? <p data-testid="step-access-status" role="status" className="ob-note">{t('This was turned off before, so only System Settings can turn it on. Yogurt shows you where.')}</p>
+      : flow.phase === 'idle' && denied ? <p data-testid="step-access-status" role="status" className="ob-note">{t('This was turned off before, so only System Settings can turn it on. Goma shows you where.')}</p>
         : null
   // the picture changes only when there is a new thing to show: System Settings, or the screen's own drawing
   const art = away ? <SettingsArt kind={kind} /> : <ScreenArt kind={kind} />
@@ -184,7 +184,7 @@ function Ask({ screen, step, leaving, state, progress, onOn, onLater }: {
     <Layout
       testId="onboarding-step" step={screen.id} kind={kind} motionKey={away ? `${screen.id}-away` : screen.id}
       art={art} progress={progress} state={state} note={note}
-      title={away ? t('Turn on Yogurt in System Settings') : back ? t('All set') : sc.title}
+      title={away ? t('Turn on Goma in System Settings') : back ? t('All set') : sc.title}
       text={away ? c.where : back ? t('{name} is on. You can change this any time in Settings.', { name: c.name }) : sc.text}
       actions={<>
         <button ref={primary} data-testid="step-allow" aria-describedby="step-reason" disabled={busy}
@@ -197,7 +197,7 @@ function Ask({ screen, step, leaving, state, progress, onOn, onLater }: {
   )
 }
 
-/** Under the buttons while System Settings is open: that Yogurt notices by itself, what to do if it isn't listed, and a reopen for the ones that need it */
+/** Under the buttons while System Settings is open: that Goma notices by itself, what to do if it isn't listed, and a reopen for the ones that need it */
 function GuideNote({ kind }: { kind: PermissionKind }) {
   const [failed, setFailed] = useState(false)
   return (
@@ -206,14 +206,14 @@ function GuideNote({ kind }: { kind: PermissionKind }) {
       <details key={kind} className="ob-guide-help">
         <summary>{t('Still not working?')}</summary>
         <div className="ob-guide-help-content">
-        {(kind === 'accessibility' || kind === 'systemAudio') && <p>{t('Not in the list? Click +, then choose Yogurt in Applications.')}</p>}
-        <p>{t('If you turned access on and this stays open, restart Yogurt.')}</p>
+        {(kind === 'accessibility' || kind === 'systemAudio') && <p>{t('Not in the list? Click +, then choose Goma in Applications.')}</p>}
+        <p>{t('If you turned access on and this stays open, restart Goma.')}</p>
         <button data-testid="settings-guide-relaunch" className="workspace-button no-drag" onClick={() => {
           void window.yogurt.permissions.relaunch().then((ok) => setFailed(!ok), () => setFailed(true))
-        }}>{t('Restart Yogurt')}</button>
+        }}>{t('Restart Goma')}</button>
       </div>
       </details>
-      {failed && <p role="alert" className="ob-note-line ob-note-error">{t("Yogurt couldn't reopen. Quit it from the menu bar and open it again.")}</p>}
+      {failed && <p role="alert" className="ob-note-line ob-note-error">{t("Goma couldn't reopen. Quit it from the menu bar and open it again.")}</p>}
     </div>
   )
 }

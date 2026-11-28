@@ -1,6 +1,6 @@
 import { language } from './i18n'
 
-/** Yogurt Agência's meeting reminders (a notification a few minutes before a call), in English and Brazilian Portuguese */
+/** Goma's meeting reminders (a notification a few minutes before a call), in English and Brazilian Portuguese */
 const labels = {
   en: {
     setting: 'Remind me before meetings', description: 'A notification before calendar events with a call link or other people. Click it to open the meeting’s note.',

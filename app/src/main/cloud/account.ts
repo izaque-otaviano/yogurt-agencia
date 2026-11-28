@@ -93,7 +93,7 @@ export function createAccount(d: {
       return c && c.email === s.email ? c.calendars : null
     }
   }
-  /** each Google calendar's id among Yogurt's calendars; google:<email> alone is the whole account (older settings) */
+  /** each Google calendar's id among Goma's calendars; google:<email> alone is the whole account (older settings) */
   const sourceId = (email: string, calendarId: string) => `google:${email}:${calendarId}`
 
   return {

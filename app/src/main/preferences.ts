@@ -107,7 +107,7 @@ export function hookPreferences(d: { file: string; permissions: Permissions; ask
     if (typeof on !== 'boolean') return
     updateSettings(d.file, { recordingReminder: on ? undefined : false })
   })
-  // Yogurt Agência: the notification before a meeting (meetingReminders.ts)
+  // Goma: the notification before a meeting (meetingReminders.ts)
   ipcMain.handle('settings:meeting-reminder', () => reminderMinutes(loadSettings(d.file)))
   ipcMain.handle('settings:set-meeting-reminder', (_e, minutes: unknown) => {
     if ((REMINDER_MINUTES as readonly unknown[]).includes(minutes)) updateSettings(d.file, { meetingReminderMinutes: minutes === 1 ? undefined : minutes as number })

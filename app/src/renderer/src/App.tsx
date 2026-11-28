@@ -98,7 +98,7 @@ export function App() {
   useEffect(() => { void window.yogurt.onboarding.plan().then(setPlan, () => setPlan({ intro: false, steps: [] })) }, [])
   const firstRunDone = !!plan && !plan.intro && plan.steps.length === 0
   const ready = setup?.phase === 'ready' && firstRunDone
-  // the launch screen: up while Yogurt starts, and once it has shown, long enough to be seen
+  // the launch screen: up while Goma starts, and once it has shown, long enough to be seen
   // a later launch also waits for the models on disk to be checked
   const booted = !!setup && !!plan && !(setup.phase === 'checking' && firstRunDone)
   const [holding, setHolding] = useState(true)
@@ -195,7 +195,7 @@ export function App() {
     open(s.meetingId)
   }
 
-  // Yogurt Agência: a recipe across meetings from a note: asked in a new Ask conversation about the note's folder
+  // Goma: a recipe across meetings from a note: asked in a new Ask conversation about the note's folder
   // (the client's meetings), or all meetings when the note is in none, then opened with its sources
   const askRecipe = async (meetingId: string, question: string) => {
     try {

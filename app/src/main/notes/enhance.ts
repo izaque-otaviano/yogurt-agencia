@@ -69,7 +69,7 @@ type PromptInput = {
   spelling?: string
   /** everyone was heard on the one mic (a meeting in a room): every line says "You" whoever spoke */
   oneMic?: boolean
-  /** Yogurt Agência: "Meu contexto", background the person wrote about themselves (shared/myContext.ts) */
+  /** Goma: "Meu contexto", background the person wrote about themselves (shared/myContext.ts) */
   aboutMe?: string
 }
 

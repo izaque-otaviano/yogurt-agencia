@@ -63,7 +63,7 @@ function ProjectUpdateDialog({ folderId, onClose }: { folderId: string; onClose:
         catch { if (request === copyRequest.current) setCopied('failed') }
       }}>{label.copy}</button>}
       {copied && <p role="status" className={copied === 'failed' ? 'text-xs text-danger' : 'text-xs text-muted'}>
-        {copied === 'ok' ? t('Copied') : t("Yogurt couldn't copy.")}
+        {copied === 'ok' ? t('Copied') : t("Goma couldn't copy.")}
       </p>}
       <ModalClose type="button" data-dialog-cancel className="workspace-button">{t('Close')}</ModalClose>
     </div>

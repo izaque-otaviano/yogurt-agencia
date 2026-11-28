@@ -50,11 +50,11 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   recordingsOffAt?: number
   /** the mic to record with (its Core Audio UID); Auto, the Mac's own input, when left out or not plugged in */
   mic?: string
-  /** Calendars excluded from Yogurt's agenda and meeting detection. Others stay visible. */
+  /** Calendars excluded from Goma's agenda and meeting detection. Others stay visible. */
   hiddenCalendarIds?: string[]
-  /** Yogurt Agência: calendars off by default (Google calendars unticked at Google) that the person turned on in Settings */
+  /** Goma: calendars off by default (Google calendars unticked at Google) that the person turned on in Settings */
   shownCalendarIds?: string[]
-  /** Yogurt Agência: a notification this many minutes before a meeting (0, 1, 5 or 10); 1 when left out, 0 is off (meetingReminders.ts) */
+  /** Goma: a notification this many minutes before a meeting (0, 1, 5 or 10); 1 when left out, 0 is off (meetingReminders.ts) */
   meetingReminderMinutes?: number
   /** Hide events without a call link; off unless enabled. */
   hideEventsWithoutCallLink?: boolean
@@ -66,13 +66,13 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   summaryLanguage?: string
   /** new versions download by themselves; on unless turned off */
   autoUpdate?: boolean
-  /** Yogurt Agência: local or cloud AI, for transcription and summaries apart (shared/aiProviders.ts); local when left out */
+  /** Goma: local or cloud AI, for transcription and summaries apart (shared/aiProviders.ts); local when left out */
   ai?: import('../shared/aiProviders').AiSettings
   /** the first run asked which AI to use before downloading any model */
   aiChosen?: boolean
   /** local models picked in Settings → AI models (catalog ids), used when downloaded */
   localModels?: { asr?: string; llm?: string }
-  /** Yogurt Agência: "Meu contexto", background about the person for the summary and Ask prompts (shared/myContext.ts) */
+  /** Goma: "Meu contexto", background about the person for the summary and Ask prompts (shared/myContext.ts) */
   myContext?: string
   /** when the updater last fetched latest*.yml (ms): checks happen about once a day (updates.ts) */
   lastUpdateCheck?: number }
@@ -117,5 +117,5 @@ export function updateSettings(path: string, patch: Partial<Settings>): Settings
   return next
 }
 
-/** The language picked in Settings; the computer's when none (or one Yogurt no longer has) */
+/** The language picked in Settings; the computer's when none (or one Goma no longer has) */
 export const localeOf = (s: Settings, system: string): string => (isLocale(s.language) ? s.language : system)

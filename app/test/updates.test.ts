@@ -3,7 +3,7 @@ import { isPreviewBuild, updatesOn } from '../src/main/updates'
 
 const installed = { packaged: true, fake: false, profile: false, feed: true }
 
-it('an installed Yogurt looks for new versions', () => {
+it('an installed Goma looks for new versions', () => {
   expect(updatesOn(installed)).toBe(true)
 })
 
@@ -24,7 +24,7 @@ it('on Linux only the AppImage can replace itself; Windows uses the installer fe
   expect(updatesOn({ ...installed, platform: 'darwin', appImage: false })).toBe(true)
 })
 
-it('Yogurt Agência: a test build looks for published releases too, so the first release reaches it', () => {
+it('Goma: a test build looks for published releases too, so the first release reaches it', () => {
   for (const platform of ['win32', 'linux', 'darwin']) expect(updatesOn({ ...installed, platform, appImage: true, preview: true })).toBe(true)
   expect(updatesOn({ ...installed, preview: false })).toBe(true)
 })

@@ -1,4 +1,4 @@
-# Build and run Yogurt locally
+# Build and run Goma locally
 
 ## You need
 
@@ -21,7 +21,7 @@ git clone https://github.com/FrigadeHQ/yogurt.git
 cd yogurt
 pnpm install --frozen-lockfile
 pnpm -C app native   # builds the audio, system and transcription helpers (first time, and after they change)
-pnpm dev             # opens Yogurt from source
+pnpm dev             # opens Goma from source
 ```
 
 The first run downloads the AI models, like the installed app.

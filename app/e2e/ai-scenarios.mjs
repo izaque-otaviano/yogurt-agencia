@@ -1,4 +1,4 @@
-// Yogurt Agência, Settings → AI models: the four cases asked for (and the first run's choice), in the real app (fake mode for the local engines, a stand-in OpenAI-compatible server for the
+// Goma, Settings → AI models: the four cases asked for (and the first run's choice), in the real app (fake mode for the local engines, a stand-in OpenAI-compatible server for the
 // cloud): all local; all Groq with one key; local transcription with a custom API for summaries; a failed API and a retry.
 import { _electron as electron } from '@playwright/test'
 import { DatabaseSync } from 'node:sqlite'

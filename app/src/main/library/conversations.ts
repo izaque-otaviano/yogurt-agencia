@@ -38,7 +38,7 @@ type Deps = {
   waitsForModel: () => boolean
   /** reading a meeting in ahead of a question is fine now (no recording that needs the room) */
   warmAllowed?: () => boolean
-  /** Yogurt Agência: "Meu contexto", read for each question */
+  /** Goma: "Meu contexto", read for each question */
   aboutMe?: () => string
   now?: () => number
 }

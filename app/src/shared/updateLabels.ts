@@ -1,9 +1,9 @@
 import { language } from './i18n'
 
-/** Yogurt Agência's update texts (the Mac's download offer), in English and Brazilian Portuguese like its other additions */
+/** Goma's update texts (the Mac's download offer), in English and Brazilian Portuguese like its other additions */
 const labels = {
   en: {
-    available: 'Yogurt Agência {version} is available',
+    available: 'Goma {version} is available',
     click: 'Click to download the new version.',
     status: 'Version {version} is available',
     download: 'Download version {version}',
@@ -11,7 +11,7 @@ const labels = {
     automaticMacDescription: 'Checks for new versions in the background and lets you know when one is available.',
   },
   'pt-BR': {
-    available: 'Yogurt Agência {version} disponível',
+    available: 'Goma {version} disponível',
     click: 'Clique para baixar a nova versão.',
     status: 'A versão {version} está disponível',
     download: 'Baixar versão {version}',
