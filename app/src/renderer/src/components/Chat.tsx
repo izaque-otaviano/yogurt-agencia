@@ -11,7 +11,7 @@ import { motion as timing } from '../motion'
 import { rememberScrollPositions } from '../useScrollMemory'
 
 /** The existing panel shell; its conversation and composer are shared with the Ask page. */
-export function Ask({ id, recording, anchor, onSource }: { id: string; recording: boolean; anchor: HTMLElement | null; onSource: (s: LibrarySource, match?: string) => void }) {
+export function Ask({ id, recording, anchor, onSource, placeholder }: { placeholder?: string; id: string; recording: boolean; anchor: HTMLElement | null; onSource: (s: LibrarySource, match?: string) => void }) {
   const [open, setOpen] = useState(false)
   const [conversationId, setConversationId] = useState<string>()
   const [conversationVersion, setConversationVersion] = useState(0)
@@ -147,7 +147,7 @@ export function Ask({ id, recording, anchor, onSource }: { id: string; recording
         if (closing.current) { closing.current = false; morph(true) }
         animateOpen.current = true; setError(false); setOpen(true)
         panel.current?.querySelector('textarea')?.focus({ preventScroll: true })
-      }}><AskBubble className="flex-none" size={16} aria-hidden="true" /><span>{t('Ask Goma')}</span><kbd aria-hidden="true">{keys('⌘J')}</kbd></button>
+      }}><AskBubble className="flex-none" size={16} aria-hidden="true" /><span className="chat-trigger-label">{placeholder ?? t('Ask Goma')}</span><kbd aria-hidden="true">{keys('⌘J')}</kbd></button>
     {anchor && createPortal(conversation, anchor)}
   </>
 }

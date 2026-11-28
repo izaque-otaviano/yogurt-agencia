@@ -43,6 +43,8 @@ import { useSummaryPresentation } from '../summaryPresentation'
 import { useSmoothText } from '../useSmoothText'
 import { NoteAutosave, registerAutosave } from '../noteAutosave'
 import { People } from '../components/People'
+import { noteLabels } from '../noteLabels'
+import { JoinChip } from '../components/NoteJoin'
 import { NoteDate } from '../components/NoteDate'
 import { MicMenu } from '../components/MicMenu'
 import { SpokenMenu } from '../components/SpokenMenu'
@@ -336,7 +338,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const primaryKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return
     e.preventDefault()
-    const buttons = [transcriptButton.current, notesButton.current, ...(hasEnhanced ? [summaryButton.current] : [])]
+    const buttons = [...(hasEnhanced ? [summaryButton.current] : []), notesButton.current, transcriptButton.current]
     const direction = getComputedStyle(e.currentTarget).direction === 'rtl' ? -1 : 1
     const step = e.key === 'ArrowRight' ? direction : -direction
     const index = buttons.indexOf(e.currentTarget)
@@ -407,6 +409,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           {!trashed && <button data-testid="note-star" className="ghost-btn workspace-icon note-star" aria-pressed={!!m.starred}
             aria-label={m.starred ? directoryLabels().unstar : directoryLabels().star} title={m.starred ? directoryLabels().unstar : directoryLabels().star}
             onClick={() => void toggleStar(id, !m.starred)}>{m.starred ? <StarFilled size={18} aria-hidden="true" /> : <StarOutline size={18} aria-hidden="true" />}</button>}
+          <ShareMenu id={id} shown={shown} status={notes.status} hasEnhanced={notes.enhanced != null} beforeUse={saveAll} />
           <NoteMenu key={id} transcription={{reason:transcriptReason,run:()=>void runTranscript(true)}} generation={generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
             templates={workflows?.filter(item => item.kind === 'template')}
             onWriteAgain={(note, templateId) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note, templateId) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
@@ -422,38 +425,11 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               <NoteDate m={m} />
               <People m={m} />
               <FolderChip meetingId={id} onNew={() => setNamingFolder(true)} suggestion={folderSuggestion} />
+              <JoinChip m={m} mode="header" />
             </div>
-            <div data-testid={recording ? 'rec-bar' : 'note-bar'} className="note-header-actions">
-              <div className="note-recorder-controls">
-                {recording && !finishing && <>
-                  <LevelBars height={14} testId="note-wave" paused={!!m.paused} restOpacity={0.7} className={m.paused ? 'text-muted' : 'text-accent'} />
-                  <RecordingTime view={recorder} />
-                </>}
-                <div data-testid="note-state" data-state={m.state} data-paused={!!m.paused} className="note-recording-group" data-treatment={RECORDING_CONTROL_TREATMENT} data-recording={recording && !finishing} role="group" aria-label={recording ? m.paused ? t('Paused') : t('Recording') : t('Meeting controls')}>
-                  {recording && !finishing && <>
-                    <MicToggle id={id} state={recorder?.micState} paused={!!m.paused || recorder?.kind !== 'recording' || recorder.meetingId !== id} />
-                    <RecordingAction data-testid="note-pause" disabled={pausing} onClick={() => { void togglePause() }}
-                      label={m.paused ? t('Resume recording') : t('Pause recording')} className="note-record-action note-pause-action">
-                      <Swap show={m.paused ? 'play' : 'pause'} options={{ pause: <Pause className="flex-none" size={14} fill="currentColor" strokeWidth={0} />, play: <Play className="flex-none" size={14} fill="currentColor" strokeWidth={0} /> }} />
-                    </RecordingAction>
-                    <RecordingAction data-testid="note-stop" onClick={(e) => { requestFinish(true); picked.current = true; setView('mine'); setFinishing(true); setTabPointer(e.detail > 0); window.yogurt.meetings.stop(id) }} label={t('Stop recording')} className="note-record-action note-finish-action">
-                      <span className="note-stop-label">{t('Stop')}</span>
-                    </RecordingAction>
-                  </>}
-                  {finishing && <span data-testid="note-finishing" role="status" className="note-finishing">{t('Stopping…')}</span>}
-                  {!finishing && (summaryPending || (!transcribing && m.source !== 'audio-file')) && (m.state === 'stopped' || m.state === 'done') && !m.stopSavePending && !trashed && <button data-testid="note-resume" disabled={starting && !summaryPending} onClick={() => { if (summaryPending) void window.yogurt.notes.stop(id).catch(console.error); else void resumeRecording() }}
-                    aria-label={resumeLabel} className="workspace-button note-resume-action" title={summaryPending ? resumeLabel : t('Resume recording in this note')}>
-                    {!summaryPending && <Mic className="flex-none" size={14} aria-hidden="true" />}
-                    <SwapText text={starting && !summaryPending ? t('Preparing…') : resumeLabel} />
-                  </button>}
-                  {m.state === 'prepared' && !trashed && <button data-testid="note-start" disabled={starting} onClick={() => { void startPrepared() }} className="note-record-action primary">
-                    <Mic className="flex-none" size={14} aria-hidden="true" />{starting ? t('Starting…') : t('Start recording')}
-                  </button>}
-                </div>
-              </div>
-              {transcribing&&<TranscriptionControl state={m.transcriptionState!} onStop={()=>void window.yogurt.transcript.stop(id).catch(()=>toasts.add({title:t("Goma couldn't transcribe this file.")}))}/>}
-              <ShareMenu id={id} shown={shown} status={notes.status} hasEnhanced={notes.enhanced != null} beforeUse={saveAll} />
-            </div>
+            {transcribing && <div data-testid="note-header-actions" className="note-header-actions">
+              <TranscriptionControl state={m.transcriptionState!} onStop={()=>void window.yogurt.transcript.stop(id).catch(()=>toasts.add({title:t("Goma couldn't transcribe this file.")}))}/>
+            </div>}
           </div>
             {trashed && (
               <div data-testid="note-trashed" role="status" className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-card px-4 py-3 text-[13px] leading-relaxed">
@@ -463,33 +439,25 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               </div>
             )}
 
-          {!recording && !trashed && (
-            <AgencyDraftActions key={`drafts-${id}`} id={id} beforeUse={saveAll} showShortcuts={!!generation} disabled={!generation || !!generation.reason || !!m.stopSavePending}
-              workflows={workflows} failed={workflowsFailed} reload={reloadWorkflows} onAsk={onAsk && (question => onAsk(id, question))}>
-              {(m.state === 'done' || m.state === 'stopped') && <RecordApproval primary id={id} disabled={!!m.stopSavePending || transcribing} />}
-              {(hasTranscript || hasSummary) && <TaskSuggestionReview id={id} beforeUse={saveAll}
-                disabled={!hasTranscript || !!generation?.reason || !!m.stopSavePending} />}
-            </AgencyDraftActions>
-          )}
           {!trashed && <MeetingSnapshots key={`snapshots-${id}`} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}
             capturing={recording && (window.yogurt.platform === 'darwin' || window.yogurt.fake)} canCapture={!m.paused && !finishing} />}
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>
             <div role="tablist" aria-label={t('Meeting view')} className="contents">
-            <button ref={transcriptButton} id="note-transcript-tab" data-testid="note-transcript-toggle" role="tab" aria-selected={primary === 'transcript'} aria-controls="note-transcript-panel"
-              tabIndex={primary === 'transcript' ? 0 : -1} onKeyDown={primaryKey} onClick={(e) => pickTab('transcript', undefined, e.detail > 0)}>
-              {t('Transcript')}
-            </button>
-            <button ref={notesButton} id="note-notes-tab" data-testid="note-notes-tab" role="tab" aria-selected={primary === 'notes' && shown === 'mine'} aria-controls="note-notes-panel"
-              data-version={shown} tabIndex={primary === 'notes' && shown === 'mine' ? 0 : -1} onKeyDown={primaryKey}
-              onClick={(e) => pickTab('notes', 'mine', e.detail > 0)}>
-              {t('My notes')}
-            </button>
             {hasEnhanced && <button ref={summaryButton} id="note-summary-tab" data-testid="note-summary-tab" role="tab" aria-selected={primary === 'notes' && shown === 'enhanced'} aria-controls="note-notes-panel"
               aria-describedby={summaryPending ? 'note-summary-phase' : undefined}
               tabIndex={primary === 'notes' && shown === 'enhanced' ? 0 : -1} onKeyDown={primaryKey}
               onClick={(e) => pickTab('notes', 'enhanced', e.detail > 0)}>
               {t('Summary')}{summaryPending && <span className="summary-writing-mark" aria-hidden="true" />}
             </button>}
+            <button ref={notesButton} id="note-notes-tab" data-testid="note-notes-tab" role="tab" aria-selected={primary === 'notes' && shown === 'mine'} aria-controls="note-notes-panel"
+              data-version={shown} tabIndex={primary === 'notes' && shown === 'mine' ? 0 : -1} onKeyDown={primaryKey}
+              onClick={(e) => pickTab('notes', 'mine', e.detail > 0)}>
+              {t('My notes')}
+            </button>
+            <button ref={transcriptButton} id="note-transcript-tab" data-testid="note-transcript-toggle" role="tab" aria-selected={primary === 'transcript'} aria-controls="note-transcript-panel"
+              tabIndex={primary === 'transcript' ? 0 : -1} onKeyDown={primaryKey} onClick={(e) => pickTab('transcript', undefined, e.detail > 0)}>
+              {t('Transcript')}
+            </button>
             </div>
             {hasEnhanced && summaryPending && <span id="note-summary-phase" hidden>{notes.status === 'waiting' ? t('Preparing…') : t('Writing the summary')}</span>}
             {primary === 'transcript' && <div ref={setTranscriptToolbar} className="note-primary-tools" />}
@@ -554,7 +522,45 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           {recording && recorder?.meetingId === id && <MicFeedback state={recorder.micState} paused={!!m.paused} />}
           {!recording && recorder?.meetingId === id && recorder.micState === 'unconfirmed' && <MicFeedback state="unconfirmed" />}
           {recording && hint && <RecordingHint hint={hint} />}
-          <div className="note-footer-bar">
+          <div className="note-dock" data-recording={recording && !finishing} data-trashed={trashed}>
+          {!recording && !trashed ? (
+            <AgencyDraftActions key={`drafts-${id}`} id={id} beforeUse={saveAll} lead={<JoinChip m={m} mode="dock" />} showShortcuts={!!generation} disabled={!generation || !!generation.reason || !!m.stopSavePending}
+              workflows={workflows} failed={workflowsFailed} reload={reloadWorkflows} onAsk={onAsk && (question => onAsk(id, question))}>
+              {(m.state === 'done' || m.state === 'stopped') && <RecordApproval primary id={id} disabled={!!m.stopSavePending || transcribing} />}
+              {(hasTranscript || hasSummary) && <TaskSuggestionReview id={id} beforeUse={saveAll}
+                disabled={!hasTranscript || !!generation?.reason || !!m.stopSavePending} />}
+            </AgencyDraftActions>
+          ) : !trashed ? <div className="note-dock-chips"><JoinChip m={m} mode="dock" /></div> : null}
+          <div data-testid={recording ? 'rec-bar' : 'note-bar'} className="note-dock-bar">
+              <div className="note-recorder-controls">
+                {recording && !finishing && <>
+                  <LevelBars height={14} testId="note-wave" paused={!!m.paused} restOpacity={0.7} className={m.paused ? 'text-muted' : 'text-accent'} />
+                  <RecordingTime view={recorder} />
+                </>}
+                <div data-testid="note-state" data-state={m.state} data-paused={!!m.paused} className="note-recording-group" data-treatment={RECORDING_CONTROL_TREATMENT} data-recording={recording && !finishing} role="group" aria-label={recording ? m.paused ? t('Paused') : t('Recording') : t('Meeting controls')}>
+                  {recording && !finishing && <>
+                    <MicToggle id={id} state={recorder?.micState} paused={!!m.paused || recorder?.kind !== 'recording' || recorder.meetingId !== id} />
+                    <RecordingAction data-testid="note-pause" disabled={pausing} onClick={() => { void togglePause() }}
+                      label={m.paused ? t('Resume recording') : t('Pause recording')} className="note-record-action note-pause-action">
+                      <Swap show={m.paused ? 'play' : 'pause'} options={{ pause: <Pause className="flex-none" size={14} fill="currentColor" strokeWidth={0} />, play: <Play className="flex-none" size={14} fill="currentColor" strokeWidth={0} /> }} />
+                    </RecordingAction>
+                    <RecordingAction data-testid="note-stop" onClick={(e) => { requestFinish(true); picked.current = true; setView('mine'); setFinishing(true); setTabPointer(e.detail > 0); window.yogurt.meetings.stop(id) }} label={t('Stop recording')} className="note-record-action note-finish-action">
+                      <span className="note-stop-label">{t('Stop')}</span>
+                    </RecordingAction>
+                  </>}
+                  {finishing && <span data-testid="note-finishing" role="status" className="note-finishing">{t('Stopping…')}</span>}
+                  {!finishing && (summaryPending || (!transcribing && m.source !== 'audio-file')) && (m.state === 'stopped' || m.state === 'done') && !m.stopSavePending && !trashed && <button data-testid="note-resume" disabled={starting && !summaryPending} onClick={() => { if (summaryPending) void window.yogurt.notes.stop(id).catch(console.error); else void resumeRecording() }}
+                    aria-label={resumeLabel} className="workspace-button note-resume-action" title={summaryPending ? resumeLabel : t('Resume recording in this note')}>
+                    {!summaryPending && <Mic className="flex-none" size={14} aria-hidden="true" />}
+                    <SwapText text={starting && !summaryPending ? t('Preparing…') : resumeLabel} />
+                  </button>}
+                  {m.state === 'prepared' && !trashed && <button data-testid="note-start" disabled={starting} onClick={() => { void startPrepared() }} className="note-record-action primary">
+                    <Mic className="flex-none" size={14} aria-hidden="true" />{starting ? t('Starting…') : t('Start recording')}
+                  </button>}
+                </div>
+              </div>
+          <Ask id={id} recording={recording} anchor={chatAnchor} onSource={onSource} placeholder={noteLabels().askField} />
+          </div>
           <div className="note-status pointer-events-auto flex flex-wrap items-center gap-1.5 text-[11px] text-muted">
             {(recording || m.state === 'prepared') && <><MicMenu recording={recording} paused={recording && m.paused} /><SpokenMenu /><span aria-hidden="true">·</span></>}
             {saveStatus !== 'failed' && <>
@@ -567,7 +573,6 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             {minutes != null && <><span data-testid="note-duration">{t('{count} min', { count: minutes })}</span><span aria-hidden="true">·</span></>}
             {t('Goma can make mistakes.')}
           </div>
-          <Ask id={id} recording={recording} anchor={chatAnchor} onSource={onSource} />
           </div>
         </footer>
       </div>

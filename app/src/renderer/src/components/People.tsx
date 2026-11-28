@@ -1,3 +1,4 @@
+import { avatarFor } from '../lib/avatar'
 import { attendeeSuggestions, searchPersonKey } from '../../../shared/searchPeople'
 import { usePopoverPresence } from '../motion'
 import { attendeePrivacy, emailName, groupPeople, initials, personEmail } from '../../../shared/people'
@@ -67,7 +68,7 @@ export function People({ m }: { m: Meeting }) {
       <button ref={chip} data-testid="note-attendees" aria-label={label} aria-haspopup="dialog" aria-expanded={!!open} onClick={e => setOpen(open ? false : e.timeStamp)}
         title={m.attendees.map(a => a.email ? `${a.name} <${a.email}>` : a.name).join(', ') || undefined}
         className="note-chip flex items-center gap-1.5 rounded-md border border-line px-2.5 text-[13px] text-muted">
-        <span data-testid="note-attendees-summary" className="flex items-center gap-1.5"><Users size={14} aria-hidden="true" /><span>{names}{more > 0 && <> {compactCount(more)}</>}</span></span>
+        <span data-testid="note-attendees-summary" className="flex items-center gap-1.5">{m.attendees.length > 0 ? <span className="note-avatars" aria-hidden="true">{m.attendees.slice(0, 3).map((a, i) => <img key={`${a.email ?? a.name}-${i}`} src={avatarFor(a.email || a.name)} alt="" width={20} height={20} />)}</span> : <Users size={14} aria-hidden="true" />}<span>{names}{more > 0 && <> {compactCount(more)}</>}</span></span>
       </button>
       {presence.value && <Card key={presence.value} m={m} me={me} motionProps={presence.props} chip={chip} onClose={close} />}
     </div>
