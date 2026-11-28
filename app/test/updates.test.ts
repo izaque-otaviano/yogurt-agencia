@@ -24,8 +24,8 @@ it('on Linux only the AppImage can replace itself; Windows uses the installer fe
   expect(updatesOn({ ...installed, platform: 'darwin', appImage: false })).toBe(true)
 })
 
-it('a preview build (unsigned, never released) never looks for new versions, on any computer', () => {
-  for (const platform of ['win32', 'linux', 'darwin']) expect(updatesOn({ ...installed, platform, appImage: true, preview: true })).toBe(false)
+it('Yogurt Agência: a test build looks for published releases too, so the first release reaches it', () => {
+  for (const platform of ['win32', 'linux', 'darwin']) expect(updatesOn({ ...installed, platform, appImage: true, preview: true })).toBe(true)
   expect(updatesOn({ ...installed, preview: false })).toBe(true)
 })
 

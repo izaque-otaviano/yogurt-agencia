@@ -9,6 +9,7 @@ const WHY: Record<string, string> = {
   'too-large': 'o arquivo passou do limite do provedor',
   offline: 'sem conexão com o provedor. Confira a internet',
   server: 'o provedor respondeu com erro',
+  'no-audio': 'nenhum áudio foi gravado nesta reunião. Confira em Ajustes se o microfone e o áudio das chamadas estão permitidos',
 }
 export function aiErrorText(e: { task: 'transcription' | 'summary'; kind: string }): string {
   const what = e.task === 'transcription' ? 'A transcrição na nuvem parou' : 'O resumo na nuvem não foi gerado'

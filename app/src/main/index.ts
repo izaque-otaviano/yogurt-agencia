@@ -821,7 +821,9 @@ app.whenReady().then(() => {
     summarized: id => { folderSuggestions.schedule(id); taskSuggestions.schedule(id); void removeRecording(id, true) },
     // Windows and Linux: a note waiting while the model loads says so (a Mac shows what it always did)
     showLoading: platform !== 'darwin',
-    summaryLanguage: () => summaryLanguageSetting(loadSettings(settingsFile)),
+    // the summary's language: the one chosen in Settings, else the app's own when it's Brazilian Portuguese (never English by default)
+    summaryLanguage: () => summaryLanguageSetting(loadSettings(settingsFile)) || (uiLanguage() === 'pt-BR' ? 'pt-BR' : ''),
+    waitsForTranscript: id => cloudTranscription() && !!store.meeting(id)?.transcriptionPending,
     store, queue, model, language: meetingLanguage, onStop: onMeetingStopSaved, named: (id) => callNames.finished(id), earlier: (id) => readAhead.parts(id), me,
     transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) },
     send: (v) => win?.webContents.send('notes:changed', v),
@@ -840,6 +842,8 @@ app.whenReady().then(() => {
         if(file?.endsWith('.wav'))tracks[track]=uploadedAudio(file)
         else if(file)tracks[track]=helperDecode(audioHelperPath(),file)
       }
+      // nothing was recorded for this meeting: the window says so (no AI can transcribe it)
+      if(!Object.keys(tracks).length){console.warn(`no saved audio for ${id} in ${meetingDir(id)}`);for(const w of BrowserWindow.getAllWindows())w.webContents.send('ai:error',{task:'transcription',kind:'no-audio',meetingId:id})}
       return tracks
     },
     transcribe: async (id,tracks,options) => {

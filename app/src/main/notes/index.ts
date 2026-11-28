@@ -33,6 +33,8 @@ export function hookNotes(p: {
   language: (id: string) => string | null
   /** read when writing, so regenerations use the current default */
   summaryLanguage?: () => string
+  /** Yogurt Agência: the transcript is still to come from the cloud (sent after the meeting): the notes wait for it */
+  waitsForTranscript?: (id: string) => boolean
   onStop: (fn: (m: Meeting) => void) => unknown
   /** a meeting's notes changed: status, draft or saved text */
   send: (v: NoteView) => void
@@ -227,7 +229,7 @@ export function hookNotes(p: {
 
   const queueWrite = (id: string, note?: string, allowPartial = false, template?: string) => {
     const meeting = p.store.meeting(id)
-    if (meeting?.transcriptionPending && (meeting.transcriptionState || meeting.source==='audio-file') && !allowPartial) return Promise.resolve()
+    if (!allowPartial && ((meeting?.transcriptionPending && (meeting.transcriptionState || meeting.source==='audio-file')) || p.waitsForTranscript?.(id))) return Promise.resolve()
     console.info('NOTES', `queued the notes of ${id}`)
     stopped.delete(id)
     set(id, 'waiting')

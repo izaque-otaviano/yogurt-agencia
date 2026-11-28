@@ -30,7 +30,9 @@ export function updateCheckDue(o: { now: number; last: number | undefined; jitte
  * Never in a preview build (preview.yml by hand): it was never released, so there is nothing to look for.
  */
 export function updatesOn(o: { packaged: boolean; fake: boolean; profile: boolean; feed: boolean; platform?: string; appImage?: boolean; preview?: boolean }): boolean {
-  return o.packaged && !o.fake && !o.profile && o.feed && !o.preview && (o.platform !== 'linux' || !!o.appImage)
+  // Yogurt Agência: a test build updates to a published release too (both come from this repository), so the
+  // first release reaches whoever installed a test build
+  return o.packaged && !o.fake && !o.profile && o.feed && (o.platform !== 'linux' || !!o.appImage)
 }
 
 /** preview.yml marks a build made by hand (not for a release) in the packaged package.json */
