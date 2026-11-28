@@ -6,8 +6,11 @@ import { DEFAULT_FOLDER_APPEARANCE } from '../../../shared/folderAppearance'
 import { FolderGlyph } from './FolderAppearance'
 import { compactCount, tx } from '../i18n'
 import { moreItems, t } from '../../../shared/i18n'
+import { symbolIcon } from '@/components/ui/material-symbol'
+import { directoryLabels } from '../directoryLabels'
 
-export const chipTitle = (c: ContextTarget) => c.title.trim() || (c.kind === 'meeting' ? t('Untitled meeting') : t('Folder'))
+const PersonGlyph = symbolIcon('group'), CompanyGlyph = symbolIcon('domain')
+export const chipTitle = (c: ContextTarget) => c.title.trim() || (c.kind === 'meeting' ? t('Untitled meeting') : c.kind === 'person' ? directoryLabels().people : c.kind === 'company' ? directoryLabels().companies : t('Folder'))
 export const scopeLabel = (chips: ContextTarget[]) => ({
   name: chips.length ? chipTitle(chips[0]) : t('All meetings'),
   others: chips.length > 1 ? moreItems(chips.length - 1) : '',
@@ -16,6 +19,8 @@ export const scopeLabel = (chips: ContextTarget[]) => ({
 export function ContextIcon({ target }: { target: ContextTarget }) {
   const folders = useContext(WorkspaceFolders)
   if (target.kind === 'meeting') return <FileText size={14} aria-hidden="true" />
+  if (target.kind === 'person') return <PersonGlyph size={14} aria-hidden="true" />
+  if (target.kind === 'company') return <CompanyGlyph size={14} aria-hidden="true" />
   const folder = folders?.find(item => item.id === target.id)
   return <FolderGlyph appearance={folder ?? DEFAULT_FOLDER_APPEARANCE} size={14} />
 }

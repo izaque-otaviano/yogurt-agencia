@@ -176,3 +176,28 @@
 .ai-more { display: grid; gap: 8px; }
 .ai-more > summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--accent); width: fit-content; }
 .ai-more[open] > summary { margin-bottom: 4px; }
+
+/* Favorites: the star on a row and in the note's top bar */
+.meeting-star { display: inline-block; margin-inline-start: 5px; vertical-align: -1px; color: var(--accent); }
+.note-topbar > .note-star { width: 30px; height: 30px; color: var(--muted); }
+.note-topbar > .note-star[aria-pressed=true] { color: var(--accent); }
+
+/* People and Companies */
+.directory-list { list-style: none; margin: 0; padding: 0; }
+.directory-search { display: inline-flex; align-items: center; gap: 6px; height: var(--button-height); min-width: 0; width: min(260px, 100%);
+  padding: 0 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--float); color: var(--muted); }
+.directory-search:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.directory-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--ink); font-size: 12.5px; outline: none; }
+.directory-none { margin-top: 24px; color: var(--muted); font-size: 13px; text-align: center; }
+.directory-company-tile { background: var(--accent-soft); color: var(--accent); border-radius: 999px; }
+.directory-header { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-bottom: 8px; }
+.directory-avatar { flex: none; display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 999px; background: var(--control); }
+.directory-heading { flex: 1 1 14rem; min-width: 0; }
+.directory-heading h1 { font-size: 22px; line-height: 28px; overflow-wrap: anywhere; }
+.directory-heading p { margin-top: 2px; color: var(--written); font-size: 12.5px; overflow-wrap: anywhere; }
+.directory-heading .directory-counts { font-size: 11.5px; color: var(--muted); }
+.directory-link { color: var(--accent); font-weight: 600; }
+.directory-link:hover { text-decoration: underline; }
+.directory-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.directory-section { margin-top: 26px; }
+.directory-section > h2 { font-size: 12px; line-height: 16px; font-weight: 600; color: var(--written); margin-bottom: 6px; }

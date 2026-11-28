@@ -1,5 +1,7 @@
 import { attachContext, chipScope, contextKey, type ContextChip, type ContextTarget } from '../../shared/askContext'
 import { resolvePeople } from '../people'
+import { companyLabel } from '../../shared/people'
+import { meetingsAt, meetingsWith, personOfKey, type DirectoryMeeting } from '../../shared/directory'
 import type { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import type { Chunk } from './chunks'
@@ -178,13 +180,25 @@ export class Library {
   }
   describe(chips: ContextChip[]): ContextTarget[] {
     return chips.map(c => {
+      if (c.kind === 'person') {
+        const person = personOfKey(c.id)
+        return { ...c, title: person ? resolvePeople(this.db, [person])[0].name.trim() : '' }
+      }
+      if (c.kind === 'company') return { ...c, title: companyLabel(c.id) }
       const r = (c.kind === 'meeting' ? this.db.prepare('SELECT title FROM meetings WHERE id = ?') : this.db.prepare('SELECT name AS title FROM folders WHERE id = ?')).get(c.id) as Row | undefined
       return { ...c, title: String(r?.title ?? '').trim() }
     })
   }
+  /** the meetings held and not in the Trash, with who was there: a person or company chip reads only theirs */
+  private attended(): DirectoryMeeting[] {
+    return (this.db.prepare("SELECT id, started_at, attendees, own_email FROM meetings WHERE trashed_at IS NULL AND state != 'prepared' ORDER BY started_at DESC").all() as Row[])
+      .map(r => ({ id: String(r.id), startedAt: Number(r.started_at), attendees: JSON.parse(String(r.attendees)), ownEmail: r.own_email == null ? null : String(r.own_email) }))
+  }
   scope(chips: ContextChip[]) {
+    const own = () => (this.db.prepare('SELECT email FROM own_emails').all() as Row[]).map(r => String(r.email))
     return chipScope(chips, id => !!this.db.prepare('SELECT 1 FROM meetings WHERE id = ? AND trashed_at IS NULL').get(id),
-      id => (this.db.prepare('SELECT meeting_id FROM folder_meetings WHERE folder_id = ?').all(id) as Row[]).map(r => String(r.meeting_id)))
+      id => (this.db.prepare('SELECT meeting_id FROM folder_meetings WHERE folder_id = ?').all(id) as Row[]).map(r => String(r.meeting_id)),
+      chip => chip.kind === 'person' ? meetingsWith(this.attended(), chip.id) : chip.kind === 'company' ? meetingsAt(this.attended(), chip.id, own()) : [])
   }
   current(chips: ContextChip[], fresh = false): string {
     const key = contextKey(chips)

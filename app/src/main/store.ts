@@ -5,6 +5,7 @@ import { matchSearchPeople, searchPersonKey, uniqueSearchPeople } from '../share
 import { oneEdit, parseSearchQuery, type SearchOptions } from '../shared/searchQuery'
 import { echoConfidence } from './asr/echo'
 import { backfillPeople, rememberPeople, resolvePeople } from './people'
+import { aggregateCompanies, aggregatePeople, meetingsAt, meetingsWith, type DirectoryCompany, type DirectoryMeeting, type DirectoryPerson } from '../shared/directory'
 import { attendeeMembership, matchingOwnEmail, normalizedEmail, personEmail, sameAttendeeMembership } from '../shared/people'
 import type { FolderSuggestionRecord } from '../shared/folderSuggestion'
 import { unusedPreparedNote } from '../shared/agendaNote'
@@ -53,6 +54,8 @@ export type Meeting = {
   transcriptionAgain?: boolean
   /** when it was moved to the Trash; there it is out of every list, search and chat until restored */
   trashedAt?: number
+  /** marked as a favorite: listed under Favorites */
+  starred?: boolean
 }
 /** speaker: 'me' on the mic; on the other side the name the call app showed talking (callNames), null for Them */
 export type Segment = { id: number; meetingId: string; track: 'me' | 'them'; startMs: number; endMs: number; text: string; speaker: string | null
@@ -83,6 +86,7 @@ const toMeeting = (r: Row): Meeting => ({
   ...(r.event_calendar_source == null ? {} : { eventCalendarSource: String(r.event_calendar_source) }),
   ...(r.duration_ms == null ? {} : { durationMs: Number(r.duration_ms) }),
   ...(r.trashed_at == null ? {} : { trashedAt: Number(r.trashed_at) }),
+  ...(r.starred ? { starred: true } : {}),
 })
 const draftLine = (s: Omit<Segment, 'id'>) => ({ ...s, speaker: segmentSpeaker(s.speaker) })
 export const readDraftLines = (payload: unknown): Omit<Segment, 'id'>[] => JSON.parse(String(payload)).map(draftLine)
@@ -323,6 +327,7 @@ export class Store {
     if (!meetingCols.includes('duration_ms')) this.db.exec('ALTER TABLE meetings ADD COLUMN duration_ms INTEGER')
     if (!meetingCols.includes('language')) this.db.exec('ALTER TABLE meetings ADD COLUMN language TEXT')
     if (!meetingCols.includes('trashed_at')) this.db.exec('ALTER TABLE meetings ADD COLUMN trashed_at INTEGER')
+    if (!meetingCols.includes('starred')) this.db.exec('ALTER TABLE meetings ADD COLUMN starred INTEGER NOT NULL DEFAULT 0')
     // Existing notes and older backups have no attendee edit history, including lists cleared by hand.
     if (!meetingCols.includes('keep_attendees')) this.db.exec('ALTER TABLE meetings ADD COLUMN keep_attendees INTEGER NOT NULL DEFAULT 1')
     if (!meetingCols.includes('title_source')) {
@@ -500,6 +505,10 @@ export class Store {
     return Number(this.db.prepare("UPDATE meetings SET trashed_at = ? WHERE id = ? AND state != 'recording' AND trashed_at IS NULL").run(now, id).changes) > 0
   }
   restoreMeeting(id: string) { this.db.prepare('UPDATE meetings SET trashed_at = NULL WHERE id = ?').run(id) }
+  /** Favorites: false when there is no such meeting */
+  setStarred(id: string, starred: boolean): boolean {
+    return Number(this.db.prepare('UPDATE meetings SET starred = ? WHERE id = ?').run(starred ? 1 : 0, id).changes) > 0
+  }
   /** what is in the Trash, the last moved there first */
   trashed(): MeetingCard[] {
     const rows = this.db.prepare(`SELECT m.*, substr(n.mine, 1, 600) AS n_mine, substr(n.enhanced, 1, 600) AS n_enhanced FROM meetings m LEFT JOIN notes n ON n.meeting_id = m.id
@@ -737,13 +746,13 @@ export class Store {
   }
 
   /** Past meetings for the home screen, newest first, a page at a time: before is the last card of the page before */
-  meetingCards({ before, limit, folder, ids }: { ids?: string[]; before?: { at: number; id: string }; limit: number; /** only the meetings in this folder */ folder?: string }): MeetingCard[] {
+  meetingCards({ before, limit, folder, ids, starred }: { ids?: string[]; before?: { at: number; id: string }; limit: number; /** only the meetings in this folder */ folder?: string; /** only favorites */ starred?: boolean }): MeetingCard[] {
     const cols = `m.*, substr(n.mine, 1, 600) AS n_mine, substr(n.enhanced, 1, 600) AS n_enhanced,
       (SELECT json_group_array(json_object('id', id, 'name', name, 'icon', icon, 'color', color)) FROM
         (SELECT f.id, f.name, f.icon, f.color FROM folders f JOIN folder_meetings fm ON fm.folder_id = f.id
           WHERE fm.meeting_id = m.id ORDER BY f.name COLLATE NOCASE, f.created_at)) AS card_folders`
     const from = `FROM meetings m LEFT JOIN notes n ON n.meeting_id = m.id${folder == null ? '' : ' JOIN folder_meetings sm ON sm.meeting_id = m.id AND sm.folder_id = ?'} WHERE m.trashed_at IS NULL
-      ${ids ? 'AND m.id IN (SELECT value FROM json_each(?))' : ''}`
+      ${ids ? 'AND m.id IN (SELECT value FROM json_each(?))' : ''}${starred ? ' AND m.starred = 1' : ''}`
     const sp = [...(folder == null ? [] : [folder]), ...(ids ? [JSON.stringify(ids)] : [])]
     const rows = before == null
       ? this.db.prepare(`SELECT ${cols} ${from} ORDER BY m.started_at DESC, m.id DESC LIMIT ?`).all(...sp, limit)
@@ -760,6 +769,34 @@ export class Store {
     const n = this.notes(meetingId)
     return previewOf(n.enhanced, n.mine)
   }
+
+  /** Meetings held (not prepared ones still to come), newest first, with their people resolved: what People and Companies read */
+  private directoryMeetings(): DirectoryMeeting[] {
+    return (this.db.prepare("SELECT * FROM meetings WHERE trashed_at IS NULL AND state != 'prepared' ORDER BY started_at DESC, id DESC").all() as Row[])
+      .map(r => { const m = this.readMeeting(r); return { id: m.id, startedAt: m.startedAt, attendees: m.attendees, ownEmail: m.ownEmail ?? null } })
+  }
+  /** everyone met in a meeting, most recently met first; me: the person's own name, left out */
+  people(me = ''): DirectoryPerson[] { return aggregatePeople(this.directoryMeetings(), this.ownEmails(), me) }
+  /** one person and their meetings, newest first */
+  person(key: string, me = ''): { person: DirectoryPerson; meetings: MeetingCard[] } | undefined {
+    const all = this.directoryMeetings()
+    const person = aggregatePeople(all, this.ownEmails(), me).find(p => p.key === key)
+    if (!person) return undefined
+    const ids = meetingsWith(all, key)
+    return { person, meetings: this.meetingCards({ ids, limit: ids.length || 1 }) }
+  }
+  /** the meetings with this person (Ask about them reads only these) */
+  personMeetingIds(key: string): string[] { return meetingsWith(this.directoryMeetings(), key) }
+  companies(): DirectoryCompany[] { return aggregateCompanies(this.directoryMeetings(), this.ownEmails()) }
+  /** a company, the people met from it and its meetings, newest first */
+  company(domain: string, me = ''): { company: DirectoryCompany; people: DirectoryPerson[]; meetings: MeetingCard[] } | undefined {
+    const all = this.directoryMeetings(), own = this.ownEmails()
+    const company = aggregateCompanies(all, own).find(c => c.domain === domain)
+    if (!company) return undefined
+    const ids = meetingsAt(all, domain, own)
+    return { company, people: aggregatePeople(all, own, me).filter(p => p.domain === domain), meetings: this.meetingCards({ ids, limit: ids.length || 1 }) }
+  }
+  companyMeetingIds(domain: string): string[] { return meetingsAt(this.directoryMeetings(), domain, this.ownEmails()) }
 
   searchPeople(): Person[] {
     const rows = this.db.prepare('SELECT attendees FROM meetings WHERE trashed_at IS NULL ORDER BY started_at DESC, id DESC').all()

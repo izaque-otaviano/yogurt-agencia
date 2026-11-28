@@ -16,7 +16,8 @@ import { dayLabel, timeOf, useDay } from '../dates'
 import { useLanguage } from '../i18n'
 import { moveMeetingsToTrash, toasts } from '../components/TrashToast'
 import { readMeetingRows, useMeetingRowMotion } from '../meetingRowMotion'
-import { MeetingRow } from '../components/MeetingRow'
+import { MeetingRow, StarFilled } from '../components/MeetingRow'
+import { directoryLabels } from '../directoryLabels'
 import { FolderChip } from '../components/FolderPicker'
 import { Agenda } from '../components/Agenda'
 import { MEETING_DRAG } from '../folders'
@@ -117,13 +118,14 @@ export function LibraryEmpty({ testId, icon, title, description, retry, children
  * reloads what is already shown (one query, however far down the person scrolled). folder: only its meetings (a
  * folder's page), which also follow every change to folders.
  */
-export function usePastNotes(folder?: string) {
+export function usePastNotes(folder?: string, o: { /** only favorites (the Favorites page) */ starred?: boolean } = {}) {
+  const starred = o.starred === true
   const [cards, setCards] = useState<MeetingCard[]>()
   const [more, setMore] = useState(false)
   const [failed, setFailed] = useState<'list' | 'page'>()
   const [root, setRoot] = useState<HTMLDivElement | null>(null)
   const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null)
-  const memoryKey = folder ? `folder/${folder}` : 'meetings'
+  const memoryKey = folder ? `folder/${folder}` : starred ? 'favorites' : 'meetings'
   const scroll = useScrollMemory<HTMLDivElement>(memoryKey, !!cards)
   const animateRows = useMeetingRowMotion(scroll, memoryKey)
   const attachRoot = useCallback((el: HTMLDivElement | null) => { scroll.current = el; setRoot(el) }, [scroll])
@@ -135,14 +137,14 @@ export function usePastNotes(folder?: string) {
     const mine = ++seq.current
     loading.current = true
     // however far down the person scrolled, in steps (one call to main is capped)
-    void readMeetingRows(() => loadUpTo((o) => window.yogurt.meetings.cards({ ...o, ...(folder ? { folder } : {}) }), shown.current, PAGE)).then(({ cards: list, more }) => {
+    void readMeetingRows(() => loadUpTo((o) => window.yogurt.meetings.cards({ ...o, ...(folder ? { folder } : {}), ...(starred ? { starred } : {}) }), shown.current, PAGE)).then(({ cards: list, more }) => {
       if (mine !== seq.current) return
       loading.current = false
       setFailed(undefined)
       animateRows(list)
       shown.current = list.length; loadedCounts.set(memoryKey, list.length); setCards(list); setMore(more)
     }).catch(() => { if (mine === seq.current) { loading.current = false; setFailed('list') } })
-  }, [folder, animateRows])
+  }, [folder, starred, animateRows])
   useEffect(() => {
     reload()
     let timer: ReturnType<typeof setTimeout> | undefined
@@ -151,14 +153,14 @@ export function usePastNotes(folder?: string) {
     const off = window.yogurt.meetings.onChange(later)
     const offFolders = window.yogurt.folders.onChange(later)
     return () => { off(); offFolders(); clearTimeout(timer); seq.current++ }
-  }, [reload, folder])
+  }, [reload, folder, starred])
 
   const next = useCallback(() => {
     if (loading.current || !cards?.length) return
     loading.current = true
     const last = cards[cards.length - 1]
     const mine = seq.current
-    void window.yogurt.meetings.cards({ limit: PAGE, before: { at: last.startedAt, id: last.id }, ...(folder ? { folder } : {}) }).then((page) => {
+    void window.yogurt.meetings.cards({ limit: PAGE, before: { at: last.startedAt, id: last.id }, ...(folder ? { folder } : {}), ...(starred ? { starred } : {}) }).then((page) => {
       if (mine !== seq.current) return
       loading.current = false
       setFailed(undefined)
@@ -170,7 +172,7 @@ export function usePastNotes(folder?: string) {
       })
       setMore(page.length === PAGE)
     }).catch(() => { if (mine === seq.current) { loading.current = false; setFailed('page') } })
-  }, [cards, folder])
+  }, [cards, folder, starred])
 
   useEffect(() => {
     if (!sentinel || !root || !more) return
@@ -232,7 +234,7 @@ export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, show
   }}>
     {days.map((group) => <div className="native-meeting-day" key={group.key}>
       <h2 data-row-heading={loading ? undefined : group.key} data-testid={loading ? undefined : "past-day"}>{loading ? <span className="loading-bar" style={{ width: 48 }} /> : group.label}</h2>
-      <ul>{group.cards.map((meeting) => loading ? <li className="native-meeting-row" key={meeting.id}><PastCard c={meeting} onOpen={onOpen} me="" showFolders={showFolders} loading /></li> : <MeetingRow key={meeting.id} id={meeting.id} recording={meeting.state === 'recording'} selected={selected.includes(meeting.id)} targets={meetingTargets(selected, meeting.id)} memberships={memberships} busy={busy}
+      <ul>{group.cards.map((meeting) => loading ? <li className="native-meeting-row" key={meeting.id}><PastCard c={meeting} onOpen={onOpen} me="" showFolders={showFolders} loading /></li> : <MeetingRow key={meeting.id} id={meeting.id} recording={meeting.state === 'recording'} starred={!!meeting.starred} selected={selected.includes(meeting.id)} targets={meetingTargets(selected, meeting.id)} memberships={memberships} busy={busy}
         onSelect={() => select({ type: 'select', id: meeting.id, visible })} onTrash={ids => void trash(ids)}
         onClick={e => {
           if (selectsMeeting(selected.length, command(e), e.shiftKey)) {
@@ -277,7 +279,7 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
     <button data-meeting-id={c.id} disabled={loading} onClick={() => onOpen(c.id)} aria-pressed={selected} className="native-meeting-link">
     <span className="meeting-content">
     <span className={`meeting-identity ${recording ? 'recording' : ''}`} aria-hidden="true">{loading ? null : selected ? <Check size={16} data-testid="meeting-selected" /> : recording ? <Mic className="flex-none" size={16} /> : faces.length ? <span className="meeting-faces" data-count={faces.length}>{faces.map(name => <img key={name} src={avatarFor(name)} alt="" />)}</span> : initials || <FileText size={16} />}</span>
-    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : transcriptionLabel(c.transcriptionState) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>
+    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}{!loading && c.starred && <StarFilled size={12} className="meeting-star" data-testid="past-note-starred" aria-label={directoryLabels().starred} role="img" aria-hidden={false} />}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : transcriptionLabel(c.transcriptionState) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>
     </span>
     </span>
     <span className="meeting-meta row-swap-meta">{recording ? <span className="meeting-live"><Circle size={6} fill="currentColor" />{c.paused ? t('Paused') : t('Recording')}</span> : <><time>{loading ? <span className="loading-bar" style={{ width: 45 }} /> : when ?? timeOf(c.startedAt)}</time>{minutes != null && <small data-testid="past-note-duration">{loading ? <span className="loading-bar" style={{ width: 26 }} /> : t('{count} min', { count: minutes })}</small>}</>}</span>
