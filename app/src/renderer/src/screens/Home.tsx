@@ -25,6 +25,12 @@ import { command, keys, onMac } from '../keys'
 import { emptySelection, meetingSelection, meetingTargets, selectsMeeting } from '../meetingSelection'
 import { MeetingSelectionBar } from '../components/MeetingSelectionBar'
 import { peopleSummary, useMyName } from '../components/People'
+import { UpcomingMeetings, useOnline, type Coming } from '../components/UpcomingMeetings'
+import { shellLabels } from '../shellLabels'
+import { shellIcon } from '@/components/ui/shell-symbols'
+import type { CalEvent } from '../../../shared/types'
+
+const ArrowUp = shellIcon('arrow_upward')
 
 const PAGE = 40
 const loadedCounts = new Map<string, number>()
@@ -35,35 +41,39 @@ export function Home({ open, openSearch, openAsk, openFolder, agendaJump, search
   const day = useDay()
   const recording = past.cards?.find((c) => c.state === 'recording')
   const [calendarRevision, setCalendarRevision] = useState(0)
-  const start = async (eventId: string | null) => {
+  const start = async (eventId: string | null, join?: string) => {
     toasts.close('home-message')
     const r = await window.yogurt.meetings.start(eventId).catch(() => ({ error: 'failed' as const }))
-    if (!('error' in r)) return
+    if (!('error' in r)) { if (join) window.open(join, '_blank', 'noopener'); return }
     if (r.error === 'gone') setCalendarRevision((revision) => revision + 1)
     toasts.add({ id: 'home-message', data: { testId: 'home-message' }, title: r.error === 'gone' ? t('That meeting is no longer on your calendar.') : t("Goma couldn't start the notes. Try again in a moment.") })
   }
   const [emptyActions, setEmptyActions] = useState<HTMLDivElement | null>(null)
   const calendar = window.yogurt.capabilities.calendar
-  const [upcoming, setUpcoming] = useState<Awaited<ReturnType<typeof window.yogurt.calendar.comingUp>>['events'][number]>()
+  const [coming, setComing] = useState<Coming>()
+  const online = useOnline()
+  const refreshComing = useRef<() => void>(() => {})
   useEffect(() => {
     if (!calendar) return
     let request = 0
     const refresh = async () => {
       const current = ++request
-      const result = await window.yogurt.calendar.comingUp().catch(() => undefined)
+      const result = await window.yogurt.calendar.comingUp().catch(() => 'error' as const)
       if (request !== current) return
-      const now = Date.now()
-      const next = result?.status === 'granted' ? result.events
-        .filter(event => !event.declined && event.end > now)
-        .sort((a, b) => a.start - b.start)[0] : undefined
-      setUpcoming(next)
+      setComing(result)
     }
-    const calendarChanged = window.yogurt.calendar.onChange(() => { setUpcoming(undefined); void refresh() })
+    refreshComing.current = () => { setComing(undefined); void refresh() }
+    const calendarChanged = window.yogurt.calendar.onChange(() => { void refresh() })
     const meetingsChanged = window.yogurt.meetings.onChange(refresh)
     const timer = setInterval(refresh, 60_000)
     void refresh()
     return () => { request++; clearInterval(timer); calendarChanged(); meetingsChanged() }
   }, [calendar, calendarRevision])
+  const prepareEvent = async (event: CalEvent) => {
+    const r = await window.yogurt.meetings.prepare(event.id, event.start).catch(() => ({ error: 'failed' as const }))
+    if ('error' in r) { toasts.add({ id: 'home-message', data: { testId: 'home-message' }, title: t("Goma couldn't start the notes. Try again in a moment.") }); return }
+    open(r.id)
+  }
   const [agendaOpen, setAgendaOpen] = useState(readAgendaOpen)
   const [listReady, setListReady] = useState(false)
   useMeetingDateJump(agendaJump, past, listReady && !searching)
@@ -102,18 +112,8 @@ export function Home({ open, openSearch, openAsk, openFolder, agendaJump, search
           <Search size={16} aria-hidden="true" />{t('Search meetings')}
         </button>
       </div>
-      {upcoming && !recording && <section className="home-next" aria-labelledby="home-next-heading">
-        <div className="home-next-marker"><Mic size={19} aria-hidden="true" /></div>
-        <div className="home-next-details">
-          <h2 id="home-next-heading">{t('Calendar')}</h2>
-          <p>{upcoming.title}</p>
-          <time dateTime={new Date(upcoming.start).toISOString()}>{dayLabel(upcoming.start, { weekday: true })} · {timeOf(upcoming.start)}–{timeOf(upcoming.end)}</time>
-        </div>
-        <button type="button" className="workspace-button primary" onClick={() => void start(upcoming.id)}>{t('Start recording')}</button>
-      </section>}
-      <button type="button" className="home-ask workspace-button" onClick={openAsk}>
-        <AskBubble size={17} aria-hidden="true" />{t('Ask about your meetings')}
-      </button>
+      {calendar && <UpcomingMeetings coming={coming} recording={recording} online={online} onStart={start} onPrepare={prepareEvent} onRetry={() => refreshComing.current()}
+        onConnect={() => void window.yogurt.calendar.connect().then(() => refreshComing.current(), () => refreshComing.current())} />}
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}
       <LoadingContent pending={!past.cards && !past.failed} onReady={() => setListReady(true)}
         testId="meetings-loading" skeleton={<MeetingListLoading />} className="library-load">
@@ -124,6 +124,12 @@ export function Home({ open, openSearch, openAsk, openFolder, agendaJump, search
             <div ref={setEmptyActions} />
           </LibraryEmpty>}
       </LoadingContent>
+      <div className="home-ask-dock">
+        <button type="button" className="home-ask" data-testid="home-ask" onClick={openAsk} aria-label={t('Ask about your meetings')}>
+          <AskBubble size={18} aria-hidden="true" /><span className="home-ask-text">{shellLabels().askPlaceholder}</span>
+          <kbd>{keys('⌘J')}</kbd><span className="home-ask-send" aria-hidden="true"><ArrowUp size={16} /></span>
+        </button>
+      </div>
     </div>
     {calendar && <div ref={panel} id="home-agenda" className="home-agenda-panel" inert={!agendaOpen}>
       {(agendaOpen || agendaMotion) && <Agenda revision={calendarRevision} recording={recording} onStart={start} onOpen={open} jumpTo={agendaJump} />}

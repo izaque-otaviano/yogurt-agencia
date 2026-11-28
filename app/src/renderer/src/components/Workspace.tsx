@@ -8,11 +8,12 @@ import { useSidebarPeek } from '../useSidebarPeek'
 import * as Sidebar from '@animate-ui/react/primitives/sidebar'
 import { useEffect, useState, type ReactNode } from 'react'
 import { ChevronLeft, ChevronRight, SidebarToggle } from './Icons'
-import { symbolIcon } from '@/components/ui/material-symbol'
+import { shellIcon } from '@/components/ui/shell-symbols'
+import { shellLabels } from '../shellLabels'
 
 // Filled Google Material Symbols for the sidebar destinations
-const Search = symbolIcon('search'), MeetingFile = symbolIcon('event'), AskBubble = symbolIcon('forum'), ListChecks = symbolIcon('view_week')
-const Star = symbolIcon('star'), PeopleGroup = symbolIcon('group'), Companies = symbolIcon('domain')
+const Search = shellIcon('search'), HomeIcon = shellIcon('home'), AskBubble = shellIcon('forum'), ListChecks = shellIcon('event')
+const Star = shellIcon('star'), PeopleGroup = shellIcon('group'), Companies = shellIcon('domain'), Recipes = shellIcon('menu_book'), Connections = shellIcon('hub')
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { command, keys, onMac } from '../keys'
@@ -46,7 +47,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const sidebarTransition = { duration: sidebarMotion ? 0.2 : 0, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }
   const note = route.startsWith('/note/')
   // a saved chat (/chat/<id>) is still under Chat
-  const section = route.startsWith('/settings/') ? '/settings' : route.startsWith('/chat/') ? '/chat'
+  const section = route.startsWith('/settings/') ? '/settings' : route.startsWith('/chat/') ? '/chat' : route.startsWith('/recipes/') ? '/recipes' : route.startsWith('/connections/') ? '/connections'
     : route.startsWith('/people/') ? '/people' : route.startsWith('/companies/') ? '/companies' : route
   const returnToRecording = recording?.kind === 'recording' && route !== `/note/${recording.meetingId}`
   useEffect(() => {
@@ -72,19 +73,21 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     return () => { off(); window.removeEventListener('keydown', key) }
   }, [route, go])
   const links = [
-    { route: '', label: t('Meetings'), Icon: MeetingFile, testId: 'nav-home' },
+    { route: '', label: shellLabels().home, Icon: HomeIcon, testId: 'nav-home' },
     { route: '/chat', label: t('Ask'), Icon: AskBubble, testId: 'nav-chat' },
     { route: '/my-week', label: weekLabels().title, Icon: ListChecks, testId: 'nav-my-week' },
     { route: '/favorites', label: directoryLabels().favorites, Icon: Star, testId: 'nav-favorites' },
     { route: '/people', label: directoryLabels().people, Icon: PeopleGroup, testId: 'nav-people' },
     { route: '/companies', label: directoryLabels().companies, Icon: Companies, testId: 'nav-companies' },
+    { route: '/recipes', label: shellLabels().recipes, Icon: Recipes, testId: 'nav-recipes' },
+    { route: '/connections', label: shellLabels().connections, Icon: Connections, testId: 'nav-connections' },
   ]
   const folder = route.startsWith('/folder/') ? folders?.find((s) => route === `/folder/${s.id}`) : undefined
   const current = links.find((link) => link.route === section) ?? (route.startsWith('/folder/') ? { label: folder?.name ?? t('Folder') } : undefined)
-  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route.startsWith('/settings') ? t('Settings') : route === '/trash' ? t('Trash') : current?.label ?? t('Meetings')
+  const label = note ? (meeting && route === `/note/${meeting.id}` ? meeting.title : t('Meeting')) : route.startsWith('/settings') ? t('Settings') : route === '/trash' ? t('Trash') : current?.label ?? shellLabels().home
   const nav = (link: typeof links[number]) => <button key={link.route} data-testid={link.testId}
     data-sidebar="menu-button" aria-label={link.label} className="workspace-nav" aria-current={section === link.route || link.route === '' && route === '/meetings' ? 'page' : undefined} onClick={() => navigate(link.route)}>
-    <link.Icon size={16} aria-hidden="true" /><span>{link.label}</span>
+    <link.Icon size={18} aria-hidden="true" /><span>{link.label}</span>
   </button>
 
   return <div className={`workspace ${collapsed ? 'sidebar-collapsed' : ''}`} data-testid="workspace" {...peek.buttonPathHandlers} data-sidebar-motion={sidebarMotion} data-peeking={peek.open} data-peek-motion={peek.pointerMotion}>
@@ -106,7 +109,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
       inert={!sidebarVisible} aria-hidden={!sidebarVisible} onPointerEnter={peek.cancel} onPointerLeave={peek.leave}>
       <div className="workspace-sidebar-inner">
       <div className="workspace-sidebar-body">
-        <button className="workspace-search no-drag" data-testid="search-open" aria-label={t('Search')} title={`${t('Search')} (${keys('⌘K')})`} onClick={search}><Search className="flex-none" size={16} aria-hidden="true" /><span>{t('Search')}</span><kbd>{keys('⌘K')}</kbd></button>
+        <button className="workspace-search no-drag" data-testid="search-open" aria-label={t('Search')} title={`${t('Search')} (${keys('⌘K')})`} onClick={search}><Search className="flex-none" size={18} aria-hidden="true" /><span>{shellLabels().search}</span><kbd>{keys('⌘K')}</kbd></button>
         <nav aria-label={t('Workspace')}>{links.map(nav)}</nav>
         <FoldersNav folders={folders} route={route} go={navigate} />
       </div>

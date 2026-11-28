@@ -14,7 +14,11 @@ import { dayLabel, timeOf } from '../dates'
 import { parseSearchQuery } from '../../../shared/searchQuery'
 import { completeSearchPerson, matchSearchPeople, removeSearchSpan, searchPersonKey, uniqueSearchPeople, type SearchPersonMatch } from '../../../shared/searchPeople'
 import { isSearchQuestion, searchPalette, searchSelectionKey } from '../searchRanking'
+import { shellIcon } from '@/components/ui/shell-symbols'
+import { shellLabels } from '../shellLabels'
 import { searchDateCommand, searchDateLabel, searchFilterEmptyMessage, searchFilterHighlights } from '../searchFilters'
+
+const RecipesIcon = shellIcon('menu_book'), ConnectionsIcon = shellIcon('hub')
 
 /** typing settles this long before the search runs */
 const DEBOUNCE_MS = 120
@@ -108,11 +112,13 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
   const allCommands = [
     { id: 'meetings', label: t('Meetings'), group: t('Go to'), Icon: FileText, run: () => navigate(''), shortcut: keys('⌘1') },
     { id: 'chat', synonyms: ['chat'], label: t('Ask'), group: t('Go to'), Icon: MessageCircle, run: () => navigate('/chat'), shortcut: keys('⌘2') },
+    { id: 'recipes', synonyms: ['recipes', 'receitas', 'templates', 'modelos'], label: shellLabels().recipes, group: t('Go to'), Icon: RecipesIcon, run: () => navigate('/recipes') },
+    { id: 'connections', synonyms: ['connections', 'conexões', 'conexoes', 'integrations', 'integrações', 'mcp'], label: shellLabels().connections, group: t('Go to'), Icon: ConnectionsIcon, run: () => navigate('/connections') },
     { id: 'trash', label: t('Trash'), group: t('Go to'), Icon: Trash2, run: () => navigate('/trash'), shortcut: keys('⌘3') },
     { id: 'settings', synonyms: ['preferences', 'prefs'], label: t('Settings'), group: t('Go to'), Icon: Settings, run: () => navigate('/settings'), shortcut: keys('⌘,') },
     { id: 'shortcuts', label: t('Keyboard shortcuts'), group: t('Go to'), Icon: Keyboard, run: onShortcuts, shortcut: keys('⌘/') },
     { id: 'sidebar', label: sidebarCollapsed ? t('Show Sidebar') : t('Hide Sidebar'), group: t('Go to'), synonyms: [t('View')], Icon: PanelLeft, run: onToggleSidebar, shortcut: keys('⌃⌘S') },
-    ...(folders ?? []).map((f) => ({ id: `folder-${f.id}`, label: f.name, group: t('Go to'), synonyms: [t('Folders')], Icon: FolderIcon, folder: f, run: () => navigate(`/folder/${f.id}`) })),
+    ...(folders ?? []).map((f) => ({ id: `folder-${f.id}`, label: f.name, group: t('Folders'), synonyms: [t('Folders')], Icon: FolderIcon, folder: f, run: () => navigate(`/folder/${f.id}`) })),
     { id: 'theme-light', synonyms: ['theme', 'appearance', 'mode', 'light'], label: t('Light theme'), group: t('Appearance'), Icon: Sun, run: () => settingsAction(() => window.yogurt.settings.setTheme('light')) },
     { id: 'theme-dark', synonyms: ['theme', 'appearance', 'mode', 'dark'], label: t('Dark theme'), group: t('Appearance'), Icon: Moon, run: () => settingsAction(() => window.yogurt.settings.setTheme('dark')) },
     { id: 'theme-system', synonyms: ['theme', 'appearance', 'mode', 'system'], label: osWords({ mac: t('Match my Mac'), windows: t('Match Windows'), linux: t('Match my system') }), group: t('Appearance'), Icon: Monitor, run: () => settingsAction(() => window.yogurt.settings.setTheme('system')) },
@@ -213,7 +219,7 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
   const enterAsks = queryFailed ? !!q.trim() : !!typed && !selected
   const primaryHint = enterAsks || selected?.kind === 'ask' ? t('Ask')
     : selected?.kind === 'meeting' ? t('Open note')
-    : selected?.kind === 'command' && selected.command.group === t('Go to') && selected.command.id !== 'sidebar' ? t('Go to')
+    : selected?.kind === 'command' && (selected.command.group === t('Go to') || 'folder' in selected.command) && selected.command.id !== 'sidebar' ? t('Go to')
     : selected ? t('Select') : undefined
 
   return (
