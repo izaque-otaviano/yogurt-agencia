@@ -11,6 +11,7 @@ import { SetupStatus, transcriptionPhase, transcriptionPercent } from '../compon
 import { permissionCopy, screenCopy } from '../permissionCopy'
 import { usePermissionFlow } from '../permissionFlow'
 import { t } from '../../../shared/i18n'
+import { shellLabels } from '../shellLabels'
 
 /**
  * First run: one welcome screen, then one screen per idea still to ask (the mic and the call audio share one), each
@@ -55,8 +56,8 @@ type Progress = { n: number; total: number }
  * buttons sit in the same place on every screen; the note under the buttons has its own room so nothing moves.
  * motionKey: a change fades the words in again; its part before ":" does the same for the picture.
  */
-function Layout({ testId, step, kind, motionKey, art, title, text, textTestId = 'step-reason', actions, note, progress, state }: {
-  testId: string; step?: string; kind?: string; motionKey: string; art: ReactNode; title: string; text: string; textTestId?: string
+function Layout({ testId, step, kind, motionKey, art, title, eyebrow, text, textTestId = 'step-reason', actions, note, progress, state }: {
+  testId: string; step?: string; kind?: string; motionKey: string; art: ReactNode; title: string; eyebrow?: string; text: string; textTestId?: string
   actions: ReactNode; note?: ReactNode; progress?: Progress; state?: SetupState
 }) {
   return (
@@ -66,6 +67,7 @@ function Layout({ testId, step, kind, motionKey, art, title, text, textTestId = 
         <div className="ob-main">
           <div key={motionKey} className="ob-copy">
             {step === 'welcome' && <div className="ob-brand ob-intro-brand"><Wordmark height={22} /></div>}
+            {eyebrow && <p className="ob-eyebrow">{eyebrow}</p>}
             <h1 data-testid="step-title" className="ob-title"><span>{title}</span></h1>
             <p id="step-reason" data-testid={textTestId} className="ob-text">{text}</p>
             <div className="ob-actions">{actions}</div>
@@ -105,7 +107,7 @@ function AiChoiceScreen({ state, progress, onDone }: { state: SetupState; progre
     <Layout
       // no "everything stays on your computer" line here: the person may be choosing the cloud
       testId="onboarding-ai" step="ai" kind="ai" motionKey="ai" art={<WelcomeArt />} progress={progress}
-      title="Onde a IA vai rodar?"
+      title="Onde a IA vai rodar?" eyebrow={shellLabels().aiEyebrow}
       text="Local usa modelos baixados neste computador e nada sai dele. Na nuvem (Groq, xAI (Grok) só para resumos, ou outra API), você usa sua própria chave e não precisa baixar modelos. Dá para mudar depois em Ajustes."
       actions={<div className="ob-ai"><AiModelsPanel onboarding onContinue={onDone} /></div>}
     />
@@ -118,7 +120,7 @@ function Welcome({ state, progress, onDone }: { state: SetupState; progress: Pro
   useFocus(primary, [])
   return (
     <Layout
-      testId="intro-page" step="welcome" motionKey="welcome" art={<WelcomeArt />} title={c.title} text={c.text} progress={progress} state={state}
+      testId="intro-page" step="welcome" motionKey="welcome" art={<WelcomeArt />} title={c.title} eyebrow={shellLabels().welcomeEyebrow} text={c.text} progress={progress} state={state}
       actions={<button ref={primary} data-testid="intro-next" onClick={onDone} className="ob-button primary no-drag">{t('Get started')}</button>}
     />
   )

@@ -244,46 +244,6 @@
   font-size: 12px;
   font-weight: 700;
 }
-.home-next {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  margin-block: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: var(--agency-shape-lg);
-  background: var(--card);
-}
-.home-next-marker {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--agency-shape-md);
-  color: var(--accent);
-  background: var(--accent-soft);
-}
-.home-next-details { display: grid; gap: 4px; min-width: 0; }
-.home-next-details h2, .home-next-details time { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.home-next-details p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 700; }
-.home-next .workspace-button { min-height: 36px; border-radius: var(--agency-shape-full); white-space: nowrap; }
-.native-home > .native-library > .home-ask {
-  justify-content: flex-start;
-  gap: 10px;
-  min-height: 44px;
-  padding-inline: 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--agency-shape-lg);
-  background: var(--float);
-}
-.home-ask svg { color: var(--accent); flex: none; }
-.native-home .home-ask:hover { background: var(--control); }
-@container meeting-library (max-width: 390px) {
-  .home-next { grid-template-columns: auto minmax(0, 1fr); }
-  .home-next .workspace-button { grid-column: 2; justify-self: start; }
-}
-
 .note-layout .note-header { padding-top: clamp(28px, 7vh, 64px); }
 .note-layout .note-title-type { font-size: clamp(23px, 4cqw, 34px); line-height: 1.25; }
 .note-layout .note-metadata .note-chip { border-radius: var(--agency-shape-full); }
@@ -318,7 +278,7 @@
   text-decoration: none;
 }
 .settings-jump a:hover { background: var(--accent-soft); }
-.settings-jump a:focus-visible, .home-ask:focus-visible, .home-next button:focus-visible {
+.settings-jump a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
