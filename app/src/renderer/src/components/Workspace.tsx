@@ -21,6 +21,7 @@ import { FoldersNav } from './FoldersNav'
 import { FinishSetup } from './FinishSetup'
 import { NotesSetup } from './NotesSetup'
 import { CornerMenu } from './CornerMenu'
+import { AiStatusCard } from './AiStatusCard'
 import { weekLabels } from '../weekLabels'
 
 export function Workspace({ route, meeting, folders, go, back, forward, search, shortcuts, collapsed, sidebarMotion, toggleSidebar, children }: {
@@ -104,6 +105,7 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
         <FoldersNav folders={folders} route={route} go={navigate} />
       </div>
       <div className="workspace-sidebar-footer">
+        <AiStatusCard go={navigate} />
         <FinishSetup />
         <CornerMenu visible={sidebarVisible} section={section} recording={recording?.kind === 'recording'} go={navigate} shortcuts={shortcuts} />
       </div>

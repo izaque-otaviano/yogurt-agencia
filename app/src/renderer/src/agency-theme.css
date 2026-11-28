@@ -156,3 +156,19 @@
 .ai-continue { display: grid; gap: 8px; justify-items: start; }
 .ob-ai { margin-top: 8px; }
 .ob-ai .ai-models { padding: 0; }
+
+/* Sidebar: which AI does each job */
+.ai-status { display: grid; gap: 4px; width: 100%; margin-bottom: 8px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--float); color: var(--ink); text-align: left; font-size: 12px; cursor: pointer; transition: background-color var(--dur-micro) ease; }
+.ai-status:hover { background: var(--row-hover); }
+.ai-status:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ai-status-missing { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: var(--accent-soft); }
+.ai-status-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 600; font-size: 12px; }
+.ai-status-action { font-weight: 600; color: var(--accent); font-size: 11.5px; }
+.ai-status-line { display: grid; grid-template-columns: 7px minmax(0, 1fr); align-items: center; gap: 0 6px; color: var(--muted); }
+.ai-status-value { grid-column: 2; }
+.ai-status-label { font-weight: 500; }
+.ai-status-value { color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); }
+.ai-status-dot.on { background: var(--status-live); }
+.ai-status-dot.busy { background: #C78A16; }
