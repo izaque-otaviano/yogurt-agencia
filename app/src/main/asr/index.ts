@@ -299,10 +299,11 @@ export function hookTranscription(p: {
           onTimed: (n, ms, used) => { srv.timed(n, ms, used); tooSlow() },
           onLanguage: (_t, lang, chars, locked) => hear(lang, chars, locked), prompt: promptOf,
           language: () => options?.language ?? whisperLanguage(spokenNow()), signal: options?.signal })
-      } else {
+      } else if (!p.afterMeeting?.()) {
         console.warn('no speech model yet: this meeting is recorded but not transcribed')
         setTimeout(() => warnOnce('no-speech-model'), NO_MODEL_NOTE_DELAY_MS)
       }
+      // (a cloud transcription has no local model by design: the recording is sent after the meeting, so nothing to warn about)
     }
     if (transcribe && !later) {
       const read = transcribe
