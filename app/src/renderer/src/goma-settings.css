@@ -224,3 +224,12 @@ html.widget, .widget-pill[data-illustration] { --pill: #352C3C; --pill-ink: #F9E
 html:root.main-window .app-toast { background: var(--md-sys-color-inverse-surface); border-color: transparent; backdrop-filter: none; }
 html:root.main-window .app-modal { background: var(--md-sys-color-surface-container-high); border-color: transparent; backdrop-filter: none; }
 html:root.main-window .menu-entry[role=menu] { background: var(--md-sys-color-surface-container); border-color: var(--md-sys-color-outline-variant); backdrop-filter: none; }
+
+.gs-settings .workspace-button.tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+.gs-settings .workspace-button.tonal:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-secondary-container) 88%, var(--md-sys-color-on-secondary-container));
+}

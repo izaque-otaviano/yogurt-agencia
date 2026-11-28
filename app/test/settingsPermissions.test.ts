@@ -8,18 +8,18 @@ const row = (kind: PermissionKind, status: Access) => renderToStaticMarkup(creat
 const action = (html: string) => html.match(/<button\b[\s\S]*?<\/button>/)?.[0] ?? ''
 
 describe('permission action hierarchy', () => {
-  it('offers a primary Turn on without a redundant badge for permissions it can request', () => {
+  it('offers a tonal Turn on without a redundant badge for permissions it can request', () => {
     for (const kind of ['mic', 'systemAudio', 'calendar', 'notifications'] as const) {
       const html = row(kind, 'unknown')
       expect(html).not.toContain('Not set up')
-      expect(action(html)).toContain('primary')
+      expect(action(html)).toContain('tonal')
       expect(action(html)).toContain('permission-ask')
       expect(action(html)).toContain('Turn on')
     }
   })
   it('keeps denied recording/calendar actions prominent but routes to Settings', () => {
     for (const kind of ['mic', 'systemAudio', 'calendar'] as const) {
-      expect(action(row(kind, 'denied'))).toContain('primary')
+      expect(action(row(kind, 'denied'))).toContain('tonal')
       expect(action(row(kind, 'denied'))).toContain('permission-open')
       expect(action(row(kind, 'denied'))).toContain('Turn on')
     }
@@ -27,7 +27,7 @@ describe('permission action hierarchy', () => {
   it('opens Settings for Accessibility and previously requested notifications without claiming access', () => {
     for (const [kind, status] of [['accessibility', 'unknown'], ['accessibility', 'denied'], ['notifications', 'asked'], ['notifications', 'denied']] as const) {
       const html = row(kind, status)
-      expect(action(html)).toContain('primary')
+      expect(action(html)).toContain('tonal')
       expect(action(html)).toContain('permission-open')
       expect(action(html)).toContain('Open System Settings')
       expect(action(html)).not.toContain('permission-ask')
@@ -40,7 +40,7 @@ describe('permission action hierarchy', () => {
       expect(html).toContain('>On<')
       expect(action(html)).toContain('Manage')
       expect(action(html)).toContain('permission-open')
-      expect(action(html)).not.toContain('primary')
+      expect(action(html)).not.toContain('tonal')
     }
   })
   it('does not offer an action the organization prohibits', () => {

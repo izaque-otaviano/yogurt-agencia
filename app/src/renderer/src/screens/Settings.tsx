@@ -441,7 +441,7 @@ export function PermissionRow({ kind, status, onAsk }: { kind: PermissionKind; s
       </div>
       {status !== 'restricted' && (ask || settingsPage(globalThis.window?.yogurt?.os ?? 'darwin', kind)) ? (
         <button data-testid={ask ? 'permission-ask' : 'permission-open'} onClick={ask ? onAsk : () => void window.yogurt.permissions.open(kind)}
-          className="workspace-button settings-action">
+          className={`workspace-button settings-action${granted ? '' : ' tonal'}`}>
           <span>{!status || granted ? t('Manage') : turnOn ? t('Turn on') : osWords({ mac: t('Open System Settings'), other: t('Open Settings') })}</span>
           {!ask && <ExternalLink size={13} aria-hidden="true" className="shrink-0 rtl:-scale-x-100" />}
         </button>
