@@ -13,6 +13,8 @@ import { StartRecording } from '../components/StartRecording'
 import { Loading } from '../components/Loading'
 import { LoadingContent } from '../components/LoadingContent'
 import { ScrollFade } from '../components/ScrollFade'
+import { AskSymbol } from '../components/ui/ask-symbols'
+import { askLabels } from '../askLabels'
 
 export function ChatPage({ id, go, openSource }: { id: string | null; go: (route: string) => void; openSource: (s: LibrarySource, match?: string) => void }) {
   const [list, setList] = useState<ConversationSummary[]>()
@@ -54,6 +56,7 @@ export function ChatPage({ id, go, openSource }: { id: string | null; go: (route
   }, [id, revision])
   const selected = id ?? current
   const history = recentHistory(list ?? [], showAll ? Infinity : 30)
+  const recents = history.groups.flat().slice(0, 5)
   const navigate = async (cid: string | null) => {
     setFailedTarget(undefined)
     const request = ++navigation.current
@@ -114,6 +117,19 @@ export function ChatPage({ id, go, openSource }: { id: string | null; go: (route
     {(failedTarget || (!id && homeFailed)) && <InlineError testId="chat-page-load-error"><span>{t("Couldn't load this conversation.")}</span>
       <button className="workspace-button" onClick={() => failedTarget ? open(failedTarget.id) : setRevision(n => n + 1)}>{t('Try again')}</button>
     </InlineError>}
-    <AskConversation key={selected ?? "home"} id={selected ?? ""} initial={prepared?.id === selected ? prepared : undefined} loadError={!id && homeFailed} home={!id} onSelect={open} onDeleted={() => { if (selected) deleted(selected) }} onSource={openSource} />
+    <AskConversation key={selected ?? "home"} id={selected ?? ""} initial={prepared?.id === selected ? prepared : undefined} loadError={!id && homeFailed} home={!id} onSelect={open} onDeleted={() => { if (selected) deleted(selected) }} onSource={openSource} openRecipes={id ? undefined : () => go('/recipes')} openSettings={() => go('/settings/ai-models')} />
+    {!id && <section className="ask-recents" data-testid="ask-recents" aria-label={askLabels().recents}>
+      <h2>{askLabels().recents}</h2>
+      {listFailed && <InlineError testId="ask-recents-error"><span>{t("Couldn't load your conversations.")}</span>
+        <button className="workspace-button" onClick={() => setListAttempt(n => n + 1)}>{t('Try again')}</button></InlineError>}
+      {!list && !listFailed && <ul className="ask-recents-list" aria-hidden="true">{[150, 110, 180].map(w => <li key={w}><span className="ask-recent-row"><span className="loading-bar" style={{ width: w }} /></span></li>)}</ul>}
+      {list && !listFailed && !recents.length && <p className="ask-recents-empty">{askLabels().recentsEmpty}</p>}
+      {!!recents.length && <ul className="ask-recents-list">{recents.map(c => <li key={c.id}>
+        <button type="button" className="ask-recent-row" data-testid="ask-recent-item" onClick={() => open(c.id)} title={c.title || c.draft}>
+          <AskSymbol name="forum" size={16} /><strong>{c.title || c.draft || t('New chat')}</strong>
+          <time dateTime={new Date(c.updatedAt).toISOString()}>{relative(c.updatedAt)}</time>
+        </button></li>)}</ul>}
+      {history.hasMore || recents.length >= 5 ? <button type="button" className="ask-recents-all" onClick={() => setRecent(true)}>{askLabels().recentsAll}<AskSymbol name="chevron_right" size={14} /></button> : null}
+    </section>}
   </div>
 }

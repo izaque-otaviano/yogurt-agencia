@@ -93,7 +93,7 @@ export function Favorites({ open, openFolder }: { open: (id: string) => void; op
   const label = directoryLabels()
   return <div data-testid="favorites-page" className="native-folder">
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
-      <div className="library-page-heading"><h1>{label.favorites}</h1></div>
+      <div className="library-page-heading"><div><h1>{label.favorites}</h1><p className="list-page-sub">{label.favoritesSub}</p></div></div>
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}
       <LoadingContent pending={!past.cards && !past.failed} testId="meetings-loading" skeleton={<MeetingListLoading />} className="library-load">
         {past.cards?.length ? <PastNotes cards={past.cards} day={day} more={past.more} sentinel={past.setSentinel} onOpen={open} openFolder={openFolder} />
@@ -115,7 +115,7 @@ export function PeopleList({ go }: { go: (route: string) => void }) {
   }, [people, query])
   return <div data-testid="people-page" className="native-folder">
     <div className="native-library" tabIndex={-1}>
-      <div className="library-page-heading justify-between flex-wrap"><h1>{label.people}</h1>
+      <div className="library-page-heading justify-between flex-wrap"><div><h1>{label.people}</h1><p className="list-page-sub">{label.peopleSub}</p></div>
         {!!people?.length && <SearchField value={query} onChange={setQuery} label={label.searchPeople} />}</div>
       {failed && !!people?.length && <InlineError testId="people-read-error" retry={retry} />}
       <LoadingContent pending={!people && !failed} testId="people-loading" skeleton={<ListLoading />} className="library-load">
@@ -139,7 +139,7 @@ export function CompanyList({ go }: { go: (route: string) => void }) {
   }, [companies, query])
   return <div data-testid="companies-page" className="native-folder">
     <div className="native-library" tabIndex={-1}>
-      <div className="library-page-heading justify-between flex-wrap"><h1>{label.companies}</h1>
+      <div className="library-page-heading justify-between flex-wrap"><div><h1>{label.companies}</h1><p className="list-page-sub">{label.companiesSub}</p></div>
         {!!companies?.length && <SearchField value={query} onChange={setQuery} label={label.searchCompanies} />}</div>
       {failed && !!companies?.length && <InlineError testId="companies-read-error" retry={retry} />}
       <LoadingContent pending={!companies && !failed} testId="companies-loading" skeleton={<ListLoading />} className="library-load">

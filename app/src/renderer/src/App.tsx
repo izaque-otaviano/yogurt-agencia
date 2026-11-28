@@ -22,6 +22,7 @@ import { ChatPage } from './screens/ChatPage'
 import { BootScreen, MacLaunch } from './components/BootScreen'
 import { bootHoldMs } from '../../shared/onboarding'
 import { Folder } from './screens/Folder'
+import { Recipes } from './screens/Recipes'
 import { CompanyList, CompanyPage, Favorites, PeopleList, PersonPage } from './screens/Directory'
 import { AskRecordingWait, watchRecordingWait } from './askAvailability'
 import { useFolderRead } from './folders'
@@ -225,6 +226,7 @@ export function App() {
     : route === '/favorites' ? <Favorites open={open} openFolder={id => go(`/folder/${id}`)} />
     : route === '/people' ? <PeopleList go={go} />
     : route.startsWith('/people/') ? <PersonPage key={route} personKey={route.slice('/people/'.length)} go={go} open={open} />
+    : route === '/recipes' ? <Recipes go={go} />
     : route === '/companies' ? <CompanyList go={go} />
     : route.startsWith('/companies/') ? <CompanyPage key={route} domain={route.slice('/companies/'.length)} go={go} open={open} />
     : trash ? <Trash open={open} /> : folderScreen || <Home openAsk={() => go('/chat')} open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={searching} />
