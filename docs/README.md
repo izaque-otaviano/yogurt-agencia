@@ -4,10 +4,10 @@ Goma records your microphone and call audio, transcribes the meeting, and writes
 
 ## Install
 
-Download Goma from [GitHub Releases](https://github.com/FrigadeHQ/yogurt/releases/latest). Every computer needs at least 8 GB of memory.
+Download Goma from [GitHub Releases](https://github.com/izaque-otaviano/yogurt-agencia/releases/latest). Every computer needs at least 8 GB of memory.
 
 - **Mac:** Apple Silicon, macOS 14.4 or later. Open the DMG, drag Goma into Applications, then open it from Applications.
-- **Windows:** Windows 10 version 2004 or later, x64. Run the `.exe` installer. It's signed by Frigade Inc.
+- **Windows:** Windows 10 version 2004 or later, x64. Run the `.exe` installer. The installer is not signed, so Windows may show a warning: choose More info, then Run anyway.
 - **Linux:** x64, Ubuntu 22.04 or a compatible newer system, with PulseAudio or PipeWire. Make the `.AppImage` executable in its file properties, then open it. If it doesn't open, install FUSE 2 first: `sudo apt install libfuse2` on Ubuntu 22.04, `sudo apt install libfuse2t64` on 24.04 and newer. GNOME needs the AppIndicator extension to show the tray icon.
 
 On first run, Goma downloads the models it needs. Windows and Linux also check transcription speed; a computer that can't transcribe live still records, and its meetings are transcribed right after they end. Recording works as soon as setup finishes. The notes model keeps downloading in the background, and notes and questions work offline once it's in. Calendar access and speaker names from calls are available on Mac only.
@@ -76,6 +76,6 @@ Removing the app keeps your data. To remove that too, export a backup if you wan
 
 ## Report a problem
 
-[Open a GitHub issue](https://github.com/FrigadeHQ/yogurt/issues) with your operating system, Goma version, what you did, what you expected and what happened. Leave private meeting content out of screenshots and reports.
+[Open a GitHub issue](https://github.com/izaque-otaviano/yogurt-agencia/issues) with your operating system, Goma version, what you did, what you expected and what happened. Leave private meeting content out of screenshots and reports.
 
 Goma keeps a log on your computer, in the `logs` folder inside the Goma data folder listed above: `main.log` is the newest, and `main.old.log` holds what came before it. Attaching both helps a lot.

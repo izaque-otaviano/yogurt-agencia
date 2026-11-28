@@ -1,10 +1,10 @@
-# Goma para reuniões de design · V8
+# Goma para reuniões de design
 
 ## Rodar no iMac
 
 Use um Mac com Apple Silicon, Node.js 24, pnpm 10.7.0, CMake e as
 ferramentas de linha de comando do Xcode. Feche a versão anterior se estiver aberta.
-Extraia este ZIP e abra o Terminal na pasta `yogurt-agencia-v8`.
+Abra o Terminal na pasta do projeto.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -14,7 +14,7 @@ YOGURT_USER_DATA="$HOME/Library/Application Support/Goma" pnpm dev
 
 Esse comando usa o mesmo perfil indicado nas versões anteriores. Se você usou outro
 caminho para seus dados, passe esse caminho em `YOGURT_USER_DATA`. Na primeira
-execução em um perfil vazio, o Goma baixa os modelos de IA. O guia original
+execução em um perfil vazio, o Goma baixa os modelos de IA. O guia
 de compilação está em `docs/building.md`.
 
 ## Preparar uma atualização para o cliente
@@ -155,6 +155,5 @@ do modelo da V1.
 - Para reuniões em português, ative o modo multilíngue nas opções de idioma
   falado.
 
-O pacote contém o código-fonte. A base é o commit `69510abe3a5b4abeac5402353b400965c060057e` de
-[FrigadeHQ/yogurt](https://github.com/FrigadeHQ/yogurt). A licença está em
-`LICENSE`.
+O pacote contém o código-fonte. O Goma é baseado no projeto de código aberto Yogurt (licença MIT, © Frigade).
+A licença está em `LICENSE`.

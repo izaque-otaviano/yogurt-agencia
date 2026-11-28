@@ -1,233 +1,48 @@
-<p align="center"><a href="https://yogurt.so?utm_source=github&utm_medium=readme&utm_campaign=yogurt"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-banner-app-dark.webp"><img src="docs/assets/readme-banner-app-light.webp" width="880" alt="Goma. AI meeting notes without a bot. The app showing a launch planning meeting with Ask open."></picture></a></p>
+# Goma
 
-<div align="center"><strong>Goma</strong></div>
-<div align="center">Private AI meeting notes, with no bot in your call.<br />A free, open-source alternative to Granola, Otter and Fireflies.</div>
-<br />
-<div align="center">
-<a href="https://yogurt.so?utm_source=github&utm_medium=readme&utm_campaign=yogurt">Website</a>
-<span> · </span>
-<a href="https://github.com/FrigadeHQ/yogurt">GitHub</a>
-</div>
+O Goma é um app de desktop para registrar reuniões de design com clientes. Ele grava o microfone e o áudio da chamada, transcreve e escreve o resumo no seu computador, sem bot na chamada e sem enviar o áudio para servidores. Também guarda aprovações, tarefas por cliente e monta atualizações para enviar pelo WhatsApp.
 
-## Introduction
+## Instalar
 
-Goma records your microphone and call audio, then transcribes and summarizes on your Mac, Windows or Linux computer. It names speakers from Zoom, Teams and Meet and answers questions across meetings with sources.
+Baixe o instalador na página de [Releases](https://github.com/izaque-otaviano/yogurt-agencia/releases/latest).
 
-## Why
+**Windows (10 versão 2004 ou mais novo, 64 bits)**
 
-Our conversations should be our own business. Good notes shouldn't need third-party servers or an account. That's why we built Goma to record, transcribe and summarize on your computer. It goes online only to download models and check for updates.
+1. Baixe `Goma-windows-x64.exe`.
+2. Abra o arquivo. O instalador não é assinado, então o Windows pode mostrar um aviso: clique em **Mais informações** e depois em **Executar assim mesmo**.
+3. Siga o instalador. Na primeira abertura, o Goma baixa os modelos de IA (alguns GB; é preciso internet só nessa etapa).
 
-## Download
+**Mac (Apple Silicon, macOS 14.4 ou mais novo)**
 
-Goma is free for [Mac](https://github.com/FrigadeHQ/yogurt/releases/latest/download/Goma-mac-arm64.dmg), [Windows](https://github.com/FrigadeHQ/yogurt/releases/latest/download/Goma-windows-x64-setup.exe) and [Linux](https://github.com/FrigadeHQ/yogurt/releases/latest/download/Goma-linux-x86_64-setup.AppImage).
+1. Baixe `Goma-mac-arm64.dmg`, abra e arraste o Goma para **Aplicativos**.
+2. Na primeira vez, clique com o botão direito no app, escolha **Abrir** e confirme (o app não tem assinatura da Apple).
+3. Permita o microfone e a gravação de áudio do sistema quando o Goma pedir.
 
-On a Mac you can also use [Homebrew](https://brew.sh).
+Cada computador precisa de pelo menos 8 GB de memória.
 
-```sh
-brew install --cask frigadehq/yogurt/yogurt
-```
+## Atualizar
 
-## What it does
+- **Windows:** em **Ajustes → Atualizações**, use **Procurar atualizações**. O Goma baixa a nova versão e instala ao reiniciar.
+- **Mac:** o app avisa quando há versão nova. Baixe o `.dmg` novamente e substitua o app em Aplicativos. Seus dados são mantidos.
 
-- **Live transcripts.** Goma records calls and turns speech into text as you talk.
-- **Meeting summaries.** Goma writes up the conversation and any notes you add.
-- **Private by default.** Your audio, transcripts and AI processing stay on your computer.
-- **Free and open source.** You can use Goma without an account.
-- **Who said what.** Goma names speakers from Zoom, Teams and Meet on Mac, Windows and Linux.
-- **Languages.** Multi-language mode transcribes 99 languages, follows each side of the call in its own language, and keeps up when someone switches languages mid-meeting.
-- **Recording reminders.** Goma offers to record when a supported call starts.
-- **Answers with sources.** Goma answers questions across meetings and links to the source.
-- **Folders and search.** You can find meetings by folder, title, notes or transcript.
-- **Copy and export.** You can copy notes or transcripts, or save both as Markdown.
-- **Local MCP server.** When you turn this on, apps on your computer can read your notes, transcripts, saved audio and each meeting's calendar details (attendees' names and emails).
-- **Automatic stop.** By default, Goma stops recording when it detects that your call has ended. A recording you start yourself with New note asks first instead, since it may not be a call.
+Reuniões, gravações e ajustes ficam em `%APPDATA%\Goma` (Windows) ou `~/Library/Application Support/Goma` (Mac) e não são apagados ao atualizar.
 
-## Watch the demo
+## Gerar o instalador pelo GitHub Actions
 
-https://github.com/user-attachments/assets/da16b894-beb1-491a-89e1-fd10666dc9b8
+Não é preciso compilar nada no seu computador.
 
-## How it works
+1. No GitHub, abra **Actions**.
+2. Escolha **Publicar versão** e clique em **Run workflow**. Informe o número da versão (por exemplo `0.4.0`) e, se quiser, o que mudou.
+3. Aguarde o fim. O fluxo compila o Mac e o Windows e cria a versão em **Releases** com o `.dmg` e o `.exe`.
 
-1. **Record.** Start recording your microphone and call audio; you can add your own notes.
-2. **Transcribe.** Goma uses whisper.cpp and, on supported Macs, Apple SpeechAnalyzer.
-3. **Summarize and ask.** A local open-weight model runs through llama.cpp.
+Para só testar, rode **Windows: build de teste** ou **Mac: build de teste**; o instalador fica como artefato da execução. O fluxo também roda sozinho quando a versão em `app/package.json` muda no ramo `main`.
 
-Meeting data stays local; Goma goes online for model downloads and update checks.
+## Mais documentação
 
-<details><summary>Where your meetings, recordings, settings and models are stored</summary>
+- [Ajuda e privacidade](docs/README.md)
+- [Rodar e compilar localmente](docs/building.md)
+- [Primeiros passos e rotina de trabalho](INICIO.md)
 
-- Mac uses `~/Library/Application Support/Goma`.
-- Windows uses `%APPDATA%\Goma`.
-- Linux uses `~/.config/Goma`, or `$XDG_CONFIG_HOME/Goma` if set.
+## Créditos e licença
 
-</details>
-
-## FAQ
-
-<details><summary><strong>What kind of computer do I need?</strong></summary>
-
-<br>
-
-> A Mac with Apple silicon and macOS 14.4 or newer, a 64-bit PC with Windows 10 (version 2004) or newer, or a 64-bit Linux computer with Ubuntu 22.04 or newer. Each needs at least 8 GB of memory. On a computer too slow to transcribe live, Goma transcribes each meeting right after it ends. On Windows and Linux, you connect your calendar with a private calendar link.
-
-</details>
-
-<details><summary><strong>Does Goma join my meetings?</strong></summary>
-
-<br>
-
-> No. Goma records your microphone and the sound playing on your computer. No bot joins the call, so let the other people on the call know you’re recording.
-
-</details>
-
-<details><summary><strong>Are recordings saved?</strong></summary>
-
-<br>
-
-> Audio is saved by default, and you can turn this off for future meetings in Settings.
-
-</details>
-
-<details><summary><strong>Is Goma free?</strong></summary>
-
-<br>
-
-> Yes. Goma is free and open source under the MIT license. No account is needed.
-
-</details>
-
-<details><summary><strong>Does Goma work offline?</strong></summary>
-
-<br>
-
-> Yes. After a one-time download of the AI models, transcription and summaries run locally on your computer.
-
-</details>
-
-<details><summary><strong>Does Goma train AI on my meetings? Can anyone at Goma read them?</strong></summary>
-
-<br>
-
-> No. Your recordings, transcripts and notes stay on your computer, and Goma has no server that receives them, so nobody at Goma can read them. The AI models run on your computer and don't learn from your meetings. Goma only goes online to download its models, check for updates and, if you add one, read your calendar link.
-
-</details>
-
-<details><summary><strong>Is Goma safe for confidential meetings?</strong></summary>
-
-<br>
-
-> Goma keeps everything on your computer: audio, transcripts and notes are never uploaded, and transcription and summaries run offline. That makes it a good fit for client calls, therapy sessions, legal work and board meetings where audio can't go to a cloud service. You can also turn off saving audio in **Settings**, and Goma is open source, so anyone can check what it does. Follow your own rules on getting consent to record.
-
-</details>
-
-<details><summary><strong>How much memory do I need?</strong></summary>
-
-<br>
-
-> At least 8 GB. Goma checks your computer during setup and picks the best transcription and notes models it can run well. With 16 GB or more, Goma can usually run a larger notes model that writes better notes.
-
-</details>
-
-<details><summary><strong>Can I turn an existing recording into notes?</strong></summary>
-
-<br>
-
-> Yes. Use **Upload a file** to add an MP3, M4A or WAV recording. Goma transcribes it on your computer and writes notes, the same as for a live meeting.
-
-</details>
-
-<details><summary><strong>Can I ask questions across all my meetings?</strong></summary>
-
-<br>
-
-> Yes. Use **Ask** to ask about one meeting, a folder, or all your meetings at once, for example "what did we decide about pricing?". Answers point to the meetings they came from, and everything runs on your computer.
-
-</details>
-
-<details><summary><strong>How accurate is it compared to cloud transcription?</strong></summary>
-
-<br>
-
-> Goma uses Whisper large-v3-turbo on computers that can run it, the same family of models many cloud services use, so English accuracy is close to cloud transcription. Smaller computers get a smaller Whisper model, which is faster but makes more mistakes, especially outside English. You can add names and words to a custom vocabulary so they're spelled right.
-
-</details>
-
-<details><summary><strong>How much does setup download?</strong></summary>
-
-<br>
-
-> It depends on your computer. Goma sets up transcription first, then downloads the notes models selected for your computer. Recording works once setup finishes, and notes and questions work offline once the notes model is in.
-
-</details>
-
-<details><summary><strong>How do I connect my assistant app?</strong></summary>
-
-<br>
-
-> In **Settings → AI apps**, turn on access, copy the helper command, and add it as a local MCP server in your assistant app. Access is off by default. The app can read your meetings (including their calendar details: the event, and attendees' names and emails), notes and transcripts, but cannot change them. It may send what it reads to its own online model. Turn access off in Goma to stop further reads.
-
-</details>
-
-<details><summary><strong>Can other apps read my notes through MCP?</strong></summary>
-
-<br>
-
-> Access is off until you enable it in **Settings → AI apps**. Apps get read-only access to meetings (with their calendar event and attendees' names and emails), notes and transcripts. Mac and Linux use a socket in your profile folder with `0600` permissions, so only your user account can open it. Windows uses a named pipe with a new random name each launch, stored only in your profile folder. There is no per-app token, so any app running under your account can read while access is on. Settings shows connected apps by their self-reported names.
-
-</details>
-
-<details><summary><strong>Which AI models does Goma use?</strong></summary>
-
-<br>
-
-> Transcription uses Whisper through whisper.cpp, with large-v3-turbo or a smaller model depending on your computer. On supported Macs, Apple SpeechAnalyzer supplies live words while Whisper produces the saved transcript. Summaries and answers use a local open-weight model from the Gemma 4, gpt-oss or Qwen3 families, chosen for your hardware and run through llama.cpp. The app uses Electron and needs no account.
-
-</details>
-
-<details><summary><strong>Which languages does Goma support?</strong></summary>
-
-<br>
-
-> Pick **Multi-language** in **Settings → Language → Spoken language** to transcribe 99 languages. You can also switch from the **English** menu in a note’s footer before or during recording. English only is the default, and it’s the fastest and most accurate choice for English meetings.
->
-> In Multi-language mode, you and the other side of the call can each speak your own language, and Goma follows along when someone switches languages mid-meeting. Summaries follow the meeting’s main language, or the one you pick in **Settings → Summary language**. Answers in Ask follow your question’s language. Settings also offers 32 app languages.
-
-</details>
-
-<details><summary><strong>Which call apps does Goma work with?</strong></summary>
-
-<br>
-
-> You can record calls in any app because Goma captures your microphone and system audio. Call detection covers Zoom, Teams and Meet. On Mac, Goma can also read their speaker names with Accessibility permission, when the call app shows who is speaking.
-
-</details>
-
-<details><summary><strong>How does Goma know a call has started?</strong></summary>
-
-<br>
-
-> It checks which apps are using your microphone. For browser calls, it also checks the tab title or a nearby calendar event with a call link. This triggers an offer to record; recording starts only when you choose to.
-
-</details>
-
-<details><summary><strong>How do I connect my calendar?</strong></summary>
-
-<br>
-
-> On Mac, allow Calendar access in Settings. Goma reads the calendars already on your computer and lets you choose which ones to show. You do not sign into a calendar account in Goma.
-
-</details>
-
-## Support
-
-- [Help](docs/README.md)
-- [Discord](https://yogurt.so/discord)
-- [Report a bug](https://github.com/FrigadeHQ/yogurt/issues)
-
-## Development
-
-- [Build and run locally](docs/building.md)
-
----
-
-Made by [Frigade](https://frigade.com?utm_source=github&utm_medium=readme&utm_campaign=yogurt), [MIT license](LICENSE).
+Baseado no projeto de código aberto Yogurt, licença MIT, © Frigade. Veja a [licença](LICENSE) e os [avisos de terceiros](THIRD_PARTY_NOTICES.md).
