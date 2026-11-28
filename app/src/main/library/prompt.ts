@@ -3,6 +3,7 @@ import { clock } from '../../shared/transcript'
 import type { Item } from './retrieve'
 import { CITE } from '../../shared/citations'
 import { aboutAsk } from '../askAbout'
+import { aboutMeLines } from '../../shared/myContext'
 
 /**
  * The prompt for a question across meetings. It starts with the same instructions every time, byte for byte, so the
@@ -59,13 +60,16 @@ const uncited = (answer: string) => answer.replace(CITE, '').replace(/ +([.,;:!?
 
 export type History = Array<{ question: string; answer: string }>
 
-export function libraryPrompt(i: { items: Item[]; question: string; history: History; now: number; spelling: string }): string {
+export function libraryPrompt(i: { items: Item[]; question: string; history: History; now: number; spelling: string; aboutMe?: string }): string {
+  const aboutMe = aboutMeLines(i.aboutMe, 'the person asking')
   return [
     libraryHead + (i.items.length ? sourcesText(i.items) : 'No meetings matched this question.'),
     '</meetings>',
     '',
     `Today is ${day(i.now)}.`,
     ...(i.spelling ? [i.spelling] : []),
+    // after the sources and unnumbered: background about the person, never a part to cite
+    ...(aboutMe.length ? ['', ...aboutMe, ''] : []),
     'Answer the question below from these meetings, with the numbers of the parts like [1].',
     ...(i.history.length ? ['', 'Earlier in this chat:', ...i.history.flatMap((h) => ['<asked>', h.question, '</asked>', '<answered>', uncited(h.answer), '</answered>'])] : []),
     '',

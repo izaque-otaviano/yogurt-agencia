@@ -15,7 +15,8 @@ import { Shortcuts } from './components/Shortcuts'
 import { Search } from './components/Search'
 import { Workspace } from './components/Workspace'
 import { command, onMac } from './keys'
-import { TrashToast } from './components/TrashToast'
+import { TrashToast, toasts } from './components/TrashToast'
+import { workflowLabels } from './workflowLabels'
 import { Trash } from './screens/Trash'
 import { ChatPage } from './screens/ChatPage'
 import { BootScreen, MacLaunch } from './components/BootScreen'
@@ -194,6 +195,18 @@ export function App() {
     open(s.meetingId)
   }
 
+  // Yogurt Agência: a recipe across meetings from a note: asked in a new Ask conversation about the note's folder
+  // (the client's meetings), or all meetings when the note is in none, then opened with its sources
+  const askRecipe = async (meetingId: string, question: string) => {
+    try {
+      const folders = await window.yogurt.folders.of(meetingId).catch(() => [])
+      const id = await window.yogurt.conversations.current(folders[0] ? [{ kind: 'folder', id: folders[0].id }] : [], true)
+      const sent = await window.yogurt.conversations.ask(id, question)
+      if (!sent) throw new Error('Question was not saved')
+      if (typeof sent !== 'string') await window.yogurt.conversations.draft(id, question)
+      go(`/chat/${typeof sent === 'string' ? sent : id}`)
+    } catch (e) { console.error('Running a recipe in Ask failed', e); toasts.add({ title: workflowLabels().askFailed }) }
+  }
   const noteId = route.startsWith('/note/') ? route.slice(6) : null
   const settings = route === '/settings' || route.startsWith('/settings/')
   const trash = route === '/trash'
@@ -203,7 +216,7 @@ export function App() {
   const suggestedFolder = noteId ? folders?.find((s) => s.id === suggestedFolders[noteId]) : undefined
   // a folder's page waits for the list; a folder that is gone shows Meetings
   const folderScreen = folderId && (folder ? <Folder key={folder.id} folder={folder} open={open} openSource={openSource} onUploaded={(id) => setSuggestedFolders((current) => ({ ...current, [id]: folder.id }))} /> : foldersFailed ? <div className="native-library"><ReadError className="library-empty" testId="folder-list-error" retry={retryFolders} /></div> : !folders ? <div className="native-folder"><StartRecording folderId={folderId} /><div className="native-library"><LoadingContent pending testId="meetings-loading" skeleton={<><div className="library-page-heading"><h1><span className="loading-bar" style={{ width: 140 }} /></h1></div><MeetingListLoading showFolders={false} /></>} /></div></div> : null)
-  const screen = settings ? <Settings revision={settingsRevision} focus={route.startsWith('/settings/') ? route.slice('/settings/'.length) : undefined} /> : noteId ? <Note key={noteId} id={noteId} onSource={openSource} onTitleChange={setMeeting} at={jump?.id === noteId ? jump : undefined}
+  const screen = settings ? <Settings revision={settingsRevision} focus={route.startsWith('/settings/') ? route.slice('/settings/'.length) : undefined} /> : noteId ? <Note key={noteId} id={noteId} onSource={openSource} onAsk={(meetingId, question) => void askRecipe(meetingId, question)} onTitleChange={setMeeting} at={jump?.id === noteId ? jump : undefined}
     onResumeRequested={resumeRequested ? () => { setResumeRequested(false); rememberRoute(route) } : undefined}
     folderSuggestion={suggestedFolder ? { folder: suggestedFolder, dismiss: () => dismissFolderSuggestion(noteId) } : undefined} />
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />

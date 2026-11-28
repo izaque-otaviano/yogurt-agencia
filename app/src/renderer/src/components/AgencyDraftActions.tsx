@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { AgencyDraftResult } from '../../../shared/agencyDraft'
-import type { MeetingWorkflow } from '../../../shared/meetingWorkflows'
+import { recipeQuestion, type MeetingWorkflow } from '../../../shared/meetingWorkflows'
 import { t } from '../../../shared/i18n'
 import { workflowLabels, workflowName } from '../workflowLabels'
 import { WorkflowLibrary } from './WorkflowLibrary'
@@ -8,9 +8,12 @@ import { Modal, ModalClose } from './Modal'
 import { Menu } from '@base-ui/react/menu'
 import { ChevronDown } from './Icons'
 
-export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, workflows, failed, reload, children }: {
+export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, workflows, failed, reload, onAsk, children }: {
   id: string; disabled: boolean; showShortcuts: boolean; beforeUse: () => Promise<boolean>
-  workflows?: MeetingWorkflow[]; failed: boolean; reload: () => Promise<void>; children?: ReactNode
+  workflows?: MeetingWorkflow[]; failed: boolean; reload: () => Promise<void>
+  /** a recipe across meetings: asked in Ask (this note's folder, else all meetings), with sources */
+  onAsk?: (question: string) => void
+  children?: ReactNode
 }) {
   const [action, setAction] = useState<MeetingWorkflow>()
   const [manage, setManage] = useState(false)
@@ -20,11 +23,14 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
   const trigger = useRef<HTMLButtonElement>(null)
   const menuTrigger = useRef<HTMLButtonElement>(null)
   const order = ['figma', 'whatsapp']
-  const actions = (workflows ?? []).filter(item => item.kind === 'action')
+  const recipes = (workflows ?? []).filter(item => item.kind === 'action')
     .sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99))
+  const actions = recipes.filter(item => item.scope === 'meeting')
+  const across = onAsk ? recipes.filter(item => item.scope === 'multiple') : []
   const busy = !!action && !result
 
   const generate = async (next: MeetingWorkflow) => {
+    if (next.scope === 'multiple') { setManage(false); onAsk?.(recipeQuestion(next)); return }
     setManage(false); setAction(next); setResult(undefined); setDraft(''); setCopyStatus(undefined)
     try {
       const nextResult = await beforeUse() ? await window.yogurt.notes.agencyDraft(id, next.id) : { error: 'failed' as const }
@@ -51,6 +57,15 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
                   onClick={() => { trigger.current = menuTrigger.current; void generate(item) }}>{workflowName(item)}</Menu.Item>
               ))}
               {showShortcuts && actions.length > 0 && <Menu.Separator className="recording-menu-separator" />}
+              {across.length > 0 && <>
+                <Menu.Group>
+                  <Menu.GroupLabel className="px-2 py-1 text-[11px] font-medium text-muted">{workflowLabels().acrossMeetings}</Menu.GroupLabel>
+                  {across.map(item => (
+                    <Menu.Item key={item.id} data-testid={`agency-ask-${item.id}`} onClick={() => void generate(item)}>{workflowName(item)}</Menu.Item>
+                  ))}
+                </Menu.Group>
+                <Menu.Separator className="recording-menu-separator" />
+              </>}
               <Menu.Item data-testid="agency-manage" onClick={() => { trigger.current = menuTrigger.current; setManage(true); void reload() }}>
                 {workflowLabels().manageMore}
               </Menu.Item>
@@ -59,7 +74,7 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
         </Menu.Portal>
       </Menu.Root>
     </div>
-    {manage && <WorkflowLibrary workflows={workflows} failed={failed} retry={() => void reload()} runDisabled={disabled}
+    {manage && <WorkflowLibrary workflows={workflows} meetingId={id} failed={failed} retry={() => void reload()} runDisabled={disabled}
       onRun={item => void generate(item)} onChange={reload} onClose={() => {
         setManage(false); trigger.current?.focus({ preventScroll: true })
       }} />}

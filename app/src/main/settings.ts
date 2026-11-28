@@ -72,6 +72,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   aiChosen?: boolean
   /** local models picked in Settings → AI models (catalog ids), used when downloaded */
   localModels?: { asr?: string; llm?: string }
+  /** Yogurt Agência: "Meu contexto", background about the person for the summary and Ask prompts (shared/myContext.ts) */
+  myContext?: string
   /** when the updater last fetched latest*.yml (ms): checks happen about once a day (updates.ts) */
   lastUpdateCheck?: number }
 

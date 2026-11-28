@@ -77,6 +77,13 @@ export function whatIsSent(task: AiTask, c: AiChoice, providerName: string): str
     : `O texto da reunião (transcrição e suas notas) vai para ${providerName} para gerar o resumo e os textos que você pedir.`
 }
 
+/** Where "Meu contexto" goes: with the meeting text to the AI that writes summaries and answers Ask */
+export function whereMyContextGoes(c: AiChoice, providerName: string): string {
+  return c.kind === 'local'
+    ? `${whatIsSent('summary', c, providerName)} "Meu contexto" também fica aqui: só a IA local deste computador o lê.`
+    : `"Meu contexto" vai para ${providerName} junto com o texto da reunião, em cada resumo e pergunta do Perguntar.`
+}
+
 /** One provider for everything: 'local', 'groq' or a custom provider id; null when the jobs are mixed (always with xAI) */
 export function sharedProvider(ai: AiSettings): string | null {
   const a = ai.transcription, b = ai.summary

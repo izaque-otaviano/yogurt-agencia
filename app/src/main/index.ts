@@ -96,7 +96,9 @@ import { createIndexer } from './library/indexer'
 import { hookConversations } from './library/conversations'
 import { agencyDraft } from './chat'
 import type { AgencyDraftResult } from '../shared/agencyDraft'
-import { workflowInput } from '../shared/meetingWorkflows'
+import { recipeInstruction, recipeQuestion, workflowInput } from '../shared/meetingWorkflows'
+import { cleanMyContext } from '../shared/myContext'
+import type { RecipeTestResult } from '../shared/types'
 import { hookShare } from './share'
 import { hookBackup } from './backupIpc'
 import { hookFolders } from './foldersIpc'
@@ -865,12 +867,15 @@ app.whenReady().then(() => {
   const taskSuggestions = createTaskSuggestions({
     store, queue, model, changed: id => win?.webContents.send('task-suggestions:changed', id),
   })
+  // Yogurt Agência: "Meu contexto", read fresh for every summary and question
+  const aboutMe = () => cleanMyContext(loadSettings(settingsFile).myContext)
   const notes = hookNotes({
     summarized: id => { folderSuggestions.schedule(id); taskSuggestions.schedule(id); void removeRecording(id, true) },
     // Windows and Linux: a note waiting while the model loads says so (a Mac shows what it always did)
     showLoading: platform !== 'darwin',
     // the summary's language: the one chosen in Settings, else the app's own when it's Brazilian Portuguese (never English by default)
     summaryLanguage: () => summaryLanguageSetting(loadSettings(settingsFile)) || (uiLanguage() === 'pt-BR' ? 'pt-BR' : ''),
+    aboutMe,
     waitsForTranscript: id => cloudTranscription() && !!store.meeting(id)?.transcriptionPending,
     store, queue, model, language: meetingLanguage, onStop: onMeetingStopSaved, named: (id) => callNames.finished(id), earlier: (id) => readAhead.parts(id), me,
     transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) },
@@ -982,7 +987,7 @@ app.whenReady().then(() => {
     e.sender === win?.webContents && isId(id) && store.removeWorkflow(id))
   ipcMain.handle('notes:agency-draft', async (e, id: unknown, actionId: unknown): Promise<AgencyDraftResult> => {
     if (e.sender !== win?.webContents || !isId(id) || !isId(actionId)) return { error: 'failed' }
-    const action = store.workflows().find(item => item.id === actionId && item.kind === 'action')
+    const action = store.workflows().find(item => item.id === actionId && item.kind === 'action' && item.scope === 'meeting')
     if (!action) return { error: 'failed' }
     const meeting = store.meeting(id)
     if (!meeting || meeting.trashedAt != null) return { error: 'failed' }
@@ -990,13 +995,46 @@ app.whenReady().then(() => {
     if (!notesReady() || stopSavePending(id) || transcriptionBusy(meeting.transcriptionState)) return { error: 'unavailable' }
     const signal = AbortSignal.timeout(120_000)
     try {
-      const draft = await agencyDraft({ store, queue, model }, id, action.instruction, signal)
+      const draft = await agencyDraft({ store, queue, model, aboutMe }, id, recipeInstruction(action), signal)
       if (signal.aborted) return { error: 'timeout' }
       const current = store.meeting(id)
       return current && current.trashedAt == null && draft ? { text: draft } : { error: 'failed' }
     } catch (error) {
       console.error('Generating a meeting draft failed', error)
       return { error: 'failed' }
+    }
+  })
+  // "Testar receita": a recipe that isn't saved, run once; on one meeting like a draft, or across meetings like Ask
+  // (askOnce removes its conversation afterwards), so nothing of it is kept
+  ipcMain.handle('workflows:test', async (e, input: unknown, meetingId: unknown): Promise<RecipeTestResult> => {
+    if (e.sender !== win?.webContents || (meetingId !== undefined && meetingId !== null && !isId(meetingId))) return { error: 'invalid' }
+    const recipe = workflowInput(input)
+    if (!recipe || recipe.kind !== 'action') return { error: 'invalid' }
+    if (recipe.scope === 'multiple') {
+      if (askUnavailable()) return { error: 'recording' }
+      try {
+        const got = await conversations.askOnce(recipeQuestion(recipe), [], { timeoutMs: 120_000 })
+        if ('unavailable' in got) return { error: got.unavailable === 'recording' ? 'recording' : 'unavailable' }
+        return got.answer.trim() ? { text: got.answer, sources: got.sources } : { error: 'failed' }
+      } catch (error) {
+        console.error('Testing a recipe across meetings failed', error)
+        return { error: 'failed' }
+      }
+    }
+    const usable = (m: ReturnType<typeof store.meeting>) => !!m && m.trashedAt == null && m.state !== 'recording' && store.segments(m.id).length > 0
+    const chosen = typeof meetingId === 'string' ? store.meeting(meetingId) : undefined
+    const meeting = usable(chosen) ? chosen : store.meetings({ limit: 20 }).find(usable)
+    if (!meeting) return { error: 'no-meeting' }
+    if (askUnavailable()) return { error: 'recording' }
+    if (!notesReady() || stopSavePending(meeting.id) || transcriptionBusy(meeting.transcriptionState)) return { error: 'unavailable' }
+    const signal = AbortSignal.timeout(120_000)
+    try {
+      const draft = await agencyDraft({ store, queue, model, aboutMe }, meeting.id, recipeInstruction(recipe), signal)
+      if (signal.aborted) return { error: 'timeout' }
+      return draft ? { text: draft, meeting: meeting.title } : { error: 'failed' }
+    } catch (error) {
+      console.error('Testing a recipe failed', error)
+      return { error: signal.aborted ? 'timeout' : 'failed' }
     }
   })
   ipcMain.handle('conversations:waits-for-meeting', askUnavailable)
@@ -1007,7 +1045,7 @@ app.whenReady().then(() => {
   }
   // Both Ask surfaces share saved conversations and the same recording-first model queue.
   const conversations = hookConversations({
-    store, library, indexer, embedder, queue, model,
+    store, library, indexer, embedder, queue, model, aboutMe,
     send: (v) => {
       win?.webContents.send('conversations:changed', v)
       if (v.chips.length === 1 && v.chips[0].kind === 'meeting') win?.webContents.send('chat:changed', { ...v, meetingId: v.chips[0].id })

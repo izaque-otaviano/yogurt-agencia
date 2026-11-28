@@ -26,6 +26,8 @@ import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
 import { PhoneSettings } from '../components/PhoneSettings'
 import { supportedKinds, settingsPage } from '../../../shared/platform'
 import { Swap, SwapText } from '../components/Swap'
+import { MyContextSetting } from '../components/MyContextSetting'
+import { myContextLabels } from '../myContextLabels'
 
 export function NextMeetingSetting({ visible, on, onChange }: { visible: boolean; on: boolean; onChange(on: boolean): void }) {
   if (!visible) return null
@@ -159,6 +161,9 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
 
           <h2 id="settings-ai-models" className="settings-section-heading">Modelos de IA</h2>
           <div className="settings-group"><AiModelsReveal reveal={focus === 'ai-models'} /></div>
+
+          <h2 id="settings-my-context-heading" className="settings-section-heading">{myContextLabels().heading}</h2>
+          <MyContextSetting />
 
           <h2 className="settings-section-heading">{t('General')}</h2>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setGeneralReady(true)}>
