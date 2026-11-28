@@ -12,7 +12,7 @@ const paths = (text: string) => [...text.matchAll(/ d="([^"]+)"/g)].map(m => m[1
 
 it('uses the Goma mark and lettering in the renderer and packaging', () => {
   const hash = (path: string) => createHash('sha256').update(path).digest('hex')
-  expect(hash(MARK)).toBe('0f23c4e6595d0089dd03a9b807252d878c59c3d7c9c9b05a78fdd74a0d742978')
+  expect(hash(MARK)).toBe('23a9a8bbb1d103e5a2065999de545e23ea5076891bee5069923cb1dd0d6ef1e7')
   expect(hash(WORD)).toBe('a25807243b9c73afc2fffdb109ceae7275acacc1347d936e5d20f02992aaaccc')
   expect(paths(svg('logo.svg'))).toEqual([MARK])
   expect(paths(svg('logo-mono.svg'))).toEqual([MARK])
