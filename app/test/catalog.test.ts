@@ -39,9 +39,9 @@ describe('nothing leaves the Mac', () => {
     const hosts = google.flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]))
     expect(hosts.filter((h) => !/^(accounts\.google\.com|oauth2\.googleapis\.com|www\.googleapis\.com|developers\.google\.com)$/.test(h))).toEqual([])
     // cloud AI (Settings → AI models, off unless chosen): the client names no host of its own, it calls the provider the
-    // person picked; the only one built in is Groq's
+    // person picked; the only ones built in are Groq's and xAI's (Grok, summaries only)
     expect([...readFileSync(join(src, 'main/cloudAi/openaiCompat.ts'), 'utf8').matchAll(/https?:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual([])
-    expect([...readFileSync(join(src, 'shared/aiProviders.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual(['api.groq.com'])
+    expect([...readFileSync(join(src, 'shared/aiProviders.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual(['api.groq.com', 'api.x.ai'])
     const updateHosts = [...readFileSync(join(src, 'main/updates.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])
     expect(updateHosts.filter((h) => h !== 'api.github.com' && h !== 'github.com')).toEqual([])
   })

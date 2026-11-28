@@ -51,6 +51,7 @@ import { vadModelPath, whisperServerPath } from './asr/server'
 import { openStore, type Store } from './store'
 import { calendars, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
 import { createCalendarLinks } from './calendarLink'
+import { calendarEnabled, chooseCalendar } from './calendarChoice'
 import { createAccount, googleClient } from './cloud/account'
 import { createKeyStore } from './cloudAi/keys'
 import { resolve as resolveAi } from './cloudAi/providers'
@@ -65,6 +66,8 @@ import { createSignals } from './detectSignals'
 import { createMicWatch, spawnMicWatch } from './micWatch'
 import { Watcher } from './watch'
 import { createPrompts } from './prompts'
+import { createMeetingReminders, reminderMinutes } from './meetingReminders'
+import { reminderLabels, reminderWhen } from '../shared/reminderLabels'
 import { activeMeeting, bindMeetingApp, changeAttendee, getMeeting, initMeetings, onMeetingBound, onMeetingChange, onMeetingStart, onMeetingStop, onMeetingStopSaved, createFolderNote, publishMeetingChange, refreshEventSnapshots, linkEvent, unlinkEvent, prepareMeeting, startPreparedMeeting, resumeMeeting, pauseMeetingClock, renameMeeting, retryStopSave, setAttendees, startMeeting, stopMeeting, stopSavePending, withStopState } from './meeting'
 import { deleteMeeting } from './deleteMeeting'
 import { emptyTrash, moveToTrash, purgeTrash } from './trash'
@@ -534,6 +537,49 @@ function startDetection() {
   })
   refreshCalendarConsumers = () => { signals.invalidateCalendar(); void tray.refreshCalendar() }
   menuBar = tray
+  // Yogurt Agência: a notification N minutes before a call (Settings → General). Clicking it prepares the meeting's
+  // note without recording; on a Mac its button joins the call and records, the same as the menu bar's Join
+  const reminderNotices = new Set<Notification>()
+  const reminders = createMeetingReminders({
+    minutes: () => reminderMinutes(loadSettings(join(userDataDir(), 'settings.json'))),
+    events: (from, to) => readCalendar(from, to),
+    now,
+    memoryFile: join(userDataDir(), 'reminders.json'),
+    recording: (event) => { const m = activeMeeting(); return !!m?.eventId && matchesEvent(event, m.eventId) },
+    notify: (event, leadMs) => {
+      const l = reminderLabels()
+      console.info(`REMINDERS ${event.id} in ${Math.round(leadMs / 1000)}s`)
+      if (BACKGROUND || !Notification.isSupported()) return
+      const canJoin = process.platform === 'darwin' && !!event.url?.trim()
+      const n = new Notification({ title: event.title || t('Meeting'), body: reminderWhen(leadMs), silent: false,
+        ...(canJoin ? { actions: [{ type: 'button' as const, text: l.join }] } : {}) })
+      reminderNotices.add(n)
+      const done = () => { reminderNotices.delete(n) }
+      n.on('close', done)
+      n.on('click', () => { done(); void openReminder(event, false) })
+      n.on('action', () => { done(); void openReminder(event, true) })
+      n.show()
+    },
+  })
+  /** the event as the calendar has it now (never the one in the notification); join: the call opens and recording starts */
+  async function openReminder(seen: CalEvent, join: boolean) {
+    try {
+      const cur = activeMeeting()
+      if (cur) { goTo(`/note/${cur.id}`); return }
+      const event = (await eventsOn(seen.start)).find((e) => matchesEvent(e, seen.id)) ?? seen
+      if (join) {
+        const m = begin({ title: event.title, event, app: null })
+        watcher.joined(m.id)
+        if (event.url) openExternally(event.url.trim())
+        return
+      }
+      goTo(`/note/${prepareMeeting(event).id}`)
+    } catch (e) { console.error('REMINDERS open failed', e); showMain() }
+  }
+  reminders.start()
+  // after sleep, read the calendar at once: what started meanwhile is skipped, what is still ahead is announced
+  powerMonitor.on('resume', () => void reminders.tick())
+  app.on('will-quit', () => reminders.stop())
   recordingPillChanged = (on) => {
     showRecordingPill = on
     widget.visibilityChanged()
@@ -639,6 +685,7 @@ app.whenReady().then(() => {
     client: googleClient(process.env, { id: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_ID, secret: import.meta.env.MAIN_VITE_GOOGLE_CLIENT_SECRET }),
     seal: sealSecret, open: openSecret, openExternal: url => shell.openExternal(url),
     changed: () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('account:changed') },
+    shownCalendars: () => loadSettings(join(userDataDir(), 'settings.json')).shownCalendarIds ?? [],
   })
   if (calendarLinks) setCalendarLinkSource({
     status: () => (calendarLinks.status() === 'granted' || account.calendar.status() === 'granted' ? 'granted' : 'notDetermined'),
@@ -1398,18 +1445,21 @@ app.whenReady().then(() => {
       .map((m) => ({ ...withStopState(m), ...(recordingPaused(m.id) ? { paused: true } : {}) }))
   })
   const calendarList = async () => {
-    const list = await calendars(), settings = loadSettings(settingsFile), hidden = settings.hiddenCalendarIds ?? []
+    const list = await calendars(), settings = loadSettings(settingsFile), hidden = settings.hiddenCalendarIds ?? [], shown = settings.shownCalendarIds ?? []
     const linkIds = new Set(calendarLinks?.list().map((l) => l.id) ?? [])
+    const googleError = account.calendar.status() === 'granted' || account.calendar.error() === 'expired' ? account.calendar.error() : null
     return { status: calendarStatus(), systemStatus: systemCalendarStatus(), hideEventsWithoutCallLink: settings.hideEventsWithoutCallLink === true,
-      calendars: list.map((c) => ({ ...c, enabled: !hidden.includes(c.id), ...(linkIds.has(c.id) ? { link: true } : {}) })) }
+      ...(googleError ? { googleError } : {}),
+      calendars: list.map(({ defaultHidden: _off, ...c }) => ({ ...c, enabled: calendarEnabled({ id: c.id, defaultHidden: _off }, hidden, shown), ...(linkIds.has(c.id) ? { link: true } : {}) })) }
   }
   ipcMain.handle('calendar:list', calendarList)
   ipcMain.handle('calendar:set-enabled', async (_e, id: unknown, enabled: unknown) => {
     if (typeof id !== 'string' || id.length > 1024 || typeof enabled !== 'boolean') return false
-    if (!(await calendars()).some((c) => c.id === id)) return false
-    const hidden = new Set(loadSettings(settingsFile).hiddenCalendarIds ?? [])
-    if (enabled) hidden.delete(id); else hidden.add(id)
-    updateSettings(settingsFile, { hiddenCalendarIds: [...hidden] })
+    const all = await calendars()
+    if (!all.some((c) => c.id === id)) return false
+    const saved = loadSettings(settingsFile)
+    const next = chooseCalendar(all, id, enabled, saved.hiddenCalendarIds ?? [], saved.shownCalendarIds ?? [])
+    updateSettings(settingsFile, { hiddenCalendarIds: next.hidden, shownCalendarIds: next.shown.length ? next.shown : undefined })
     refreshCalendarConsumers()
     win?.webContents.send('calendar:changed')
     return true

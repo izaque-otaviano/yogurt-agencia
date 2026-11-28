@@ -1,6 +1,6 @@
 // Resolves "who does this job right now" from settings and the sealed keys. Read on every job, so a change in
 // Settings applies to the next transcription or summary without restarting.
-import { aiSettings, GROQ, keyIdOf, type AiChoice, type AiSettings, type AiTask } from '../../shared/aiProviders'
+import { aiSettings, GROQ, keyIdOf, XAI, type AiChoice, type AiSettings, type AiTask } from '../../shared/aiProviders'
 import type { KeyStore } from './keys'
 import type { ProviderEndpoint } from './openaiCompat'
 
@@ -12,6 +12,7 @@ export type Resolved =
 export function endpointOf(ai: AiSettings, c: AiChoice): (ProviderEndpoint & { id: string }) | null {
   // fake mode only (tests): a stand-in for Groq on this computer
   if (c.kind === 'groq') return { id: GROQ.id, name: GROQ.name, baseUrl: process.env.YOGURT_FAKE === '1' && process.env.YOGURT_FAKE_GROQ_URL ? process.env.YOGURT_FAKE_GROQ_URL : GROQ.baseUrl }
+  if (c.kind === 'xai') return { id: XAI.id, name: XAI.name, baseUrl: process.env.YOGURT_FAKE === '1' && process.env.YOGURT_FAKE_XAI_URL ? process.env.YOGURT_FAKE_XAI_URL : XAI.baseUrl }
   if (c.kind === 'custom') { const p = ai.custom.find(x => x.id === c.providerId); return p ? { id: p.id, name: p.name, baseUrl: p.baseUrl } : null }
   return null
 }
@@ -20,6 +21,8 @@ export function resolve(rawAi: unknown, keys: Pick<KeyStore, 'get'>, task: AiTas
   const ai = aiSettings(rawAi)
   const c = ai[task]
   if (c.kind === 'local') return { kind: 'local' }
+  // never reached through settings (aiSettings keeps xAI to summaries), but no audio is ever sent to it
+  if (c.kind === 'xai' && task !== 'summary') return { kind: 'local' }
   const endpoint = endpointOf(ai, c)
   if (!endpoint) return { kind: 'local' }
   const key = keys.get(keyIdOf(c)!)

@@ -2,7 +2,7 @@
 // hint), tests a provider, and lists, downloads or picks local models. The renderer never sees a key once saved.
 import { ipcMain, type BrowserWindow } from 'electron'
 import { randomUUID } from 'node:crypto'
-import { aiSettings, GROQ, isCloud, type AiChoice, type AiSettings, type AiTask } from '../../shared/aiProviders'
+import { aiSettings, GROQ, isCloud, XAI, type AiChoice, type AiSettings, type AiTask } from '../../shared/aiProviders'
 import { loadSettings, updateSettings } from '../settings'
 import type { SetupController } from '../setup'
 import type { KeyStore } from './keys'
@@ -18,6 +18,9 @@ export type AiView = {
 }
 
 const isTask = (x: unknown): x is AiTask => x === 'transcription' || x === 'summary'
+/** a provider id (groq, xai or a custom one) as a choice, to find its endpoint */
+const choiceFor = (provider: string, model: string): AiChoice =>
+  provider === GROQ.id ? { kind: 'groq', model } : provider === XAI.id ? { kind: 'xai', model } : { kind: 'custom', providerId: provider, model }
 
 export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => SetupController; windows: () => BrowserWindow[] }) {
   const read = () => aiSettings(loadSettings(d.file).ai)
@@ -28,17 +31,19 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
   async function view(): Promise<AiView> {
     const ai = read()
     const keys: Record<string, string> = {}
-    for (const id of [GROQ.id, ...ai.custom.map((p) => p.id)]) { const h = d.keys.hint(id); if (h) keys[id] = h }
+    for (const id of [GROQ.id, XAI.id, ...ai.custom.map((p) => p.id)]) { const h = d.keys.hint(id); if (h) keys[id] = h }
     const local = await d.setup().localModels().catch(() => null)
     const s = loadSettings(d.file)
     return { settings: ai, keys, local, firstRun: !s.aiChosen && !s.introSeen }
   }
 
-  /** a choice the person can actually use: a known provider, a model named */
-  function valid(c: unknown, ai: AiSettings): AiChoice | null {
+  /** a choice the person can actually use for this job: a known provider that does it, a model named */
+  function valid(c: unknown, ai: AiSettings, task: AiTask): AiChoice | null {
     const x = c as AiChoice
     if (x?.kind === 'local') return { kind: 'local' }
     if (x?.kind === 'groq' && typeof x.model === 'string' && x.model.trim()) return { kind: 'groq', model: x.model.trim().slice(0, 200) }
+    // xAI has no speech-to-text: never chosen for transcription
+    if (x?.kind === 'xai' && task === 'summary' && typeof x.model === 'string' && x.model.trim()) return { kind: 'xai', model: x.model.trim().slice(0, 200) }
     if (x?.kind === 'custom' && typeof x.model === 'string' && x.model.trim() && ai.custom.some((p) => p.id === x.providerId)) return { kind: 'custom', providerId: x.providerId, model: x.model.trim().slice(0, 200) }
     return null
   }
@@ -46,7 +51,7 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
   ipcMain.handle('ai:get', () => view())
   ipcMain.handle('ai:set-choice', async (_e, task: unknown, choice: unknown) => {
     if (!isTask(task)) return view()
-    const ai = read(), c = valid(choice, ai)
+    const ai = read(), c = valid(choice, ai, task)
     if (!c) return view()
     const next = { ...ai, [task]: c }
     save(next)
@@ -58,7 +63,7 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
   })
   /** one provider for everything: both jobs change together, so setup runs once with both */
   ipcMain.handle('ai:set-both', async (_e, transcription: unknown, summary: unknown) => {
-    const ai = read(), t = valid(transcription, ai), sm = valid(summary, ai)
+    const ai = read(), t = valid(transcription, ai, 'transcription'), sm = valid(summary, ai, 'summary')
     if (!t || !sm) return view()
     const next = { ...ai, transcription: t, summary: sm }
     save(next)
@@ -69,14 +74,14 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
   /** the first run: both choices at once, before any model downloads */
   ipcMain.handle('ai:first-run', async (_e, choices: unknown) => {
     const ai = read(), x = (choices ?? {}) as Record<string, unknown>
-    const next = { ...ai, transcription: valid(x.transcription, ai) ?? ai.transcription, summary: valid(x.summary, ai) ?? ai.summary }
+    const next = { ...ai, transcription: valid(x.transcription, ai, 'transcription') ?? ai.transcription, summary: valid(x.summary, ai, 'summary') ?? ai.summary }
     updateSettings(d.file, { ai: next, aiChosen: true }); changed()
     void d.setup().start()
     return view()
   })
   ipcMain.handle('ai:save-key', (_e, provider: unknown, key: unknown) => {
     if (typeof provider !== 'string' || typeof key !== 'string' || !key.trim() || key.length > 500) return view()
-    if (provider !== GROQ.id && !read().custom.some((p) => p.id === provider)) return view()
+    if (provider !== GROQ.id && provider !== XAI.id && !read().custom.some((p) => p.id === provider)) return view()
     d.keys.set(provider, key); changed()
     return view()
   })
@@ -108,8 +113,10 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
    */
   ipcMain.handle('ai:test', async (_e, task: unknown, provider: unknown, model: unknown, typedKey: unknown) => {
     if (!isTask(task) || typeof provider !== 'string' || typeof model !== 'string' || !model.trim()) return { ok: false, checked: [] }
+    // xAI: nothing to test for audio, it has none (said plainly rather than sending a request)
+    if (provider === XAI.id && task !== 'summary') return { ok: false, checked: [{ what: 'transcription', ok: false, error: 'unsupported' }] }
     const ai = read()
-    const endpoint = endpointOf(ai, provider === GROQ.id ? { kind: 'groq', model } : { kind: 'custom', providerId: provider, model })
+    const endpoint = endpointOf(ai, choiceFor(provider, model))
     const key = typeof typedKey === 'string' && typedKey.trim() ? typedKey.trim() : d.keys.get(provider)
     if (!endpoint || !key) return { ok: false, checked: [{ what: 'key', ok: false, error: 'invalid-key' }] }
     return testProvider(endpoint, key, model.trim(), task as Capability)
@@ -118,7 +125,7 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
   ipcMain.handle('ai:models', async (_e, provider: unknown) => {
     if (typeof provider !== 'string') return null
     const ai = read()
-    const endpoint = endpointOf(ai, provider === GROQ.id ? { kind: 'groq', model: 'x' } : { kind: 'custom', providerId: provider, model: 'x' })
+    const endpoint = endpointOf(ai, choiceFor(provider, 'x'))
     const key = d.keys.get(provider)
     if (!endpoint || !key) return null
     return listModels(endpoint, key).catch(() => null)
