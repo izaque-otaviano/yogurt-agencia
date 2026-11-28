@@ -186,7 +186,8 @@ const since = () => seen.length
   await page.getByTestId('intro-next').click({ timeout: 60000 })
   await page.getByTestId('onboarding-ai').waitFor({ timeout: 10000 })
   check('nada baixa antes da escolha', (await page.evaluate(() => window.yogurt.setup.state())).phase === 'checking')
-  await page.getByTestId('ai-transcription-groq').click(); await page.getByTestId('ai-summary-groq').click()
+  // the first run opens on "one provider for everything": Groq once covers both jobs
+  await page.getByTestId('ai-one-groq').click()
   await page.getByTestId('ai-key-groq').first().fill('gsk_teste_123456789'); await page.getByTestId('ai-key-save-groq').first().click()
   await page.getByTestId('ai-continue').click()
   await page.waitForFunction(async () => (await window.yogurt.setup.state()).phase === 'ready', null, { timeout: 30000 })
