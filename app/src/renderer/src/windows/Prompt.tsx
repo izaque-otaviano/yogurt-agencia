@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { X } from '../components/Icons'
 import type { PromptView } from '../../../shared/types'
-import { t } from '../../../shared/i18n'
+import { language, t } from '../../../shared/i18n'
+import { settingsLabels } from '../settingsLabels'
 import { AppIcon } from '../components/Logo'
 
 /** The small card that offers to take notes when a call starts, and asks whether to stop when it ends. */
@@ -30,7 +31,7 @@ export function Prompt() {
       <div className="call-prompt-heading">
         <AppIcon className="call-prompt-icon" />
         <div className="min-w-0 flex-1">
-          <p data-testid="prompt-heading" className="call-prompt-label">{start ? t('Take notes?') : t('Stop recording?')}</p>
+          <p data-testid="prompt-heading" className="call-prompt-label">{start ? (language() === 'pt-BR' ? settingsLabels().promptTitle : t('Take notes?')) : t('Stop recording?')}</p>
           <p data-testid="prompt-title" className="call-prompt-title" title={view.title || name}>{name}</p>
         </div>
       </div>

@@ -1,12 +1,7 @@
-import { projectRepository, projectWebsite } from '../../../shared/project'
 import type { UpdateStatus } from '../../../shared/types'
 
 /** Top to bottom. The corner button sits below the last item. */
-export const cornerRows = ['news', 'github', 'shortcuts', 'settings', 'trash'] as const
-export const cornerLinks = {
-  news: projectRepository + '/releases',
-  github: projectRepository,
-}
+export const cornerRows = ['shortcuts', 'settings', 'trash'] as const
 
 export function restartState(status: UpdateStatus | undefined, recording: boolean) {
   if (status?.state !== 'ready') return 'hidden'
