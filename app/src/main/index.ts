@@ -8,6 +8,7 @@ import { uploadedAudio } from './audioUpload'
 import { hookRendererErrors } from './rendererErrors'
 import { matchSearchPeople, searchPersonKey } from '../shared/searchPeople'
 import { resolvePeople } from './people'
+import { isCompanyDomain, isPersonKey, tasksMentioning } from '../shared/directory'
 import { createFolderSuggestions } from './folderSuggestions'
 import { speakerColor } from '../shared/speakerColors'
 import { createNotificationPermission } from './notificationPermission'
@@ -969,7 +970,8 @@ app.whenReady().then(() => {
     warmAllowed: () => !activeMeeting() || (isFake() ? !smallMac : readAheadAllowed(os.totalmem())),
   })
   const validChips = (value: unknown): value is ContextChip[] => Array.isArray(value) && value.length <= 40 && value.every(c =>
-    c && (c.kind === 'meeting' || c.kind === 'folder') && isId(c.id)) && new Set(value.map(c => `${c.kind}:${c.id}`)).size === value.length
+    c && ((c.kind === 'meeting' || c.kind === 'folder') && isId(c.id) || c.kind === 'person' && isPersonKey(c.id) || c.kind === 'company' && isCompanyDomain(c.id)))
+    && new Set(value.map(c => `${c.kind}:${c.id}`)).size === value.length
   ipcMain.handle('conversations:current', (_e, chips: unknown, fresh: unknown) => {
     if (!validChips(chips)) throw new Error('Invalid context')
     const id = library.current(chips.map(({ kind, id }) => ({ kind, id })), fresh === true)
@@ -1310,6 +1312,20 @@ app.whenReady().then(() => {
     return true
   }
   ipcMain.handle('meetings:restore', (_e, id: unknown) => { restoreMeeting(id) })
+  // Favorites: a star on the note or its row
+  ipcMain.handle('meetings:set-starred', (_e, id: unknown, starred: unknown) => {
+    if (!isId(id) || typeof starred !== 'boolean' || !store.setStarred(id, starred)) return false
+    win?.webContents.send('meetings:changed')
+    return true
+  })
+  // People and Companies: who was in the meetings, by address (and by name when there is none)
+  ipcMain.handle('people:list', () => store.people(me()))
+  ipcMain.handle('people:get', (_e, key: unknown) => {
+    const found = isPersonKey(key) ? store.person(key, me()) : undefined
+    return found ? { ...found, tasks: tasksMentioning(store.projectTasks(), found.person) } : null
+  })
+  ipcMain.handle('companies:list', () => store.companies())
+  ipcMain.handle('companies:get', (_e, domain: unknown) => (isCompanyDomain(domain) && store.company(domain, me())) || null)
   ipcMain.handle('meetings:trashed', () => store.trashed())
   ipcMain.handle('meetings:empty-trash', () => emptyTrash({ store, remove: removeForGood }))
   // a meeting in the Trash for 30 days goes for good: at launch, and twice a day for a Yogurt that stays open
@@ -1371,10 +1387,10 @@ app.whenReady().then(() => {
     },
   }).then((c) => { companion = c; return c }, (err) => { console.error('COMPANION could not start', (err as Error).name); return undefined })
   hookCompanion({ companion: companionReady, send: (s) => { if (win && !win.isDestroyed()) win.webContents.send('companion:status', s) } })
-  ipcMain.handle('meetings:cards', (_e, o: { before?: { at: number; id: string }; limit?: number; folder?: string }) => {
+  ipcMain.handle('meetings:cards', (_e, o: { before?: { at: number; id: string }; limit?: number; folder?: string; starred?: boolean }) => {
     const limit = Math.max(1, Math.min(1000, Number(o?.limit) || 40))
     const b = o?.before
-    return store.meetingCards({ limit, before: b && typeof b.at === 'number' && typeof b.id === 'string' ? b : undefined, ...(isId(o?.folder) ? { folder: o.folder } : {}) })
+    return store.meetingCards({ limit, before: b && typeof b.at === 'number' && typeof b.id === 'string' ? b : undefined, ...(isId(o?.folder) ? { folder: o.folder } : {}), ...(o?.starred === true ? { starred: true } : {}) })
       .map((m) => ({ ...withStopState(m), ...(recordingPaused(m.id) ? { paused: true } : {}) }))
   })
   const calendarList = async () => {

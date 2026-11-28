@@ -17,6 +17,7 @@ import type { ReviewedTask, TaskSuggestionView } from './taskSuggestions'
 import type { MeetingBrief, ProjectTask, ProjectTaskInput, TaskStatus } from './projectTasks'
 import type { Snapshot, SnapshotResult, SnapshotWindow } from './snapshots'
 import type { Capabilities } from './platform'
+import type { DirectoryCompany, DirectoryPerson } from './directory'
 export type { Access, PermissionKind, PermissionStatus }
 /** one first-run question: a permission, or open at login last */
 export type OnboardingStep = { kind: PermissionKind; status: Access }
@@ -85,7 +86,7 @@ export type YogurtApi = {
     takeRecordingReminder(): Promise<string | null>
     get(id: string): Promise<MeetingView | undefined>
     /** past and current meetings for home, newest first, a page at a time (before: the last card already shown) */
-    cards(o: { before?: { at: number; id: string }; limit: number; /** only the meetings in this folder */ folder?: string }): Promise<MeetingCard[]>
+    cards(o: { before?: { at: number; id: string }; limit: number; /** only the meetings in this folder */ folder?: string; /** only favorites */ starred?: boolean }): Promise<MeetingCard[]>
     /** creates a written note without starting the microphone */
     createFolderNote(folderId: string): Promise<string>
     /** starts notes or opens the event's existing note with a guarded resume request */
@@ -121,6 +122,8 @@ export type YogurtApi = {
     setAttendees(id: string, people: Person[]): Promise<void>
     /** link: copies this calendar event's title and people; null: unlinks without changing either or rewriting notes */
     linkEvent(id: string, eventId: string | null, day?: number): Promise<void>
+    /** adds to or takes out of Favorites; false: no such meeting */
+    setStarred(id: string, starred: boolean): Promise<boolean>
     /** called when any meeting starts, stops or changes; returns the way to stop listening */
     onChange(cb: () => void): () => void
   }
@@ -377,6 +380,17 @@ export type YogurtApi = {
     onLanguage(cb: (locale: string) => void): () => void
     /** English only or Multi-language: the meeting being recorded and the next ones */
     setSpoken(v: import('./spoken').Spoken): Promise<void>
+  }
+  /** everyone met in a meeting (the person themself left out), most recently met first */
+  people: {
+    list(): Promise<DirectoryPerson[]>
+    /** null: no one with this key was in a meeting */
+    get(key: string): Promise<{ person: DirectoryPerson; meetings: MeetingCard[]; tasks: import('./projectTasks').ProjectTaskInFolder[] } | null>
+  }
+  /** companies by email domain, personal mail providers left out */
+  companies: {
+    list(): Promise<DirectoryCompany[]>
+    get(domain: string): Promise<{ company: DirectoryCompany; people: DirectoryPerson[]; meetings: MeetingCard[] } | null>
   }
   /** finds meetings by date, title, attendees, folders, transcript and notes; nothing typed: the latest. folder: only the meetings in it */
   search: { query(q: string, folder?: string, people?: Person[]): Promise<SearchResult[]>; people(): Promise<Person[]> }

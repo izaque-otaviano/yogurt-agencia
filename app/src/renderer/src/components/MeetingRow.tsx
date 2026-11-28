@@ -10,10 +10,20 @@ import { FolderName } from './FolderDialogs'
 import { addMeetingsToFolder } from '../folders'
 import type { FolderMemberships } from '../folderSelection'
 import { toasts } from './TrashToast'
+import { symbolIcon } from '@/components/ui/material-symbol'
+import { directoryLabels } from '../directoryLabels'
+
+export const StarFilled = symbolIcon('star'), StarOutline = symbolIcon('star_outline')
+/** Adds to or takes out of Favorites; a failure says so rather than leaving the star wrong */
+export async function toggleStar(id: string, starred: boolean): Promise<boolean> {
+  const done = await window.yogurt.meetings.setStarred(id, starred).catch(() => false)
+  if (!done) toasts.add({ title: t("Yogurt couldn't make that change. Try again.") })
+  return done
+}
 
 /** Metadata and actions share the trailing column without moving the row content. */
-export function MeetingRow({ id, recording, children, selected, targets, memberships, busy, onSelect, onClick, onTrash }: {
-  id: string; recording: boolean; children: (openFolders: (suggestedId: string) => void, more: ReactNode) => ReactNode; selected: boolean; targets: string[]; busy: boolean
+export function MeetingRow({ id, recording, starred, children, selected, targets, memberships, busy, onSelect, onClick, onTrash }: {
+  id: string; recording: boolean; /** in Favorites; undefined: the row offers no star (the Trash) */ starred?: boolean; children: (openFolders: (suggestedId: string) => void, more: ReactNode) => ReactNode; selected: boolean; targets: string[]; busy: boolean
   memberships: FolderMemberships
   onSelect: () => void; onClick: (event: MouseEvent) => void; onTrash: (ids: string[]) => void
 }) {
@@ -69,7 +79,10 @@ export function MeetingRow({ id, recording, children, selected, targets, members
     {presence.value && createPortal(<div {...presence.props} ref={menu} id={menuId} data-testid="meeting-row-menu" role="menu" aria-label={t('More')} onKeyDown={menuKey}
       className="menu-entry meeting-row-menu" style={{ visibility: 'hidden' }}>
       {inFolders ? <FolderPicker key={folderTargets.join(',')} meetingIds={folderTargets} memberships={memberships} suggestedId={memberships[id]?.length ? undefined : suggestedId} testId="meeting-row-folders" onNew={() => { close(); setNamingFolder(true) }} /> : <>
-        {!selected && <><button role="menuitem" data-testid="meeting-select" onClick={() => { onSelect(); close() }}><ListChecks size={15} aria-hidden="true" />{t('Select')}</button><div role="separator" className="meeting-menu-divider" /></>}
+        {!selected && <><button role="menuitem" data-testid="meeting-select" onClick={() => { onSelect(); close() }}><ListChecks size={15} aria-hidden="true" />{t('Select')}</button>
+          {starred !== undefined && <button role="menuitem" data-testid="meeting-star" onClick={() => { close(); void toggleStar(id, !starred) }}>
+            {starred ? <StarFilled size={15} aria-hidden="true" /> : <StarOutline size={15} aria-hidden="true" />}{starred ? directoryLabels().unstar : directoryLabels().star}</button>}
+          <div role="separator" className="meeting-menu-divider" /></>}
         <button role="menuitem" aria-haspopup="menu" onClick={() => setInFolders(true)}><FolderIcon size={15} aria-hidden="true" /><span className="flex-1">{selected ? t('Add {count} meetings to folder', { count: targets.length }) : t('Add to folder')}</span><ChevronRight size={14} aria-hidden="true" className="rtl:-scale-x-100" /></button>
         <button role="menuitem" data-testid="past-note-trash" disabled={busy || (recording && !selected)} title={recording ? t('Stop the recording first') : undefined} className="text-danger" onClick={() => { close(); onTrash(targets) }}><Trash2 size={15} aria-hidden="true" />{selected ? t('Move {count} meetings to Trash', { count: targets.length }) : t('Move to Trash')}</button>
       </>}

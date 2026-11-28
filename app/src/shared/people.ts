@@ -41,15 +41,26 @@ export function resolvedPersonName(email: string, display: string | null, seen: 
   return names[0] || fallback
 }
 
+/** Free mail providers: an address there says nothing about the company someone works for. */
+export const PUBLIC_MAIL_DOMAINS: ReadonlySet<string> = new Set([
+  'gmail.com', 'googlemail.com', 'outlook.com', 'outlook.com.br', 'hotmail.com', 'hotmail.com.br', 'live.com', 'live.com.br', 'msn.com',
+  'icloud.com', 'me.com', 'mac.com', 'yahoo.com', 'yahoo.com.br', 'ymail.com', 'aol.com', 'proton.me', 'protonmail.com', 'pm.me',
+  'gmx.com', 'gmx.net', 'zoho.com', 'yandex.com', 'mail.com', 'bol.com.br', 'uol.com.br', 'terra.com.br', 'ig.com.br', 'r7.com', 'globo.com', 'globomail.com',
+  'mail.example',
+])
+/** The company an address belongs to: its domain, or null for a personal or invalid address. */
+export function companyDomain(email: string | null | undefined): string | null {
+  const match = /^[^\s@]+@([^\s@]+\.[^\s@]+)$/.exec(email?.trim().toLowerCase() ?? '')
+  return match && !PUBLIC_MAIL_DOMAINS.has(match[1]) ? match[1] : null
+}
 // shortcut: company labels use domain text, use verified organization metadata when available.
+export const companyLabel = (domain: string) => domain.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+
 export function groupPeople<Row extends { p: Person }>(rows: Row[]) {
   const groups = new Map<string, { domain: string; label: string; people: Row[] }>()
-  const personal = new Set(['gmail.com', 'outlook.com', 'hotmail.com', 'icloud.com', 'yahoo.com', 'proton.me', 'protonmail.com', 'mail.example'])
   for (const row of rows) {
-    const email = row.p.email?.trim().toLowerCase() ?? ''
-    const match = /^[^\s@]+@([^\s@]+\.[^\s@]+)$/.exec(email)
-    const domain = match && !personal.has(match[1]) ? match[1] : ''
-    const label = domain ? domain.split('.')[0].replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) : ''
+    const domain = companyDomain(row.p.email) ?? ''
+    const label = domain ? companyLabel(domain) : ''
     if (!groups.has(domain)) groups.set(domain, { domain, label, people: [] })
     groups.get(domain)!.people.push(row)
   }

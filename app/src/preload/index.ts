@@ -87,6 +87,7 @@ const api: YogurtApi = {
     changeAttendee: (id, action, person, index) => ipcRenderer.invoke('meetings:change-attendee', id, action, person, index),
     setAttendees: (id, people) => ipcRenderer.invoke('meetings:set-attendees', id, people),
     linkEvent: (id, eventId, day) => ipcRenderer.invoke('meetings:link-event', id, eventId, day),
+    setStarred: (id, starred) => ipcRenderer.invoke('meetings:set-starred', id, starred),
     onChange: (cb) => {
       const on = () => cb()
       ipcRenderer.on('meetings:changed', on)
@@ -323,6 +324,8 @@ const api: YogurtApi = {
     onLanguage: (cb) => { const f = (_e: unknown, locale: string) => cb(locale); ipcRenderer.on('settings:language', f); return () => { ipcRenderer.off('settings:language', f) } },
     setSpoken: (v) => ipcRenderer.invoke('settings:spoken', v),
   },
+  people: { list: () => ipcRenderer.invoke('people:list'), get: (key) => ipcRenderer.invoke('people:get', key) },
+  companies: { list: () => ipcRenderer.invoke('companies:list'), get: (domain) => ipcRenderer.invoke('companies:get', domain) },
   search: { query: (q, folder, people) => ipcRenderer.invoke('search:query', q, folder, people), people: () => ipcRenderer.invoke('search:people') },
   folders: {
     projectTasks: (id) => ipcRenderer.invoke('folders:project-tasks', id),

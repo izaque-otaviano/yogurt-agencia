@@ -12,6 +12,7 @@ import { symbolIcon } from '@/components/ui/material-symbol'
 
 // Filled Google Material Symbols for the sidebar destinations
 const Search = symbolIcon('search'), MeetingFile = symbolIcon('event'), AskBubble = symbolIcon('forum'), ListChecks = symbolIcon('view_week')
+const Star = symbolIcon('star'), PeopleGroup = symbolIcon('group'), Companies = symbolIcon('domain')
 import type { MeetingView, Folder, WidgetView } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { command, keys, onMac } from '../keys'
@@ -23,6 +24,7 @@ import { NotesSetup } from './NotesSetup'
 import { CornerMenu } from './CornerMenu'
 import { AiStatusCard } from './AiStatusCard'
 import { weekLabels } from '../weekLabels'
+import { directoryLabels } from '../directoryLabels'
 
 export function Workspace({ route, meeting, folders, go, back, forward, search, shortcuts, collapsed, sidebarMotion, toggleSidebar, children }: {
   meeting?: Pick<MeetingView, 'id' | 'title'>
@@ -44,7 +46,8 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
   const sidebarTransition = { duration: sidebarMotion ? 0.2 : 0, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }
   const note = route.startsWith('/note/')
   // a saved chat (/chat/<id>) is still under Chat
-  const section = route.startsWith('/settings/') ? '/settings' : route.startsWith('/chat/') ? '/chat' : route
+  const section = route.startsWith('/settings/') ? '/settings' : route.startsWith('/chat/') ? '/chat'
+    : route.startsWith('/people/') ? '/people' : route.startsWith('/companies/') ? '/companies' : route
   const returnToRecording = recording?.kind === 'recording' && route !== `/note/${recording.meetingId}`
   useEffect(() => {
     const ask = () => {
@@ -72,6 +75,9 @@ export function Workspace({ route, meeting, folders, go, back, forward, search, 
     { route: '', label: t('Meetings'), Icon: MeetingFile, testId: 'nav-home' },
     { route: '/chat', label: t('Ask'), Icon: AskBubble, testId: 'nav-chat' },
     { route: '/my-week', label: weekLabels().title, Icon: ListChecks, testId: 'nav-my-week' },
+    { route: '/favorites', label: directoryLabels().favorites, Icon: Star, testId: 'nav-favorites' },
+    { route: '/people', label: directoryLabels().people, Icon: PeopleGroup, testId: 'nav-people' },
+    { route: '/companies', label: directoryLabels().companies, Icon: Companies, testId: 'nav-companies' },
   ]
   const folder = route.startsWith('/folder/') ? folders?.find((s) => route === `/folder/${s.id}`) : undefined
   const current = links.find((link) => link.route === section) ?? (route.startsWith('/folder/') ? { label: folder?.name ?? t('Folder') } : undefined)

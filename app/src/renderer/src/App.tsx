@@ -21,6 +21,7 @@ import { ChatPage } from './screens/ChatPage'
 import { BootScreen, MacLaunch } from './components/BootScreen'
 import { bootHoldMs } from '../../shared/onboarding'
 import { Folder } from './screens/Folder'
+import { CompanyList, CompanyPage, Favorites, PeopleList, PersonPage } from './screens/Directory'
 import { AskRecordingWait, watchRecordingWait } from './askAvailability'
 import { useFolderRead } from './folders'
 import type { LibrarySource, MeetingView, OnboardingPlan, SetupState } from '../../shared/types'
@@ -208,6 +209,11 @@ export function App() {
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />
     : route === '/my-week' ? <MyWeek folders={folders} filters={weekFilters} setFilters={setWeekFilters}
       openFolder={id => go(`/folder/${id}`)} openSource={openSource} />
+    : route === '/favorites' ? <Favorites open={open} openFolder={id => go(`/folder/${id}`)} />
+    : route === '/people' ? <PeopleList go={go} />
+    : route.startsWith('/people/') ? <PersonPage key={route} personKey={route.slice('/people/'.length)} go={go} open={open} />
+    : route === '/companies' ? <CompanyList go={go} />
+    : route.startsWith('/companies/') ? <CompanyPage key={route} domain={route.slice('/companies/'.length)} go={go} open={open} />
     : trash ? <Trash open={open} /> : folderScreen || <Home open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={searching} />
   const mac = window.yogurt.platform === 'darwin'
   const startupError = !setup && setupFailed

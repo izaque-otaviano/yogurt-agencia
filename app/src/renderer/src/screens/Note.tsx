@@ -29,6 +29,8 @@ import { MicToggle, MicFeedback } from '../components/MicToggle'
 import { RecordingAction } from '../components/RecordingAction'
 import { ShareMenu } from '../components/ShareMenu'
 import { NoteMenu, summaryAction } from '../components/NoteMenu'
+import { StarFilled, StarOutline, toggleStar } from '../components/MeetingRow'
+import { directoryLabels } from '../directoryLabels'
 import { AgencyDraftActions } from '../components/AgencyDraftActions'
 import { RecordApproval } from '../components/ProjectApprovals'
 import { TaskSuggestionReview } from '../components/TaskSuggestionReview'
@@ -396,7 +398,10 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           <ModalClose data-dialog-cancel data-testid="resume-cancel" className="workspace-button">{t('Cancel')}</ModalClose>
         </div>
       </Modal>}
-      <div data-testid="note-topbar" className="note-topbar no-drag fixed end-4 top-[10px] z-[60]">
+      <div data-testid="note-topbar" className="note-topbar no-drag fixed end-4 top-[10px] z-[60] flex items-center gap-1">
+          {!trashed && <button data-testid="note-star" className="ghost-btn workspace-icon note-star" aria-pressed={!!m.starred}
+            aria-label={m.starred ? directoryLabels().unstar : directoryLabels().star} title={m.starred ? directoryLabels().unstar : directoryLabels().star}
+            onClick={() => void toggleStar(id, !m.starred)}>{m.starred ? <StarFilled size={18} aria-hidden="true" /> : <StarOutline size={18} aria-hidden="true" />}</button>}
           <NoteMenu key={id} transcription={{reason:transcriptReason,run:()=>void runTranscript(true)}} generation={generation} hasSummary={hasSummary} edited={notes.edited || editedHere} rewriteOpen={rewriteOpen} setRewriteOpen={setRewriteOpen}
             templates={workflows?.filter(item => item.kind === 'template')}
             onWriteAgain={(note, templateId) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note, templateId) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
