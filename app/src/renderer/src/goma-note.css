@@ -105,7 +105,8 @@ input.note-title-type { background: var(--md-sys-color-surface-container-low); b
 
 /* ---------- transcript: avatars, times, speakers ---------- */
 .turn-head { align-items: center; }
-.turn-avatar { flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--md-sys-color-surface-container); align-self: center; }
+.turn-avatar { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--md-sys-color-surface-container); align-self: center; }
+.transcript-turn[data-track=me] .turn-avatar { order: 1; }
 .turn-head .line-who { font-weight: 600; color: var(--md-sys-color-on-surface); }
 .turn-head .turn-time { font-size: 11px; color: var(--md-sys-color-outline); }
 .bubble { border-radius: 14px; padding: 7px 12px; font-size: 14px; line-height: 1.55; }

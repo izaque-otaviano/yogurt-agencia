@@ -605,4 +605,4 @@ export type ConversationSummary = { id: string; title: string; updatedAt: number
 export type McpStatus = { enabled: boolean; changes: boolean; clients: string[]; command: string }
 /** Settings → Updates. available: this build updates itself (not in development or a preview); next: the version found */
 /** download: Goma on a Mac without a Developer ID can't install updates itself; a newer version waits to be downloaded */
-export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'download' | 'error'; next?: string; dismissed?: boolean }
+export type UpdateStatus = { version: string; available: boolean; on: boolean; state: 'idle' | 'checking' | 'latest' | 'downloading' | 'ready' | 'download' | 'error'; next?: string; dismissed?: boolean; progress?: number }

@@ -530,6 +530,7 @@ test('a backup carries folders and which meetings are in them', async () => {
     await newFolder(a.page, 'Zulu')
     await a.page.evaluate(async () => { const folders = await window.yogurt.folders.list(); await window.yogurt.folders.reorder(folders.map(f => f.id).reverse()) })
     await openFromCorner(a.page, 'settings-open')
+    await a.page.getByTestId('settings-nav-data').click()
     await a.page.getByTestId('backup-export').click()
     await expect(a.page.getByTestId('backup-said')).toContainText('Exported 4 meetings')
   } finally { await a.app.close() }
@@ -538,6 +539,7 @@ test('a backup carries folders and which meetings are in them', async () => {
   try {
     await expect(b.page.getByTestId('sidebar-folder')).toHaveCount(0)
     await openFromCorner(b.page, 'settings-open')
+    await b.page.getByTestId('settings-nav-data').click()
     await b.page.getByTestId('backup-import').click()
     await expect(b.page.getByTestId('backup-said')).toHaveText('Added 4 meetings.')
     await expect(b.page.getByTestId('sidebar-folder-open')).toHaveText([/Zulu/, /Partners/])

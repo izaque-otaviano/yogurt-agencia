@@ -1,3 +1,4 @@
+import { ProgressBar } from '../components/ProgressBar'
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { AiModelsPanel } from '../components/AiModelsPanel'
 import { LoaderCircle } from '../components/Icons'
@@ -234,9 +235,7 @@ function Ready({ state }: { state: SetupState }) {
         <button data-testid="setup-retry" className="ob-button primary no-drag" onClick={() => void window.yogurt.setup.retry()}>{t('Try again')}</button>
       ) : (
         <div className="ob-progress">
-          <div data-testid="setup-progress" role="progressbar" aria-label={transcriptionPhase(state)} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} className="ob-progress-track">
-            <div className="ob-progress-fill" style={{ transform: `scaleX(${pct / 100})` }} />
-          </div>
+          <ProgressBar testId="setup-progress" label={transcriptionPhase(state)} value={pct} />
           <p role="status" data-testid="setup-percent" className="ob-progress-label tabular-nums">
             <span>{transcriptionPhase(state)}</span><span className="ob-progress-percent">{transcriptionPercent({ ...state, fraction: shown + Number.EPSILON })}</span>
           </p>

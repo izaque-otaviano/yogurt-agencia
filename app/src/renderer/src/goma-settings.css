@@ -20,7 +20,7 @@
   transition: background-color var(--md-sys-motion-fast) ease, color var(--md-sys-motion-fast) ease;
 }
 .gs-nav a:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent); color: var(--md-sys-color-on-surface); }
-.gs-nav a[aria-current=true] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
+.gs-nav a[aria-current=page] { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600; }
 .gs-nav a:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
 .gs-content.settings-content { max-width: 680px; margin: 0; padding: 0; }
 .gs-section { margin-bottom: 40px; }
@@ -224,3 +224,12 @@ html.widget, .widget-pill[data-illustration] { --pill: #352C3C; --pill-ink: #F9E
 html:root.main-window .app-toast { background: var(--md-sys-color-inverse-surface); border-color: transparent; backdrop-filter: none; }
 html:root.main-window .app-modal { background: var(--md-sys-color-surface-container-high); border-color: transparent; backdrop-filter: none; }
 html:root.main-window .menu-entry[role=menu] { background: var(--md-sys-color-surface-container); border-color: var(--md-sys-color-outline-variant); backdrop-filter: none; }
+
+.gs-settings .workspace-button.tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  border-color: transparent;
+}
+.gs-settings .workspace-button.tonal:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-secondary-container) 88%, var(--md-sys-color-on-secondary-container));
+}

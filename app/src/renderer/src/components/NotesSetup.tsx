@@ -1,3 +1,4 @@
+import { ProgressBar } from './ProgressBar'
 import { useEffect, useState } from 'react'
 import { Popover } from '@base-ui/react/popover'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
@@ -65,9 +66,7 @@ export function NotesSetup({ go }: { go: (route: string) => void }) {
               <strong role={failed ? 'status' : undefined}>{failed ? upgrading ? t('Upgrade paused') : t('Download stopped') : text.progress || (upgrading ? t('Upgrading AI') : t('Downloading AI'))}</strong>
               <span>{failed ? text.progress : upgrading ? percent !== undefined && notesPercent(fraction!) : text.eta}</span>
             </div>
-            <div className="notes-download-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
-              <span style={{ width: `${percent ?? 0}%` }} />
-            </div>
+            <ProgressBar label={label} value={percent ?? (failed ? 0 : undefined)} />
             <div className="notes-download-footer">
               <p className="notes-download-support">{failed
                 ? error

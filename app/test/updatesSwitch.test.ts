@@ -109,10 +109,13 @@ it('a feed that fails to arrive is tried again, and turning updates off stops th
     handlers.get('updates:check')!()
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(3)
     updater.emit('update-available', { version: '0.3.7' })
+    updater.emit('download-progress', { percent: 41.8 })
+    expect(handlers.get('updates:status')!()).toMatchObject({ state: 'downloading', progress: 41 })
     handlers.get('updates:check')!()
     expect(updater.checkForUpdates).toHaveBeenCalledTimes(3)
     updater.emit('update-downloaded', { version: '0.3.7' })
     expect(handlers.get('updates:status')!()).toMatchObject({ on: false, state: 'ready', next: '0.3.7' })
+    expect(handlers.get('updates:status')!()).not.toHaveProperty('progress')
     expect(updater.autoInstallOnAppQuit).toBe(false)
   } finally { vi.clearAllTimers(); vi.useRealTimers() }
 })

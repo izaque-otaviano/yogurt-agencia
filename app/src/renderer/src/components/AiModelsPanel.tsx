@@ -1,3 +1,4 @@
+import { ProgressBar } from './ProgressBar'
 import { useEffect, useState } from 'react'
 import type { AiView } from '../../../main/cloudAi/ipc'
 import type { TestResult } from '../../../main/cloudAi/openaiCompat'
@@ -286,8 +287,7 @@ function LocalModels({ kind, rows, setup, onboarding }: { kind: 'asr' | 'llm'; r
             {r.installed && !r.selected && <span className="ai-badge ai-badge-quiet">Baixado</span>}
           </p>
           <p className="settings-description">{gb(r.bytes)}{r.note ? ` · ${r.note}` : ''}</p>
-          {mine && !dl!.error && <div className="ai-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl!.fraction * 100)}>
-            <span style={{ width: `${Math.round(dl!.fraction * 100)}%` }} /></div>}
+          {mine && !dl!.error && <ProgressBar label={r.name} value={dl!.fraction * 100} />}
           {mine && dl!.error && <p role="alert" className="settings-description text-danger">{dl!.error}</p>}
         </div>
         {r.selected ? null

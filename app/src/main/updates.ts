@@ -83,14 +83,20 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   let runningVersion = app.getVersion()
   let state: UpdateStatus['state'] = 'idle'
   let next: string | undefined, dismissedVersion: string | undefined
+  let progress: number | undefined
   const status = (): UpdateStatus => {
     const on = autoUpdateOn(loadSettings(d.file))
-    return { version: runningVersion, available: d.available || !!d.fake, on, state, next, dismissed: !!next && next === dismissedVersion }
+    return { version: runningVersion, available: d.available || !!d.fake, on, state, next, dismissed: !!next && next === dismissedVersion, ...(progress === undefined ? {} : { progress }) }
+  }
+  const publishStatus = () => {
+    const snapshot = status()
+    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('updates:status', snapshot)
   }
   const set = (s: UpdateStatus['state'], version?: string) => {
     state = s
     next = version
-    for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('updates:status', status())
+    progress = undefined
+    publishStatus()
   }
 
   ipcMain.handle('updates:status', status)
@@ -171,6 +177,13 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   updater.on('checking-for-update', () => set('checking'))
   updater.on('update-not-available', () => { checked(); set('latest') })
   updater.on('update-available', (info) => { checked(); set('downloading', info.version) })
+  updater.on('download-progress', ({ percent }) => {
+    if (state !== 'downloading' || !Number.isFinite(percent)) return
+    const value = Math.min(100, Math.max(0, Math.floor(percent)))
+    if (value === progress) return
+    progress = value
+    publishStatus()
+  })
   updater.on('update-downloaded', (info) => {
     set('ready', info.version)
     if (!Notification.isSupported() || d.quiet?.()) return

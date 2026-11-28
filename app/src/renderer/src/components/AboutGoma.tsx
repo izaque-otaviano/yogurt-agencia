@@ -5,7 +5,7 @@ import { settingsLabels } from '../settingsLabels'
 /** Open-source pieces named in the About card. Their full license texts ship in the app's `licenses` folder. */
 export const openSourceCredits = [
   ['Electron', 'MIT'], ['React', 'MIT'], ['Base UI', 'MIT'], ['whisper.cpp', 'MIT'], ['Silero VAD', 'MIT'],
-  ['Opus', 'BSD-3-Clause'], ['ical.js', 'MPL-2.0'], ['Open Sans', 'OFL'], ['Noto Serif', 'OFL'], ['Material Symbols', 'Apache-2.0'],
+  ['Opus', 'BSD-3-Clause'], ['ical.js', 'MPL-2.0'], ['Google Sans Flex', 'OFL'], ['Noto Serif', 'OFL'], ['Material Symbols', 'Apache-2.0'],
 ] as const
 
 /** Settings → About: the name, the version, the open-source licenses and the credit the Yogurt (MIT) license asks for. No outside links. */

@@ -47,6 +47,7 @@ test('an AI app on this Mac reads meetings through yogurt-mcp only once Settings
     expect(off.text).toContain('Settings')
 
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-data').click()
     const toggle = page.getByTestId('ai-apps-toggle')
     await expect(toggle).toHaveAttribute('aria-checked', 'false')
     await toggle.click()
@@ -88,6 +89,7 @@ test('an AI app on this Mac reads meetings through yogurt-mcp only once Settings
     await page.getByTestId('nav-home').click()
     await expect(page.getByTestId('home')).toBeVisible()
     await openFromCorner(page, 'settings-open')
+    await page.getByTestId('settings-nav-data').click()
     await expect(toggle).toHaveAttribute('aria-checked', 'true')
     await page.getByTestId('ai-apps-retry').click()
     await expect(toggle).toHaveAttribute('aria-checked', 'false')

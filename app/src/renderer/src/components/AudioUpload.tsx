@@ -16,7 +16,7 @@ export function AudioUploadDialog({ file, durationMs, status, closing, onStart, 
   useLayoutEffect(()=>setAt(inferred),[file.token,durationMs])
   const busy=!!status&&status.phase!=='error',reading=status?.phase==='reading'
   const heading=reading?t('Reading the file…'):t('Upload a file')
-  return <Modal closing={closing} title={heading} onCancel={onCancel} busy={busy} testId="audio-upload">
+  return <Modal closing={closing} title={heading} onCancel={onCancel} busy={busy} progress={status?.fraction === undefined ? undefined : status.fraction * 100} testId="audio-upload">
     <form onSubmit={e=>{e.preventDefault();if(!busy){if(durationMs==null)onInspect?.();else onStart(file.title,at)}}}>
       <div className="audio-upload-fields">
         <p className="audio-upload-file">{reading?<Loader className="flex-none" size={16} aria-hidden="true"/>:<FileAudio size={16} aria-hidden="true"/>}<span title={file.name}>{file.name}</span></p>

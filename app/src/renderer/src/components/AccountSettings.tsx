@@ -1,3 +1,4 @@
+import { ProgressBar } from './ProgressBar'
 import { useEffect, useState } from 'react'
 import type { AccountStatus } from '../../../main/cloud/account'
 import { accountLabels } from '../accountLabels'
@@ -43,7 +44,7 @@ export function AccountSettings() {
       {(!status || status.status === 'signed-out') && <div className="settings-row">
         <div className="settings-row-copy">
           <p className="settings-description">{status && !status.configured ? label.notConfigured : label.intro}</p>
-          {busy === 'sign-in' && <p role="status" className="settings-description">{label.waiting}</p>}
+          {busy === 'sign-in' && <><p role="status" className="settings-description">{label.waiting}</p><ProgressBar label={label.waiting} /></>}
         </div>
         <button data-testid="account-sign-in" className="workspace-button primary" disabled={!status?.configured || !!busy} onClick={() => void signIn()}>
           {label.signIn}
