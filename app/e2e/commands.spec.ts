@@ -111,10 +111,8 @@ test('@everywhere search returns focus with the same ring the opener had', async
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('settings')).toBeVisible()
     await expect(search).toHaveCount(0)
-    if (await page.evaluate(() => window.yogurt.capabilities.calendarLink)) {
-      await expect(page.getByTestId('calendar-link-add')).toHaveAttribute('aria-expanded', 'true')
-      await expect(page.getByTestId('calendar-link-input')).not.toBeFocused()
-    }
+    await expect(page.getByTestId('settings-nav-general')).toHaveAttribute('aria-current', 'page')
+    await expect(page.getByTestId('calendar-settings')).toHaveCount(0)
     await expect(opener).toBeFocused()
     await expect(opener).toHaveCSS('outline-style', 'none')
 
@@ -785,3 +783,4 @@ test('the palette recovers from a rejected read', async () => {
     await expect(page.getByRole('listbox')).toHaveAttribute('aria-busy', 'false')
   } finally { await app.close() }
 })
+
