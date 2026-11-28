@@ -3,7 +3,7 @@ import { avatarFor } from '@/lib/avatar'
 import { transcriptionLabel } from '../../../shared/transcription'
 import { LoadingContent } from '../components/LoadingContent'
 import { StartRecording } from '../components/StartRecording'
-import { Mic, Search, SidebarToggle, Check, Circle, FileText } from '../components/Icons'
+import { Mic, Search, AskBubble, SidebarToggle, Check, Circle, FileText } from '../components/Icons'
 import { createPortal } from 'react-dom'
 import { readAgendaOpen, saveAgendaOpen } from '../agenda'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
@@ -30,7 +30,7 @@ const PAGE = 40
 const loadedCounts = new Map<string, number>()
 
 /** The workspace, backed by the existing meeting and calendar bridge. */
-export function Home({ open, openSearch, openFolder, agendaJump, searching }: { open: (id: string) => void; openSearch: () => void; openFolder?: (id: string) => void; agendaJump?: { at: number }; searching?: boolean }) {
+export function Home({ open, openSearch, openAsk, openFolder, agendaJump, searching }: { open: (id: string) => void; openSearch: () => void; openAsk: () => void; openFolder?: (id: string) => void; agendaJump?: { at: number }; searching?: boolean }) {
   const past = usePastNotes()
   const day = useDay()
   const recording = past.cards?.find((c) => c.state === 'recording')
@@ -44,6 +44,26 @@ export function Home({ open, openSearch, openFolder, agendaJump, searching }: { 
   }
   const [emptyActions, setEmptyActions] = useState<HTMLDivElement | null>(null)
   const calendar = window.yogurt.capabilities.calendar
+  const [upcoming, setUpcoming] = useState<Awaited<ReturnType<typeof window.yogurt.calendar.comingUp>>['events'][number]>()
+  useEffect(() => {
+    if (!calendar) return
+    let request = 0
+    const refresh = async () => {
+      const current = ++request
+      const result = await window.yogurt.calendar.comingUp().catch(() => undefined)
+      if (request !== current) return
+      const now = Date.now()
+      const next = result?.status === 'granted' ? result.events
+        .filter(event => !event.declined && event.end > now)
+        .sort((a, b) => a.start - b.start)[0] : undefined
+      setUpcoming(next)
+    }
+    const calendarChanged = window.yogurt.calendar.onChange(() => { setUpcoming(undefined); void refresh() })
+    const meetingsChanged = window.yogurt.meetings.onChange(refresh)
+    const timer = setInterval(refresh, 60_000)
+    void refresh()
+    return () => { request++; clearInterval(timer); calendarChanged(); meetingsChanged() }
+  }, [calendar, calendarRevision])
   const [agendaOpen, setAgendaOpen] = useState(readAgendaOpen)
   const [listReady, setListReady] = useState(false)
   useMeetingDateJump(agendaJump, past, listReady && !searching)
@@ -82,6 +102,18 @@ export function Home({ open, openSearch, openFolder, agendaJump, searching }: { 
           <Search size={16} aria-hidden="true" />{t('Search meetings')}
         </button>
       </div>
+      {upcoming && !recording && <section className="home-next" aria-labelledby="home-next-heading">
+        <div className="home-next-marker"><Mic size={19} aria-hidden="true" /></div>
+        <div className="home-next-details">
+          <h2 id="home-next-heading">{t('Calendar')}</h2>
+          <p>{upcoming.title}</p>
+          <time dateTime={new Date(upcoming.start).toISOString()}>{dayLabel(upcoming.start, { weekday: true })} · {timeOf(upcoming.start)}–{timeOf(upcoming.end)}</time>
+        </div>
+        <button type="button" className="workspace-button primary" onClick={() => void start(upcoming.id)}>{t('Start recording')}</button>
+      </section>}
+      <button type="button" className="home-ask workspace-button" onClick={openAsk}>
+        <AskBubble size={17} aria-hidden="true" />{t('Ask about your meetings')}
+      </button>
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}
       <LoadingContent pending={!past.cards && !past.failed} onReady={() => setListReady(true)}
         testId="meetings-loading" skeleton={<MeetingListLoading />} className="library-load">
