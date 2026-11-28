@@ -103,7 +103,8 @@ function useFocus(ref: RefObject<HTMLButtonElement | null>, deps: unknown[]) {
 function AiChoiceScreen({ state, progress, onDone }: { state: SetupState; progress: Progress; onDone(): void }) {
   return (
     <Layout
-      testId="onboarding-ai" step="ai" kind="ai" motionKey="ai" art={<WelcomeArt />} progress={progress} state={state}
+      // no "everything stays on your computer" line here: the person may be choosing the cloud
+      testId="onboarding-ai" step="ai" kind="ai" motionKey="ai" art={<WelcomeArt />} progress={progress}
       title="Onde a IA vai rodar?"
       text="Local usa modelos baixados neste computador e nada sai dele. Na nuvem (Groq ou outra API), você usa sua própria chave e não precisa baixar modelos. Dá para mudar depois em Ajustes."
       actions={<div className="ob-ai"><AiModelsPanel onboarding onContinue={onDone} /></div>}

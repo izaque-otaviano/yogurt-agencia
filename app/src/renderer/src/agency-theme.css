@@ -154,4 +154,5 @@
 .ai-checks .bad { color: var(--danger); }
 .ai-remove { justify-self: start; }
 .ai-continue { display: grid; gap: 8px; justify-items: start; }
-.ob-ai { max-height: 62vh; overflow-y: auto; margin-top: 8px; }
+.ob-ai { margin-top: 8px; }
+.ob-ai .ai-models { padding: 0; }
