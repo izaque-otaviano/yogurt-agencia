@@ -1,5 +1,5 @@
 # Yogurt Agência: a Windows test installer (.exe) made by hand (Actions → "Windows: build de teste" → Run workflow).
-# Not signed: Windows SmartScreen warns once (More info → Run anyway). It never looks for updates (yogurtPreview).
+# Unsigned test installers also look for updates in Yogurt Agência's GitHub Releases.
 # The steps follow the original preview.yml: Rust helpers, whisper-server with Vulkan, the NSIS installer.
 name: 'Windows: build de teste'
 
@@ -9,7 +9,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: The version to build (e.g. 0.4.0); empty = a test build that never looks for updates
+        description: The version to build (e.g. 0.4.0); empty uses the version in app/package.json
         type: string
         default: ''
 
@@ -108,6 +108,10 @@ jobs:
           [ -n "$exe" ] || { echo "::error::the installer didn't put yogurt-agencia.exe under Programs"; exit 1; }
           case "$exe" in *[Pp]rograms/yogurt-agencia/*) ;; *) echo "::error::installed in $exe, not Programs\\yogurt-agencia (the original Yogurt uses Programs\\yogurt)"; exit 1 ;; esac
           dir=$(dirname "$exe"); echo "installed in $dir"; ls -la "$dir" "$dir/resources/bin"
+          feed="$dir/resources/app-update.yml"
+          grep -Fx 'provider: github' "$feed"
+          grep -Fx "owner: $GITHUB_REPOSITORY_OWNER" "$feed"
+          grep -Fx "repo: ${GITHUB_REPOSITORY#*/}" "$feed"
           echo "INSTALLED=$dir" >> "$GITHUB_ENV"
       - name: The installed helpers run
         timeout-minutes: 5

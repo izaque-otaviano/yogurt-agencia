@@ -1,14 +1,17 @@
-# Yogurt Agência: publishes a new version (Actions → "Publicar versão" → Run workflow, type the version).
+# Yogurt Agência: publishes when app/package.json's version changes on main, or from Actions → "Publicar versão".
 # Builds the Mac (.dmg) and Windows (.exe) through mac-teste.yml and windows-teste.yml, then makes the GitHub release
 # v<version> with both. Installed Windows copies download it themselves and install it on quit (latest.yml);
 # installed Macs see "Version X is available" with a download button (no Developer ID, so no self-install).
 name: 'Publicar versão'
 
 on:
+  push:
+    branches: [main]
+    paths: [app/package.json]
   workflow_dispatch:
     inputs:
       version:
-        description: 'Nova versão, maior que a atual (ex.: 0.4.0)'
+        description: 'Versão a publicar (ex.: 0.4.0)'
         required: true
         type: string
       notes:
@@ -18,42 +21,60 @@ on:
         default: ''
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: The version is new and well formed
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+          BEFORE: ${{ github.event.before }}
         run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Use a version like 0.4.0 (three numbers)"; exit 1; }
+          current=$(node -p "require('./app/package.json').version")
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            previous=$(git show "$BEFORE:app/package.json" | node -pe 'JSON.parse(require("node:fs").readFileSync(0, "utf8")).version')
+            [[ "$current" != "$previous" ]] || exit 0
+            VERSION=$current
+          fi
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo "::error::Use a version like 0.4.0 (three numbers)"; exit 1; }
           if gh release view "v$VERSION" >/dev/null 2>&1; then echo "::error::v$VERSION already exists"; exit 1; fi
           latest=$(gh release view --json tagName -q .tagName 2>/dev/null | sed 's/^v//' || true)
-          current=$(node -p "require('./app/package.json').version")
-          for floor in "$latest" "$current"; do
-            [ -z "$floor" ] && continue
-            [ "$(printf '%s\n%s\n' "$floor" "$VERSION" | sort -V | tail -1)" = "$VERSION" ] && [ "$floor" != "$VERSION" ] \
-              || { echo "::error::$VERSION must be newer than $floor"; exit 1; }
-          done
+          baseline=${previous:-$current}
+          [[ "$(printf '%s\n%s\n' "$baseline" "$VERSION" | sort -V | tail -1)" == "$VERSION" ]] \
+            || { echo "::error::$VERSION must be at least $baseline"; exit 1; }
+          if [[ -n "$latest" ]]; then
+            [[ "$(printf '%s\n%s\n' "$latest" "$VERSION" | sort -V | tail -1)" == "$VERSION" && "$latest" != "$VERSION" ]] \
+              || { echo "::error::$VERSION must be newer than release $latest"; exit 1; }
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
   mac:
     needs: check
+    if: needs.check.outputs.version != ''
     uses: ./.github/workflows/mac-teste.yml
     with:
-      version: ${{ inputs.version }}
+      version: ${{ needs.check.outputs.version }}
     secrets: inherit
   windows:
     needs: check
+    if: needs.check.outputs.version != ''
     uses: ./.github/workflows/windows-teste.yml
     with:
-      version: ${{ inputs.version }}
+      version: ${{ needs.check.outputs.version }}
     secrets: inherit
   publish:
-    needs: [mac, windows]
+    needs: [check, mac, windows]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -62,14 +83,18 @@ jobs:
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ inputs.version }}
+          VERSION: ${{ needs.check.outputs.version }}
           NOTES: ${{ inputs.notes }}
         run: |
           ls -la files
-          grep -q "version: $VERSION" files/latest.yml || { echo "::error::latest.yml is not for $VERSION"; cat files/latest.yml; exit 1; }
+          grep -Fxq "version: $VERSION" files/latest.yml || { echo "::error::latest.yml is not for $VERSION"; cat files/latest.yml; exit 1; }
+          installer=Yogurt-Agencia-windows-x64.exe
+          grep -Fx "path: $installer" files/latest.yml
+          checksum=$(openssl dgst -sha512 -binary "files/$installer" | openssl base64 -A)
+          grep -Fxq "sha512: $checksum" files/latest.yml || { echo "::error::latest.yml checksum does not match the Windows installer"; exit 1; }
           body="${NOTES:-Nova versão do Yogurt Agência.}
 
-          **Windows:** quem já tem o Yogurt Agência instalado recebe esta versão sozinho e ela instala ao fechar o app. Para instalar do zero, baixe Yogurt-Agencia-windows-x64.exe.
+          **Windows:** abra Configurações → Atualizações → Procurar atualizações. O app baixa a nova versão e oferece a opção de reiniciar para instalar. Com as atualizações automáticas ativadas, ela também é instalada ao fechar o app. Para instalar do zero, baixe Yogurt-Agencia-windows-x64.exe.
           **Mac:** o app avisa que há versão nova. Baixe Yogurt-Agencia-mac-arm64.dmg, arraste para Aplicativos e substitua o anterior."
           gh release create "v$VERSION" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Yogurt Agência $VERSION" --notes "$body" \
             files/Yogurt-Agencia-mac-arm64.dmg files/Yogurt-Agencia-windows-x64.exe files/Yogurt-Agencia-windows-x64.exe.blockmap files/latest.yml

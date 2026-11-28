@@ -21,4 +21,8 @@ describe("Yogurt Agência's Mac update check", () => {
     const fetcher = (async () => Response.json({ tag_name: 'v9.0.0', prerelease: true })) as unknown as typeof fetch
     expect(await latestRelease('0.4.0', fetcher)).toBeNull()
   })
+  it('treats the absence of a first release as up to date', async () => {
+    const fetcher = async () => new Response(null, { status: 404 })
+    expect(await latestRelease('0.3.79', fetcher)).toBeNull()
+  })
 })

@@ -563,7 +563,7 @@ function AiApps() {
   )
 }
 
-/** the version, and in a build that updates itself: the switch, what it's doing, Check now, and Restart Yogurt once a new version is ready */
+/** The installed version and the actions available for its update status. */
 function Updates() {
   const [status, setStatus] = useState<UpdateStatus>()
   const [blocked, setBlocked] = useState(false)
@@ -574,10 +574,12 @@ function Updates() {
   const change = useSettingSave('updates-save-retry', useCallback(() => { void window.yogurt.updates.status().then(setStatus) }, []))
   const toggle = () => status && change.save(async () => { setStatus(await window.yogurt.updates.set(!status.on)) })
   const restart = () => void window.yogurt.updates.restart().then((ok) => setBlocked(!ok))
+  const labels = updateLabels(status?.next ?? '')
+  const automaticLabel = onMac() ? labels.automaticMac : t('Update Yogurt automatically')
   const said = status?.available ? {
     idle: '', latest: t('Up to date'), checking: t('Checking for updates…'), error: t("Couldn't check for updates."),
     downloading: t('Downloading version {version}…', { version: status.next ?? '' }), ready: t('Yogurt {version} is ready', { version: status.next ?? '' }),
-    download: updateLabels(status.next ?? '').status,
+    download: labels.status,
   }[status.state] : ''
   return (
     <>
@@ -586,10 +588,10 @@ function Updates() {
         {status?.available &&
           <div className="settings-row">
             <div className="settings-row-copy">
-              <p className="settings-label">{t('Update Yogurt automatically')}</p>
-              <p className="settings-description">{t('New versions download in the background and install when you quit.')}</p>
+              <p className="settings-label">{automaticLabel}</p>
+              <p className="settings-description">{onMac() ? labels.automaticMacDescription : t('New versions download in the background and install when you quit.')}</p>
             </div>
-            <button data-testid="updates-toggle" disabled={change.busy} role="switch" aria-checked={status.on} aria-label={t('Update Yogurt automatically')} onClick={toggle} className="settings-toggle">
+            <button data-testid="updates-toggle" disabled={change.busy} role="switch" aria-checked={status.on} aria-label={automaticLabel} onClick={toggle} className="settings-toggle">
               <span className="settings-toggle-knob" />
             </button>
           </div>}
@@ -601,11 +603,11 @@ function Updates() {
             {blocked && <p className="settings-description">{t('You can restart once the recording stops.')}</p>}
           </div>
           {status?.state === 'download' &&
-            <button data-testid="updates-download" onClick={() => void window.yogurt.updates.download()} className="workspace-button primary settings-action">{updateLabels(status.next ?? '').download}</button>}
+            <button data-testid="updates-download" onClick={() => void window.yogurt.updates.download()} className="workspace-button primary settings-action">{labels.download}</button>}
           {status?.state === 'ready' &&
             <button data-testid="updates-restart" onClick={restart} className="workspace-button settings-action primary">{t('Restart Yogurt')}</button>}
-          {status?.available && status.on && (status.state === 'idle' || status.state === 'latest' || status.state === 'error') &&
-            <button data-testid="updates-check" onClick={() => void window.yogurt.updates.check()} className="workspace-button settings-action">{status.state === 'error' ? t('Try again') : t('Check now')}</button>}
+          {status?.available && status.state !== 'ready' && status.state !== 'download' &&
+            <button data-testid="updates-check" disabled={status.state === 'checking' || status.state === 'downloading'} onClick={() => void window.yogurt.updates.check()} className="workspace-button settings-action">{t('Check now')}</button>}
         </div>
       </div></LoadingContent>
     </>

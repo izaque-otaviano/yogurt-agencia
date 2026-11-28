@@ -27,7 +27,7 @@ export function updateCheckDue(o: { now: number; last: number | undefined; jitte
 /**
  * Installed copies update themselves from GitHub Releases (latest-mac.yml, latest.yml for the Windows installer,
  * latest-linux.yml). Not while developing, testing, or on a separate profile; on Linux only the AppImage can replace itself.
- * Never in a preview build (preview.yml by hand): it was never released, so there is nothing to look for.
+ * Test installers can also move to the next published release from this repository.
  */
 export function updatesOn(o: { packaged: boolean; fake: boolean; profile: boolean; feed: boolean; platform?: string; appImage?: boolean; preview?: boolean }): boolean {
   // Yogurt Agência: a test build updates to a published release too (both come from this repository), so the
@@ -55,6 +55,7 @@ export function newerVersion(a: string, b: string): boolean {
 /** The newest release, when it is newer than this copy: its version and the page to download it from */
 export async function latestRelease(current: string, fetcher: typeof fetch = fetch): Promise<{ version: string; url: string } | null> {
   const res = await fetcher(RELEASES_API, { headers: { accept: 'application/vnd.github+json' } })
+  if (res.status === 404) return null
   if (!res.ok) throw new Error(`releases: ${res.status}`)
   const r = await res.json() as { tag_name?: string; html_url?: string; draft?: boolean; prerelease?: boolean; assets?: Array<{ name: string; browser_download_url: string }> }
   if (!r.tag_name || r.draft || r.prerelease || !newerVersion(r.tag_name, current)) return null
@@ -72,9 +73,9 @@ export function finishQuit(): void {
 }
 
 /**
- * Settings → Updates: the version, what the updater is doing, the on/off switch, and Restart Yogurt once a version is ready.
+ * Settings → Updates: the version, a manual check, the automatic updates switch and Restart Yogurt once a version is ready.
  * available: false in a build that never updates (see updatesOn); Settings then shows only the version.
- * DOES NOT WORK WHILE RECORDING.
+ * Checks and downloads may run while recording, but restarting must wait.
  */
 export async function hookUpdates(d: { file: string; available: boolean; /** a Mac: check the releases and offer the download (no self-install) */ manual?: boolean; recording(): boolean; /** started by an AI app and not opened yet: no notification (#147) */ quiet?(): boolean; /** fake mode: a version already downloaded */ fake?: { version: string; restarted(): void }; /** tests */ now?(): number; jitterMs?: number }): Promise<void> {
   const now = d.now ?? Date.now
@@ -88,7 +89,7 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   }
   const set = (s: UpdateStatus['state'], version?: string) => {
     state = s
-    if (version) next = version
+    next = version
     for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('updates:status', status())
   }
 
@@ -103,11 +104,11 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   })
   ipcMain.handle('updates:check', () => { check() })
   let downloadUrl: string | undefined
-  ipcMain.handle('updates:download', () => { if (downloadUrl) void shell.openExternal(downloadUrl) })
+  ipcMain.handle('updates:download', () => { if (state === 'download' && downloadUrl) void shell.openExternal(downloadUrl) })
   ipcMain.handle('updates:later', () => {
     if (state !== 'ready' || !next) return
     dismissedVersion = next
-    set(state)
+    set(state, next)
   })
   ipcMain.handle('updates:restart', () => {
     if (state !== 'ready' || d.recording()) return false
@@ -115,7 +116,6 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
     if (d.fake) {
       d.fake.restarted()
       runningVersion = d.fake.version
-      next = undefined
       set('latest')
       return true
     }
@@ -125,7 +125,7 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   })
   // right away: at start (when due), Check for updates, and turning updates back on
   const check = () => {
-    if (d.fake || !autoUpdateOn(loadSettings(d.file)) || state === 'ready') return
+    if (!d.available || d.fake || state === 'checking' || state === 'downloading' || state === 'ready') return
     if (d.manual) { void manualCheck(); return }
     if (updater) updater.checkForUpdates().catch(() => {})
   }
@@ -174,7 +174,8 @@ export async function hookUpdates(d: { file: string; available: boolean; /** a M
   updater.on('update-downloaded', (info) => {
     set('ready', info.version)
     if (!Notification.isSupported() || d.quiet?.()) return
-    new Notification({ title: t('Yogurt {version} is ready', { version: info.version }), body: t('It installs the next time you quit Yogurt.') }).show()
+    const body = updater?.autoInstallOnAppQuit ? t('It installs the next time you quit Yogurt.') : t('Restart Yogurt')
+    new Notification({ title: t('Yogurt {version} is ready', { version: info.version }), body }).show()
   })
   updater.on('error', (err) => {
     console.warn('checking for a new version failed', err.message)

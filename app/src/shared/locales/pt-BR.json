@@ -590,7 +590,7 @@
   "Downloading version {version}…": "Baixando a versão {version}…",
   "Couldn't check for updates.": "Não foi possível procurar atualizações.",
   "You can restart once the recording stops.": "Você pode reiniciar quando a gravação parar.",
-  "Check now": "Verificar agora",
+  "Check now": "Procurar atualizações",
   "{count} selected": {
     "one": "{count} selecionada",
     "other": "{count} selecionadas"
