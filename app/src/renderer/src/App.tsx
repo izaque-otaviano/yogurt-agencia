@@ -227,7 +227,7 @@ export function App() {
     : route.startsWith('/people/') ? <PersonPage key={route} personKey={route.slice('/people/'.length)} go={go} open={open} />
     : route === '/companies' ? <CompanyList go={go} />
     : route.startsWith('/companies/') ? <CompanyPage key={route} domain={route.slice('/companies/'.length)} go={go} open={open} />
-    : trash ? <Trash open={open} /> : folderScreen || <Home open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={searching} />
+    : trash ? <Trash open={open} /> : folderScreen || <Home openAsk={() => go('/chat')} open={open} openSearch={openSearch} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={searching} />
   const mac = window.yogurt.platform === 'darwin'
   const startupError = !setup && setupFailed
   const launching = mac && !startupError && (!booted || holding)

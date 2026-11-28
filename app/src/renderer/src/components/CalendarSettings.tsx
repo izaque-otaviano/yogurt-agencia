@@ -66,7 +66,7 @@ export function CalendarSettings({ connect = false }: { connect?: boolean } = {}
     : `${selected[0].name} ${moreItems(selected.length - 1)}`
   const readFailed = view?.status === 'error' || sys === 'error'
   return <section data-testid="calendar-settings">
-    <h2 className="settings-section-heading">{t('Calendars')}</h2>
+    <h2 id="settings-calendars" tabIndex={-1} className="settings-section-heading">{t('Calendars')}</h2>
     <div className="settings-group">
       <button type="button" data-testid="calendar-settings-toggle" aria-expanded={open} aria-controls="settings-calendar-list" onClick={() => { expanded = !open; setOpen(expanded) }} className="settings-row settings-disclosure">
         <span className="settings-row-copy">

@@ -158,17 +158,31 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
         <div className="settings-content">
           <h1 data-testid="settings-heading" className="settings-heading">{t('Settings')}</h1>
 
+          <nav className="settings-jump" aria-label={t('Settings')}>
+            {[
+              ['updates', t('Updates')],
+              ['general', t('General')],
+              ['ai-models', 'Modelos de IA'],
+              ...(window.yogurt.capabilities.calendar ? [['calendars', t('Calendars')]] : []),
+              ['language', t('Language')],
+            ].map(([id, label]) => <a key={id} href={'#settings-' + id} onClick={event => {
+              event.preventDefault()
+              const heading = document.getElementById('settings-' + id)
+              heading?.scrollIntoView({ block: 'start' })
+              heading?.focus({ preventScroll: true })
+            }}>{label}</a>)}
+          </nav>
           <Updates />
 
           <AccountSettings />
 
-          <h2 id="settings-ai-models" className="settings-section-heading">Modelos de IA</h2>
+          <h2 id="settings-ai-models" tabIndex={-1} className="settings-section-heading">Modelos de IA</h2>
           <div className="settings-group"><AiModelsReveal reveal={focus === 'ai-models'} /></div>
 
           <h2 id="settings-my-context-heading" className="settings-section-heading">{myContextLabels().heading}</h2>
           <MyContextSetting />
 
-          <h2 className="settings-section-heading">{t('General')}</h2>
+          <h2 id="settings-general" tabIndex={-1} className="settings-section-heading">{t('General')}</h2>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setGeneralReady(true)}>
             <div className="settings-row">
               <label htmlFor="settings-theme" className="settings-label settings-row-copy">{t('Appearance')}</label>
@@ -280,7 +294,7 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
 
           {window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar'} />}
 
-          <h2 className="settings-section-heading">{t('Language')}</h2>
+          <h2 id="settings-language" tabIndex={-1} className="settings-section-heading">{t('Language')}</h2>
           <div data-testid="settings-language" className="settings-group">
             <AppLanguage />
             <SummaryLanguage />
@@ -585,7 +599,7 @@ function Updates() {
   }[status.state] : ''
   return (
     <>
-      <h2 className="settings-section-heading">{t('Updates')}</h2>
+      <h2 id="settings-updates" tabIndex={-1} className="settings-section-heading">{t('Updates')}</h2>
       <LoadingContent pending={!status} testId="updates-loading"><div data-testid="updates" className="settings-group">
         {status?.available &&
           <div className="settings-row">
