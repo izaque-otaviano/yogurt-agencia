@@ -51,6 +51,12 @@ import { openStore, type Store } from './store'
 import { calendars, eventIds, matchesEvent, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
 import { createCalendarLinks } from './calendarLink'
 import { createAccount, googleClient } from './cloud/account'
+import { createKeyStore } from './cloudAi/keys'
+import { resolve as resolveAi } from './cloudAi/providers'
+import { cloudTranscribe } from './cloudAi/cloudTranscribe'
+import { chooseNotesModel } from './cloudAi/cloudNotes'
+import { AiError } from './cloudAi/openaiCompat'
+import { whisperLanguage } from '../shared/spoken'
 import { getCalendar } from './calendarLink/get'
 import { createSignals } from './detectSignals'
 import { createMicWatch, spawnMicWatch } from './micWatch'
@@ -611,6 +617,16 @@ app.whenReady().then(() => {
   const calendarLinks = caps.calendar ? createCalendarLinks({
     file: join(userDataDir(), 'settings.json'), get: getCalendar, seal: sealSecret, open: openSecret,
   }) : null
+  // Yogurt Agência: cloud AI per job (Settings → AI models). Keys sealed apart from settings; resolved on each job
+  const aiKeys = createKeyStore({ file: join(userDataDir(), 'ai-keys.json'), seal: sealSecret, open: openSecret })
+  const aiFor = (task: 'transcription' | 'summary') => resolveAi(loadSettings(join(userDataDir(), 'settings.json')).ai, aiKeys, task)
+  const cloudTranscription = () => aiFor('transcription').kind !== 'local'
+  /** a cloud job stopped (no key, offline, quota…): the window says why, and the meeting keeps what it has */
+  const aiFailed = (task: 'transcription' | 'summary', id: string, e: unknown) => {
+    const kind = e instanceof AiError ? e.kind : 'server'
+    console.warn(`AI ${task} in the cloud stopped for ${id}: ${kind}`)
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send('ai:error', { task, kind, meetingId: id })
+  }
   // Yogurt Agência: the Google account (sign-in, recovery key, sync) and Google Calendar as one more calendar source
   const account = createAccount({
     file: join(userDataDir(), 'account.json'),
@@ -686,7 +702,7 @@ app.whenReady().then(() => {
   onWhisperGpuOff(() => speedStore(speedFile()).forget())
   hookTranscription({ store, modelPath: () => setup.installed()?.asr, smallerModels: () => setup.installed()?.smallerAsr ?? [],
     // the speed check's findings: whisper on the processor (faster there than on built-in graphics), or after the meeting
-    cpuOnly: () => !!setup.installed()?.asrCpu, afterMeeting: () => !!setup.installed()?.asrAfterMeeting, send: (seg) => {
+    cpuOnly: () => !!setup.installed()?.asrCpu, afterMeeting: () => cloudTranscription() || !!setup.installed()?.asrAfterMeeting, send: (seg) => {
     const order = seg.track === 'them' && seg.speaker ? store.speakerOrder(seg.meetingId, seg.speaker) : []
     const colored = { ...seg, speakerColor: speakerColor(seg.track, seg.speaker, order) }
     win?.webContents.send('transcript:segment', colored); sendWidgetTranscript('transcript:segment', colored)
@@ -758,11 +774,15 @@ app.whenReady().then(() => {
   // fake mode: the fixed Mac (a bigger one) unless a test asks for a 16 GB one
   const smallMac = isFake() ? process.env.YOGURT_FAKE_SMALL_MAC === '1' : isSmallMac(os.totalmem())
   const memory = notesMemory(smallMac)
-  const model = createNotesModel({ engine, modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) })
+  // Yogurt Agência: the summary's provider (local engine, or a cloud chat model) is asked on each job
+  const cloudSummary = () => { const a = aiFor('summary'); return a.kind === 'local' ? null : a.kind === 'no-key' ? 'no-key' as const : a }
+  /** something can write notes now: the local model is in, or summaries go to the cloud */
+  const notesReady = () => !!cloudSummary() || !!setup.notesPath()
+  const model = chooseNotesModel(createNotesModel({ engine, modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) }), cloudSummary, e => aiFailed('summary', '', e))
   // first run: the notes model lands after recording already works; jobs wait in the queue for it
   // the embedding model (meaning search across meetings) runs in the same worker and is let go with the notes model
   const embedder = createEmbedder({ engine, modelPath: () => setup.installed()?.embed, id: bundledCatalog.embedding.id, dims: bundledCatalog.embedding.dims })
-  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: memory.idleMs, backlogMs: transcriptionBacklogMs, onIdle: () => { void model.unload().catch(e => console.error('letting the notes model go failed', e)); void embedder.unload() }, modelReady: () => !!setup.notesPath() })
+  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: memory.idleMs, backlogMs: transcriptionBacklogMs, onIdle: () => { void model.unload().catch(e => console.error('letting the notes model go failed', e)); void embedder.unload() }, modelReady: notesReady })
   ipcMain.handle('setup:remove-upgrade', () => setup.removeUpgrade(remove => queue.enqueue(async () => {
     await model.unload()
     remove()
@@ -806,7 +826,7 @@ app.whenReady().then(() => {
   let finishing = false, discardUnsaved = false
   busyNow = () => !!activeMeeting() || queue.busy() || setup.state.phase === 'checking' || setup.state.phase === 'downloading'
   const savedTranscriptions = createSavedTranscriptions({
-    store, ready: () => !!setup.installed()?.asr, recording: () => !!activeMeeting() || !!resumingId || finishing, live: transcriptOpen,
+    store, ready: () => cloudTranscription() || !!setup.installed()?.asr, recording: () => !!activeMeeting() || !!resumingId || finishing, live: transcriptOpen,
     tracks: async id => {
       await recordingSettled(id)
       const tracks: Partial<Record<'me'|'them',AsyncIterable<Float32Array>>> = {}
@@ -817,7 +837,20 @@ app.whenReady().then(() => {
       }
       return tracks
     },
-    transcribe: (id,tracks,options) => transcribeRecorded(id,tracks,undefined,options),
+    transcribe: async (id,tracks,options) => {
+      const ai = aiFor('transcription')
+      if (ai.kind === 'local') return transcribeRecorded(id,tracks,undefined,options)
+      // the cloud: the saved recording, in pieces under the provider's limit; each piece's lines saved as it comes back
+      try {
+        if (ai.kind === 'no-key') throw new AiError('invalid-key', null, `no key for ${ai.providerName}`)
+        return await cloudTranscribe(id, tracks, options?.fromMs ?? {}, {
+          provider: ai, signal: options?.signal, progress: options?.progress,
+          language: options?.language ?? whisperLanguage(spokenSetting(loadSettings(settingsFile))),
+          save: lines => { if (options?.save) options.save(lines); else { store.addSegments(lines); win?.webContents.send('meetings:changed') } },
+          saved: () => (options?.save ? store.transcriptionDraft(id) : store.segments(id, { hidden: true })),
+        })
+      } catch (e) { aiFailed('transcription', id, e); throw e }
+    },
     draft:id=>win?.webContents.send('transcript:draft',id),
     changed: (id,replaced) => {win?.webContents.send('meetings:changed');if(replaced){win?.webContents.send('transcript:replaced',id);void indexer.schedule()}},
     summarize: id => {void notes.writeAgain(id)},
@@ -897,7 +930,7 @@ app.whenReady().then(() => {
     const meeting = store.meeting(id)
     if (!meeting || meeting.trashedAt != null) return { error: 'failed' }
     if (meeting.state === 'recording' || askUnavailable()) return { error: 'recording' }
-    if (!setup.notesPath() || stopSavePending(id) || transcriptionBusy(meeting.transcriptionState)) return { error: 'unavailable' }
+    if (!notesReady() || stopSavePending(id) || transcriptionBusy(meeting.transcriptionState)) return { error: 'unavailable' }
     const signal = AbortSignal.timeout(120_000)
     try {
       const draft = await agencyDraft({ store, queue, model }, id, action.instruction, signal)
@@ -922,7 +955,7 @@ app.whenReady().then(() => {
       win?.webContents.send('conversations:changed', v)
       if (v.chips.length === 1 && v.chips[0].kind === 'meeting') win?.webContents.send('chat:changed', { ...v, meetingId: v.chips[0].id })
     }, sendList: (l) => win?.webContents.send('conversations:list', l),
-    waitsForMeeting, waitsForModel: () => !setup.notesPath(),
+    waitsForMeeting, waitsForModel: () => !notesReady(),
     // a meeting read in ahead during a recording only where reading ahead is allowed (32 GB and up; the fake Mac is big)
     warmAllowed: () => !activeMeeting() || (isFake() ? !smallMac : readAheadAllowed(os.totalmem())),
   })
@@ -991,7 +1024,7 @@ app.whenReady().then(() => {
     return taskSuggestions.view(meeting.id)
   })
   ipcMain.handle('task-suggestions:generate', (e, id: unknown) =>
-    e.sender === win?.webContents && isId(id) && !!setup.notesPath() && !stopSavePending(id) &&
+    e.sender === win?.webContents && isId(id) && notesReady() && !stopSavePending(id) &&
     !transcriptionBusy(store.meeting(id)?.transcriptionState) && taskSuggestions.schedule(id, true))
   ipcMain.handle('task-suggestions:approve', (e, id: unknown, folderId: unknown, selected: unknown) => {
     if (e.sender !== win?.webContents || !isId(id) || !isId(folderId) ||
@@ -1040,7 +1073,7 @@ app.whenReady().then(() => {
       setMyNotes: (id, md) => noteSaved(id, notes.replace(id, 'mine', md)),
       setSummary: (id, md) => noteSaved(id, notes.replace(id, 'enhanced', md)),
       rewriteSummary: (id, instruction) => (['waiting', 'writing'].includes(notes.view(id).status) || !writeAgain(id, instruction) ? 'busy' : 'queued'),
-      notesReady: () => !!setup.notesPath(),
+      notesReady,
       startRecording: (o) => recordingControls?.start(o) ?? Promise.resolve({ error: 'failed' as const }),
       pauseRecording: (id, paused) => recordingControls?.pause(id, paused) ?? false,
       stopRecording: (id) => { if (activeMeeting()?.id !== id) return false; stopMeeting(id, 'ai-app'); return true },

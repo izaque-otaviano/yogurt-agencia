@@ -28,7 +28,7 @@ describe('nothing leaves the Mac', () => {
     // Yogurt Agência: the Google account the person signs in to (sign-in, their Calendar, the app's own Drive folder)
     const google = ['main/cloud/account.ts', 'main/cloud/drive.ts', 'main/cloud/googleAuth.ts', 'main/cloud/googleCalendar.ts']
     // and Yogurt Agência's own releases page, read by the Mac's update check (updates.ts, api.github.com only)
-    const allowed = new Set(['main/downloader.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/updates.ts', ...google])
+    const allowed = new Set(['main/downloader.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/updates.ts', 'main/cloudAi/openaiCompat.ts', ...google])
     const calls = files(src).filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /(?<![.\w]|async )fetch\(|(\?\?|=) fetch\b|net\.request|from 'node:https?'|require\('https?'\)|new WebSocket|XMLHttpRequest|raw\.githubusercontent/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(src.length + 1).replaceAll('\\', '/'))
@@ -38,6 +38,10 @@ describe('nothing leaves the Mac', () => {
     // and those Google files only ever name Google's own addresses
     const hosts = google.flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]))
     expect(hosts.filter((h) => !/^(accounts\.google\.com|oauth2\.googleapis\.com|www\.googleapis\.com|developers\.google\.com)$/.test(h))).toEqual([])
+    // cloud AI (Settings → AI models, off unless chosen): the client names no host of its own, it calls the provider the
+    // person picked; the only one built in is Groq's
+    expect([...readFileSync(join(src, 'main/cloudAi/openaiCompat.ts'), 'utf8').matchAll(/https?:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual([])
+    expect([...readFileSync(join(src, 'shared/aiProviders.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual(['api.groq.com'])
     const updateHosts = [...readFileSync(join(src, 'main/updates.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])
     expect(updateHosts.filter((h) => h !== 'api.github.com' && h !== 'github.com')).toEqual([])
   })

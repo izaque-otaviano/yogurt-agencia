@@ -1,0 +1,151 @@
+// A client for OpenAI-compatible APIs (Groq, or any provider the person sets up), used only from the main process.
+// Transcription: POST {base}/audio/transcriptions. Summaries: POST {base}/chat/completions.
+// The key goes in the Authorization header and nowhere else: never in a log, an error message or a file.
+export type Capability = 'transcription' | 'summary'
+export type ProviderEndpoint = { baseUrl: string; name: string }
+type Fetch = typeof fetch
+
+export type AiErrorKind = 'invalid-key' | 'model-unavailable' | 'unsupported' | 'rate-limit' | 'too-large' | 'offline' | 'bad-url' | 'server'
+export class AiError extends Error {
+  constructor(public kind: AiErrorKind, public status: number | null, detail = '') { super(`${kind}${status ? ` (${status})` : ''}${detail ? `: ${detail}` : ''}`) }
+}
+
+/** The base URL, trimmed of a trailing slash; only https (or http on this computer, for a local server) */
+export function normalizeBaseUrl(raw: string): string | null {
+  let u: URL
+  try { u = new URL(raw.trim()) } catch { return null }
+  const local = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(u.hostname)
+  if (u.protocol !== 'https:' && !(u.protocol === 'http:' && local)) return null
+  if (u.username || u.password || u.search || u.hash) return null
+  return u.toString().replace(/\/+$/, '')
+}
+
+/** What a provider's error means for the person, from the status and the error body (never echoing the key) */
+export function classify(status: number, body: string): AiError {
+  const text = body.toLowerCase()
+  const detail = (() => { try { const j = JSON.parse(body); return String(j?.error?.message ?? j?.message ?? '').slice(0, 200) } catch { return body.slice(0, 200) } })()
+    .replace(/(sk|gsk|key)[-_][A-Za-z0-9_-]{8,}/g, '[chave]')
+  if (status === 401 || (status === 403 && /key|auth|permission|unauthori/.test(text))) return new AiError('invalid-key', status, detail)
+  if (status === 429 || /rate.?limit|quota|insufficient_quota|too many requests/.test(text)) return new AiError('rate-limit', status, detail)
+  if (status === 413 || /too large|file size|exceeds.*(size|limit)/.test(text)) return new AiError('too-large', status, detail)
+  if (/model.*(not.?found|does not exist|decommissioned|not available|unknown)|model_not_found/.test(text)) return new AiError('model-unavailable', status, detail)
+  if (status === 404 || status === 405 || status === 501 || /not supported|unsupported|does not support/.test(text)) return new AiError('unsupported', status, detail)
+  if (status >= 500) return new AiError('server', status, detail)
+  return new AiError('server', status, detail)
+}
+
+async function call(fetcher: Fetch, url: string, key: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  let res: Response
+  try {
+    res = await fetcher(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: init.signal ?? AbortSignal.timeout(timeoutMs) })
+  } catch (e) {
+    throw new AiError('offline', null, e instanceof Error ? e.name : '')
+  }
+  if (!res.ok) throw classify(res.status, await res.text().catch(() => ''))
+  return res
+}
+
+/** The models the key can use, when the provider lists them (GET /models); null when it doesn't */
+export async function listModels(p: ProviderEndpoint, key: string, fetcher: Fetch = fetch): Promise<string[] | null> {
+  try {
+    const res = await call(fetcher, `${p.baseUrl}/models`, key, { method: 'GET' }, 20_000)
+    const json = await res.json() as { data?: Array<{ id?: string }> }
+    return (json.data ?? []).map(m => String(m.id ?? '')).filter(Boolean).sort()
+  } catch (e) {
+    if (e instanceof AiError && (e.kind === 'unsupported')) return null
+    throw e
+  }
+}
+
+export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
+
+export async function chat(p: ProviderEndpoint, key: string, model: string, messages: ChatMessage[],
+  o: { fetcher?: Fetch; maxTokens?: number; temperature?: number; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string> {
+  const res = await call(o.fetcher ?? fetch, `${p.baseUrl}/chat/completions`, key, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, signal: o.signal,
+    body: JSON.stringify({ model, messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}) }),
+  }, o.timeoutMs ?? 180_000)
+  const json = await res.json() as { choices?: Array<{ message?: { content?: string | null } }> }
+  const text = json.choices?.[0]?.message?.content
+  if (typeof text !== 'string') throw new AiError('unsupported', res.status, 'no chat answer')
+  return text
+}
+
+export type CloudSegment = { startMs: number; endMs: number; text: string; noSpeech?: number }
+
+/** One audio file in, its text and timed segments out (verbose_json; plain json when the provider has no segments) */
+export async function transcribe(p: ProviderEndpoint, key: string, model: string, audio: { bytes: Uint8Array; name: string; mime: string },
+  o: { fetcher?: Fetch; language?: string | null; prompt?: string; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<{ text: string; segments: CloudSegment[]; language?: string }> {
+  const send = async (format: 'verbose_json' | 'json') => {
+    const form = new FormData()
+    form.append('file', new Blob([new Uint8Array(audio.bytes)], { type: audio.mime }), audio.name)
+    form.append('model', model)
+    form.append('response_format', format)
+    if (format === 'verbose_json') form.append('timestamp_granularities[]', 'segment')
+    if (o.language) form.append('language', o.language)
+    if (o.prompt) form.append('prompt', o.prompt.slice(0, 800))
+    form.append('temperature', '0')
+    return call(o.fetcher ?? fetch, `${p.baseUrl}/audio/transcriptions`, key, { method: 'POST', body: form, signal: o.signal }, o.timeoutMs ?? 300_000)
+  }
+  let res: Response
+  try { res = await send('verbose_json') } catch (e) {
+    // some compatible servers accept only plain json: try once without segments
+    if (e instanceof AiError && e.kind === 'server' && e.status === 400) res = await send('json')
+    else throw e
+  }
+  const json = await res.json() as { text?: string; language?: string; segments?: Array<{ start?: number; end?: number; text?: string; no_speech_prob?: number }> }
+  const text = String(json.text ?? '').trim()
+  const segments = (json.segments ?? [])
+    .map(s => ({ startMs: Math.round(Number(s.start ?? 0) * 1000), endMs: Math.round(Number(s.end ?? 0) * 1000), text: String(s.text ?? '').trim(),
+      ...(typeof s.no_speech_prob === 'number' ? { noSpeech: s.no_speech_prob } : {}) }))
+    .filter(s => s.text && Number.isFinite(s.startMs) && s.endMs >= s.startMs)
+  return { text, segments, ...(json.language ? { language: String(json.language) } : {}) }
+}
+
+/** Half a second of silence as 16 kHz mono WAV: enough for a provider to show it accepts audio, without sending any real sound */
+export function silentWav(ms = 500, rate = 16000): Uint8Array {
+  return encodeWav(new Int16Array(Math.round(rate * ms / 1000)), rate)
+}
+
+/** 16-bit PCM mono samples as a WAV file */
+export function encodeWav(samples: Int16Array, rate: number): Uint8Array {
+  const data = samples.length * 2, out = new Uint8Array(44 + data), v = new DataView(out.buffer)
+  const ascii = (at: number, s: string) => { for (let i = 0; i < s.length; i++) out[at + i] = s.charCodeAt(i) }
+  ascii(0, 'RIFF'); v.setUint32(4, 36 + data, true); ascii(8, 'WAVE'); ascii(12, 'fmt ')
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true)
+  v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); ascii(36, 'data'); v.setUint32(40, data, true)
+  new Int16Array(out.buffer, 44, samples.length).set(samples)
+  return out
+}
+
+export type TestResult = { ok: boolean; checked: Array<{ what: 'key' | 'model' | Capability; ok: boolean; error?: AiErrorKind }> }
+
+/**
+ * What a provider can do with this key and model: the key (GET /models, when listed), the model in that list, then the
+ * capability itself with the smallest request (a 5-token chat, or half a second of silence). Nothing of a meeting is sent.
+ */
+export async function testProvider(p: ProviderEndpoint, key: string, model: string, capability: Capability, fetcher: Fetch = fetch): Promise<TestResult> {
+  const checked: TestResult['checked'] = []
+  try {
+    const models = await listModels(p, key, fetcher)
+    checked.push({ what: 'key', ok: true })
+    if (models) {
+      const listed = models.includes(model)
+      checked.push({ what: 'model', ok: listed, ...(listed ? {} : { error: 'model-unavailable' as const }) })
+      if (!listed) return { ok: false, checked }
+    }
+  } catch (e) {
+    const kind = e instanceof AiError ? e.kind : 'server'
+    checked.push({ what: 'key', ok: false, error: kind })
+    return { ok: false, checked }
+  }
+  try {
+    if (capability === 'summary') await chat(p, key, model, [{ role: 'user', content: 'Responda apenas: ok' }], { fetcher, maxTokens: 5, timeoutMs: 30_000 })
+    else await transcribe(p, key, model, { bytes: silentWav(), name: 'teste.wav', mime: 'audio/wav' }, { fetcher, timeoutMs: 60_000 })
+    checked.push({ what: capability, ok: true })
+    return { ok: true, checked }
+  } catch (e) {
+    checked.push({ what: capability, ok: false, error: e instanceof AiError ? e.kind : 'server' })
+    return { ok: false, checked }
+  }
+}

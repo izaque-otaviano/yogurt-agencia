@@ -62,6 +62,10 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   summaryLanguage?: string
   /** new versions download by themselves; on unless turned off */
   autoUpdate?: boolean
+  /** Yogurt Agência: local or cloud AI, for transcription and summaries apart (shared/aiProviders.ts); local when left out */
+  ai?: import('../shared/aiProviders').AiSettings
+  /** the first run asked which AI to use before downloading any model */
+  aiChosen?: boolean
   /** when the updater last fetched latest*.yml (ms): checks happen about once a day (updates.ts) */
   lastUpdateCheck?: number }
 
