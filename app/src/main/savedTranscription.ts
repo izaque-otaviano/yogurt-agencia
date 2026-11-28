@@ -9,6 +9,8 @@ export function createSavedTranscriptions(d: {
   store: Store; ready: () => boolean; recording: () => boolean
   /** its live transcript is still being finished: reading the saved recording now would race it (#127) */
   live?: (id: string) => boolean
+  /** resolves once that live transcript is finished: the queue looks again then (else a meeting skipped while it was open waited for a restart) */
+  liveDone?: (id: string) => Promise<void>
   tracks: (id: string) => Promise<Partial<Record<Track,AsyncIterable<Float32Array>>>>
   transcribe: (id: string, tracks: Partial<Record<Track,AsyncIterable<Float32Array>>>, options: RecordedOptions) => Promise<boolean>
   draft?: (id:string) => void
@@ -16,6 +18,7 @@ export function createSavedTranscriptions(d: {
 }) {
   let running: { id:string; abort:AbortController; stopped:boolean } | undefined
   let draining=false, quitting=false
+  const waitingLive=new Set<string>()
   const set=(id:string,state:TranscriptionState)=>{if(d.store.meeting(id)){d.store.updateMeeting(id,{transcriptionState:state});d.changed(id)}}
   const stopped=(id:string)=>{if(d.store.meeting(id)?.transcriptionAgain){d.store.cancelTranscriptionReplacement(id);d.draft?.(id);d.changed(id)}else set(id,'stopped')}
   const pump=async()=>{
@@ -29,7 +32,7 @@ export function createSavedTranscriptions(d: {
         const id=meeting.id
         const current=d.store.meeting(id)
         if(!current||current.trashedAt!=null||['stopped','error','preparing','done'].includes(current.transcriptionState??''))continue
-        if(d.live?.(id))continue
+        if(d.live?.(id)){if(d.liveDone&&!waitingLive.has(id)){waitingLive.add(id);void d.liveDone(id).catch(()=>{}).then(()=>{waitingLive.delete(id);if(!quitting)queueMicrotask(()=>void pump())})}continue}
         if(d.recording()){set(id,'waiting-recording');continue}
         if(!d.ready()){set(id,'waiting-model');continue}
         const job={id,abort:new AbortController(),stopped:false};running=job;set(id,'transcribing')
