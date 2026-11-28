@@ -30,6 +30,7 @@ import { RecordingAction } from '../components/RecordingAction'
 import { ShareMenu } from '../components/ShareMenu'
 import { NoteMenu, summaryAction } from '../components/NoteMenu'
 import { NoteVersions } from '../components/NoteVersions'
+import { AudioCheck } from '../components/AudioCheck'
 import { StarFilled, StarOutline, toggleStar } from '../components/MeetingRow'
 import { directoryLabels } from '../directoryLabels'
 import { AgencyDraftActions } from '../components/AgencyDraftActions'
@@ -160,6 +161,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const summaryButton = useRef<HTMLButtonElement>(null)
   const [rewriteOpen, setRewriteOpen] = useState(false)
   const [versionsOpen, setVersionsOpen] = useState(false)
+  const [audioCheckOpen, setAudioCheckOpen] = useState(false)
   useEffect(() => { setVersionsOpen(false) }, [id])
   const [editedHere, setEditedHere] = useState(false)
   const [renaming, setRenaming] = useState(false)
@@ -414,8 +416,9 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             templates={workflows?.filter(item => item.kind === 'template')}
             onWriteAgain={(note, templateId) => { if (!generation || generation.reason) return; pickPrimary('notes'); pick('enhanced'); void writeAgain(note, templateId) }} recording={recording} savePending={m.stopSavePending} trashed={trashed} onRename={() => setRenaming(true)} onDelete={() => { void saveAll().then((saved) => { if (!saved) return; if (trashed) setDeleting(true); else void moveToTrash(id, `/note/${id}`) }) }}
             folders={(close) => <FolderPicker testId="note-menu-folders" meetingId={id} onNew={() => { close(); setNamingFolder(true) }} />}
-            onVersions={trashed ? undefined : () => setVersionsOpen(true)} />
+            onVersions={trashed ? undefined : () => setVersionsOpen(true)} onAudioCheck={trashed || recording ? undefined : () => setAudioCheckOpen(true)} />
       </div>
+      {audioCheckOpen && <AudioCheck key={id} id={id} onClose={() => setAudioCheckOpen(false)} />}
       {versionsOpen && <NoteVersions key={id} id={id} beforeUse={saveAll} onClose={() => setVersionsOpen(false)} />}
       <div className="note-layout relative flex min-w-0 flex-1 flex-col" data-tab-pointer={tabPointer}>
         <header className="note-header note-page-width">

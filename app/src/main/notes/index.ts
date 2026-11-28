@@ -292,6 +292,10 @@ export function hookNotes(p: {
         if (restart && restore && !afterStop.has(id)) { live.delete(id); void queueWrite(id) }
       } }
     },
+    /** Goma: the transcript will not come (it failed): notes that were waiting for it say so, with the retry, instead of loading for ever */
+    transcriptionFailed(id: string) {
+      if (live.get(id)?.status === 'waiting' || live.get(id)?.status === 'writing') { set(id, 'failed'); console.warn('NOTES', `the transcript of ${id} failed: the notes stay unwritten until it is retried`) }
+    },
     /** the lines changed (echo lines shown again): the window hears the notes again */
     refresh(id: string) { p.send(view(id)) },
     /** resolves when the notes after the meeting are written (or failed); undefined when none are on the way */

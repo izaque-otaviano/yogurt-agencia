@@ -15,6 +15,8 @@ export function createSavedTranscriptions(d: {
   transcribe: (id: string, tracks: Partial<Record<Track,AsyncIterable<Float32Array>>>, options: RecordedOptions) => Promise<boolean>
   draft?: (id:string) => void
   changed: (id: string,replaced?:boolean) => void; summarize: (id: string) => void
+  /** Goma: the transcription stopped with an error: the notes waiting for it say so instead of loading for ever */
+  failed?: (id: string) => void
 }) {
   let running: { id:string; abort:AbortController; stopped:boolean } | undefined
   let draining=false, quitting=false
@@ -59,7 +61,7 @@ export function createSavedTranscriptions(d: {
           if(phoneDraft||!d.store.notes(id).enhanced?.trim())d.summarize(id)
         } catch(error) {
           if(d.store.meeting(id)){if(job.stopped)stopped(id);else set(id,job.abort.signal.aborted?'queued':'error')}
-          if(!job.abort.signal.aborted)console.error('Saved transcription failed',id,error)
+          if(!job.abort.signal.aborted){console.error('Saved transcription failed',id,error);if(!job.stopped)d.failed?.(id)}
         } finally { if(running===job)running=undefined }
       }
     } finally {draining=false;if(!quitting&&!d.recording()&&d.ready()&&d.store.untranscribedMeetings().some(m=>m.transcriptionState==='queued'))queueMicrotask(()=>void pump())}

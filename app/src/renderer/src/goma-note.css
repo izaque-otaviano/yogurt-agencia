@@ -226,3 +226,15 @@ input.note-title-type { background: var(--md-sys-color-surface-container-low); b
 
 /* the top bar now also carries Share: leave it room beside the "back to recording" link */
 .workspace-toolbar[data-recording-return="true"][data-note="true"] { padding-inline-end: 204px; }
+
+/* Audio check dialog */
+.audio-check-body { display: grid; gap: 12px; width: 100%; min-width: 0; overflow-x: hidden; }
+.audio-check-track { min-width: 0; }
+.audio-check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.audio-check-track { padding: 12px 14px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: 12px; background: var(--md-sys-color-surface-container-low); display: grid; gap: 8px; }
+.audio-check-numbers { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; font-size: 12px; }
+.audio-check-numbers div { display: grid; }
+.audio-check-numbers dt { color: var(--md-sys-color-on-surface-variant); }
+.audio-check-numbers dd { margin: 0; font-weight: 600; }
+.audio-check-verdict { margin: 0; font-size: 13px; }
+.audio-check-bad { color: var(--md-sys-color-error); font-weight: 600; }

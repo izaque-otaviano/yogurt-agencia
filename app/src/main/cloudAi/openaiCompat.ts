@@ -37,7 +37,7 @@ export function classify(status: number, body: string): AiError {
 async function call(fetcher: Fetch, url: string, key: string, init: RequestInit, timeoutMs: number): Promise<Response> {
   let res: Response
   try {
-    res = await fetcher(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: init.signal ?? AbortSignal.timeout(timeoutMs) })
+    res = await fetcher(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) })
   } catch (e) {
     throw new AiError('offline', null, e instanceof Error ? e.name : '')
   }

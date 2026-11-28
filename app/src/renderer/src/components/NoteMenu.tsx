@@ -2,6 +2,7 @@ import { Tooltip } from '@base-ui/react/tooltip'
 import { usePopoverPresence } from '../motion'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AudioLines, ChevronRight, Clock, Ellipsis, Folder as FolderIcon, Pencil, RotateCcw, Trash2 } from './Icons'
+import { audioCheckLabels } from '../audioCheckLabels'
 import { noteVersionLabels } from '../noteVersionLabels'
 import { RegenerateForm } from './RegenerateForm'
 import { t } from '../../../shared/i18n'
@@ -19,7 +20,7 @@ export function summaryAction({ hasSummary, hasContent, recording, busy, downloa
 }
 
 /** The note's actions share one menu and one anchor for folders and generation. */
-export function NoteMenu({ transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain, templates, onVersions }: {
+export function NoteMenu({ transcription, recording, savePending, onRename, onDelete, folders, trashed, generation, hasSummary, edited, rewriteOpen, setRewriteOpen, onWriteAgain, templates, onVersions, onAudioCheck }: {
   transcription?: {reason?:string;run:()=>void}
   recording: boolean; savePending?: boolean; onRename: () => void; onDelete: () => void; folders?: (close: () => void) => ReactNode
   /** in the Trash already: Delete is for good */
@@ -29,6 +30,7 @@ export function NoteMenu({ transcription, recording, savePending, onRename, onDe
   templates?: MeetingWorkflow[]
   /** opens the summary's earlier versions (left out in the Trash) */
   onVersions?: () => void
+  onAudioCheck?: () => void
 }) {
   const [open, setOpen] = useState<false | 'pointer' | 'keyboard'>(false)
   const presence = usePopoverPresence(rewriteOpen && generation ? 'rewrite' : open)
@@ -96,6 +98,9 @@ export function NoteMenu({ transcription, recording, savePending, onRename, onDe
           </Tooltip.Root>}
           {onVersions && <button role="menuitem" data-testid="note-versions-open" onClick={() => run(onVersions)} className={`${row} whitespace-nowrap`}>
             <Clock size={15} aria-hidden="true" className="text-muted" />{noteVersionLabels().menu}
+          </button>}
+          {onAudioCheck && <button role="menuitem" data-testid="note-audio-check" onClick={() => run(onAudioCheck)} className={`${row} whitespace-nowrap`}>
+            <AudioLines size={15} aria-hidden="true" className="text-muted" />{audioCheckLabels().menu}
           </button>}
           <button role="menuitem" data-testid="note-delete" disabled={recording || savePending} onClick={() => run(() => { button.current?.focus(); onDelete() })} className={`${row} text-danger`}>
             <Trash2 size={15} aria-hidden="true" />

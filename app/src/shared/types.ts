@@ -258,6 +258,8 @@ export type YogurtApi = {
     onDeleted(cb: (id: string) => void): () => void
     /** the tracks there are to play, once the recording is finished (none while it records) */
     tracks(meetingId: string): Promise<Array<'me' | 'them'>>
+    /** Goma: measures each saved track (length, level, how much of it has sound) so a bad transcript can be told from a bad recording */
+    check(meetingId: string): Promise<import('./audioCheck').TrackStats[]>
     /** every microphone, the one chosen (null: Auto) and the one in use; while recording, what the recorder uses */
     mics(): Promise<MicsView>
     /** records with this mic from now on (null: Auto), the meeting being recorded too; remembered for the next one */

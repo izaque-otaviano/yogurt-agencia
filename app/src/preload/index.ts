@@ -174,6 +174,7 @@ const api: YogurtApi = {
   },
   audioUpload,
   audio: {
+    check: (id) => ipcRenderer.invoke('audio:check', id),
     delete: (id) => ipcRenderer.invoke('audio:delete', id),
     onDeleted: (cb) => {
       const on = (_e: Electron.IpcRendererEvent, id: string) => cb(id)

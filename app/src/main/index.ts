@@ -112,6 +112,7 @@ import { quitCalledOff, quitting, recordingQuitGuard, started as startedAfterQui
 import { deleteRecording } from './deleteRecording'
 import { AUDIO_SCHEME, audioExts, createAudioHandler, playbackFile, trackFile, type AudioExt } from './audio'
 import { helperDecode, wavDecode } from './asr/backfill'
+import { statsOf, verdictOf, type TrackStats } from '../shared/audioCheck'
 import { finishQuit, hookUpdates, isPreviewBuild, updatesOn } from './updates'
 import { createCompanion, type Companion } from './companion'
 import { askSources } from './companion/handlers'
@@ -890,7 +891,7 @@ app.whenReady().then(() => {
     aboutMe,
     waitsForTranscript: id => cloudTranscription() && !!store.meeting(id)?.transcriptionPending,
     store, queue, model, language: meetingLanguage, onStop: onMeetingStopSaved, named: (id) => callNames.finished(id), earlier: (id) => readAhead.parts(id), me,
-    transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) },
+    transcribed: async (id) => { await recordingFinished(id); logAudio(id); await transcriptFinished(id) },
     send: (v) => win?.webContents.send('notes:changed', v),
     // the notes are written: the meeting goes into the library for chat across meetings
     changed: () => { win?.webContents.send('meetings:changed'); void indexer.schedule() },
@@ -927,7 +928,7 @@ app.whenReady().then(() => {
     },
     draft:id=>win?.webContents.send('transcript:draft',id),
     changed: (id,replaced) => {win?.webContents.send('meetings:changed');if(replaced){win?.webContents.send('transcript:replaced',id);void indexer.schedule()}},
-    summarize: id => {void notes.writeAgain(id)},
+    summarize: id => {void notes.writeAgain(id)}, failed: id => notes.transcriptionFailed(id),
   })
   const uploads = hookAudioUploads({
     root: join(userDataDir(), 'meetings'), store, window: () => win, exiting: () => allowQuit,
@@ -1117,6 +1118,22 @@ app.whenReady().then(() => {
   const finishedMeeting = (id: string) => { const m = store.meeting(id); return !!m && m.state !== 'recording' }
   protocol.handle(AUDIO_SCHEME, createAudioHandler({ dirOf: meetingDir, known: finishedMeeting, ready: async (id) => { await rejoined; await recordingSettled(id); if (isFake()) await waitForFakeAudioMetadata() }, exts: audioKinds }))
   ipcMain.handle('audio:delete', (_e, id: unknown) => isId(id) ? removeRecording(id) : 'missing')
+  /** measures each saved track of a meeting (a bad transcript from every engine usually means a bad recording) */
+  const checkAudio = async (id: string): Promise<TrackStats[]> => {
+    await Promise.all([recordingSettled(id), rejoined])
+    const out: TrackStats[] = []
+    for (const track of ['me', 'them'] as const) {
+      const file = trackFile(meetingDir(id), track, audioKinds), acc = statsOf()
+      if (file) {
+        try { for await (const c of file.endsWith('.wav') ? uploadedAudio(file) : helperDecode(audioHelperPath(), file)) acc.push(c) }
+        catch (e) { console.error(`AUDIO ${id} ${track}: could not be read`, e) }
+      }
+      out.push(acc.done(track, file ? basename(file) : null))
+    }
+    return out
+  }
+  const logAudio = (id: string) => void checkAudio(id).then((r) => console.info(`AUDIO ${id}: ${r.map((s) => `${s.track} ${s.file ?? 'no file'} ${s.seconds.toFixed(0)}s peak ${s.peakDb} dB, sound in ${s.activePct}% (${s.activeDb} dB), clipped ${s.clippedPct}% → ${verdictOf(s)}`).join(' | ')}`)).catch((e) => console.error('AUDIO check failed', e))
+  ipcMain.handle('audio:check', async (_e, id: unknown) => (isId(id) && finishedMeeting(id) ? checkAudio(id) : []))
   ipcMain.handle('audio:tracks', async (_e, id: unknown) => {
     if (!isId(id) || !finishedMeeting(id)) return []
     // a join (after the meeting, or left over from a crash and redone at launch) rewrites the files: wait for it, 30 s at most
