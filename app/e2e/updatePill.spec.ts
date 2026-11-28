@@ -207,6 +207,29 @@ test('keeps update and AI download controls visible available in their respectiv
 })
 
 
+test('Settings shows the manual update check without scrolling @everywhere', async () => {
+  const { app, page } = await launch(undefined, '')
+  try {
+    await app.evaluate(({ BrowserWindow, ipcMain }) => {
+      const status = { version: '0.3.81', available: true, on: false, state: 'idle' }
+      ipcMain.removeHandler('updates:status')
+      ipcMain.handle('updates:status', () => status)
+      ipcMain.removeHandler('updates:check')
+      ipcMain.handle('updates:check', () => {
+        status.state = 'latest'
+        for (const win of BrowserWindow.getAllWindows()) win.webContents.send('updates:status', status)
+      })
+    })
+    await page.getByTestId('corner-menu-button').click()
+    await page.getByTestId('settings-open').click()
+    const check = page.getByTestId('updates-check')
+    await expect(check).toBeInViewport()
+    await expect(page.getByTestId('updates-toggle')).toHaveAttribute('aria-checked', 'false')
+    await check.click()
+    await expect(page.getByTestId('updates-state')).toHaveAttribute('data-state', 'latest')
+  } finally { await app.close() }
+})
+
 test('Later survives a renderer reload but Settings still offers Restart', async () => {
   const { app, page } = await launch()
   try {
