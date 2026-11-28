@@ -75,8 +75,8 @@ test('the widget is a compact horizontal recorder with one live wave and no exte
     await expect(w.getByTestId('logo')).toHaveCount(0)
     for (const colorScheme of ['light', 'dark'] as const) {
       await w.emulateMedia({ colorScheme })
-      // The charcoal recorder keeps the light brand purple in both appearances.
-      const accent = 'rgb(183, 128, 255)'
+      // The charcoal recorder keeps the light plum accent in both appearances.
+      const accent = 'rgb(215, 187, 255)'
       await expect(w.getByTestId('widget-wave')).toHaveCSS('color', accent)
     }
   } finally { await app.close() }
@@ -197,7 +197,7 @@ test('the header and expanded card share confirmed mute, across collapse, reload
           await expect(pill).toHaveCSS('width', '340px')
           await expect(pill.getByTestId('logo').locator('path')).toHaveCSS('fill', 'rgb(255, 255, 255)')
         } else await expect(pill.getByTestId('logo')).toHaveCount(0)
-        await expect(pill.getByTestId('widget-wave')).toHaveCSS('color', 'rgb(183, 128, 255)')
+        await expect(pill.getByTestId('widget-wave')).toHaveCSS('color', 'rgb(215, 187, 255)')
         await expect.poll(() => pill.evaluate((el, ids) => {
           const boxes = ids.map(id => el.querySelector(`[data-testid="${id}"]`)?.getBoundingClientRect())
           if (!boxes.every((box, i) => box && (i === 0 || box.left > boxes[i - 1]!.right))) return false

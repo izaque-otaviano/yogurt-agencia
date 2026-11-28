@@ -1,16 +1,17 @@
-import { AboutYogurt } from '../components/AboutYogurt'
+import { AboutGoma } from '../components/AboutGoma'
+import { AiApps } from '../components/AiApps'
+import { settingsLabels, settingsSections, type SettingsSection } from '../settingsLabels'
+import { useSettingSave } from '../useSettingSave'
 import { AiModelsPanel } from '../components/AiModelsPanel'
 import { updateLabels } from '../../../shared/updateLabels'
 import { AccountSettings } from '../components/AccountSettings'
-import { retryToast, toasts } from '../components/TrashToast'
 import { LoadingContent } from '../components/LoadingContent'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, Copy, Download, ExternalLink, Globe, Lock, Upload, FileText } from '../components/Icons'
-import type { Access, AppVisibility, McpStatus, PermissionKind, PermissionStatus, SetupState, Theme, UpdateStatus } from '../../../shared/types'
+import { Check, ChevronDown, Download, ExternalLink, Globe, Lock, Upload, FileText } from '../components/Icons'
+import type { Access, AppVisibility, PermissionKind, PermissionStatus, SetupState, Theme, UpdateStatus } from '../../../shared/types'
 import { notesDownloadText, notesUpgradeSize } from '../notesSetup'
 import { permissionCopy } from '../permissionCopy'
 import { LOCALES, t } from '../../../shared/i18n'
-import { projectRepository } from '../../../shared/project'
 import { onMac, osWords } from '../keys'
 import { applyLanguage } from '../i18n'
 import { projectLabels } from '../projectLabels'
@@ -26,10 +27,10 @@ import { CalendarSettings } from '../components/CalendarSettings'
 import { MeetingReminderSetting } from '../components/MeetingReminderSetting'
 import { PhoneSettings } from '../components/PhoneSettings'
 import { supportedKinds, settingsPage } from '../../../shared/platform'
-import { Swap, SwapText } from '../components/Swap'
 import { MyContextSetting } from '../components/MyContextSetting'
-import { myContextLabels } from '../myContextLabels'
 
+/** the section a /settings/<focus> deep link opens */
+const sectionOf = (focus?: string): SettingsSection | undefined => (({ account: 'account', calendar: 'calendars', recordings: 'recording', 'notes-model': 'ai-models', 'ai-models': 'ai-models' }) as Record<string, SettingsSection>)[focus ?? '']
 export function NextMeetingSetting({ visible, on, onChange }: { visible: boolean; on: boolean; onChange(on: boolean): void }) {
   if (!visible) return null
   return <div className="settings-row">
@@ -51,41 +52,6 @@ const THEMES = () => [['system', osWords({ mac: t('Match my Mac'), windows: t('M
 // each computer's own words for starting at login and its icon's place: the menu bar, the notification area, the tray
 const loginLabel = () => osWords({ mac: t('Open Goma when your Mac starts'), windows: t('Open Goma when Windows starts'), linux: t('Open Goma when you log in') })
 const trayLabel = () => window.yogurt.os === 'win32' ? t('Show Goma in the notification area') : t('Show Goma in the tray')
-
-const settingsRetried = new EventTarget()
-
-/** Keep the displayed value until main confirms the write. A retry repeats the requested value. */
-function useSettingSave(actionId: string, refresh: () => void) {
-  const [busy, setBusy] = useState(false)
-  const pending = useRef(new Set<string>())
-  const mounted = useRef(true)
-  // A toast survives navigation. Refresh the mounted panel if a previous instance retries.
-  useEffect(() => {
-    mounted.current = true
-    settingsRetried.addEventListener(actionId, refresh)
-    return () => {
-      mounted.current = false
-      settingsRetried.removeEventListener(actionId, refresh)
-    }
-  }, [actionId, refresh])
-  const save = async (write: () => Promise<void>, retryId = actionId, retry = false) => {
-    const id = retryId + '-error'
-    if (pending.current.has(id)) return
-    pending.current.add(id)
-    setBusy(true)
-    toasts.close(id)
-    try {
-      await write()
-      if (retry && !mounted.current) settingsRetried.dispatchEvent(new Event(actionId))
-    }
-    catch { retryToast(id, t("Couldn't save your changes"), retryId, () => save(write, retryId, true)) }
-    finally {
-      pending.current.delete(id)
-      setBusy(pending.current.size > 0)
-    }
-  }
-  return { save, busy }
-}
 
 /** Settings, kept small: what Goma may use, your name, open at login, stop when the call ends, light or dark, a backup and updates. Nothing technical. */
 /** focus: the setting requested by the entry point */
@@ -151,39 +117,52 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
     setPrefs(await window.yogurt.settings.get())
   }
 
+  const labels = settingsLabels()
+  const sections = settingsSections.filter(id => id !== 'calendars' || window.yogurt.capabilities.calendar)
+  const [active, setActive] = useState<SettingsSection>(() => sectionOf(focus) ?? 'general')
+  const jump = (id: SettingsSection) => {
+    setActive(id)
+    const heading = document.getElementById('settings-' + id)
+    heading?.scrollIntoView({ block: 'start' })
+    heading?.focus({ preventScroll: true })
+  }
+  // a deep link (/settings/calendar, /settings/ai-models…) opens its section
+  useEffect(() => {
+    const wanted = sectionOf(focus)
+    if (wanted) requestAnimationFrame(() => document.getElementById('settings-' + wanted)?.scrollIntoView({ block: 'start' }))
+  }, [focus])
+  // the navigation follows the section being read
+  const spy = () => {
+    const box = scroll.current
+    if (!box) return
+    const top = box.getBoundingClientRect().top + 96
+    let current: SettingsSection = sections[0]
+    for (const id of sections) {
+      const el = document.getElementById('settings-' + id)
+      if (el && el.getBoundingClientRect().top <= top) current = id
+    }
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 4) current = sections[sections.length - 1]
+    setActive(current)
+  }
+  const title = (id: SettingsSection) => <h2 id={'settings-' + id} tabIndex={-1} className="gs-section-title">{labels.sections[id]}</h2>
+
   return (
-    <div data-testid="settings" className="settings-screen">
+    <div data-testid="settings" className="settings-screen gs-settings">
       <div className="settings-titlebar-space" />
-      <div className="settings-scroll" ref={scroll}>
-        <div className="settings-content">
-          <h1 data-testid="settings-heading" className="settings-heading">{t('Settings')}</h1>
-
-          <nav className="settings-jump" aria-label={t('Settings')}>
-            {[
-              ['updates', t('Updates')],
-              ['general', t('General')],
-              ['ai-models', 'Modelos de IA'],
-              ...(window.yogurt.capabilities.calendar ? [['calendars', t('Calendars')]] : []),
-              ['language', t('Language')],
-            ].map(([id, label]) => <a key={id} href={'#settings-' + id} onClick={event => {
-              event.preventDefault()
-              const heading = document.getElementById('settings-' + id)
-              heading?.scrollIntoView({ block: 'start' })
-              heading?.focus({ preventScroll: true })
-            }}>{label}</a>)}
+      <div className="settings-scroll" ref={scroll} onScroll={spy}>
+        <div className="gs-layout">
+          <nav className="gs-nav" aria-label={labels.nav}>
+            <h1 data-testid="settings-heading" className="settings-heading">{t('Settings')}</h1>
+            <ul>
+              {sections.map(id => <li key={id}><a href={'#settings-' + id} data-testid={'settings-nav-' + id} aria-current={active === id ? 'true' : undefined}
+                onClick={event => { event.preventDefault(); jump(id) }}>{labels.sections[id]}</a></li>)}
+            </ul>
           </nav>
-          <Updates />
+          <div className="settings-content gs-content">
 
-          <AccountSettings />
-
-          <h2 id="settings-ai-models" tabIndex={-1} className="settings-section-heading">Modelos de IA</h2>
-          <div className="settings-group"><AiModelsReveal reveal={focus === 'ai-models'} /></div>
-
-          <h2 id="settings-my-context-heading" className="settings-section-heading">{myContextLabels().heading}</h2>
-          <MyContextSetting />
-
-          <h2 id="settings-general" tabIndex={-1} className="settings-section-heading">{t('General')}</h2>
-          <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setGeneralReady(true)}>
+            <section className="gs-section" data-section="general">
+              {title('general')}
+              <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading">
             <div className="settings-row">
               <label htmlFor="settings-theme" className="settings-label settings-row-copy">{t('Appearance')}</label>
               <span className="settings-select-wrap">
@@ -244,6 +223,32 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
                 aria-disabled={!prefs?.showInMenuBar} aria-describedby="recording-pill-description"
                 className="settings-toggle" onClick={recordingPill}><span className="settings-toggle-knob" /></button>
             </div>}
+              </LoadingContent></div>
+              <h3 className="gs-card-title">{t('Language')}</h3>
+              <div data-testid="settings-language" className="settings-group">
+                <AppLanguage />
+                <SummaryLanguage />
+              </div>
+              <h3 className="gs-card-title">{labels.shortcuts}</h3>
+              <dl data-testid="settings-shortcuts" className="settings-group settings-shortcuts">
+                {appShortcuts().map(([label, keys]) =>
+                  <div className="settings-row" key={keys}><dt>{label}</dt><dd><kbd>{keys}</kbd></dd></div>)}
+              </dl>
+            </section>
+
+            <section className="gs-section" data-section="account">
+              {title('account')}
+              <AccountSettings />
+            </section>
+
+            {window.yogurt.capabilities.calendar && <section className="gs-section gs-solo" data-section="calendars">
+              {title('calendars')}
+              <CalendarSettings connect={focus === 'calendar'} />
+            </section>}
+
+            <section className="gs-section" data-section="recording">
+              {title('recording')}
+              <div className="settings-group"><LoadingContent pending={!prefs} onReady={() => setGeneralReady(true)}>
             <div className="settings-row">
               <div className="settings-row-copy">
                 <p className="settings-label">{t('Stop recording when the call ends')}</p>
@@ -254,17 +259,6 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
                 <span className="settings-toggle-knob" />
               </button>
             </div>
-            <div className="settings-row">
-              <div className="settings-row-copy">
-                <p className="settings-label">{t('Recording reminder')}</p>
-                <p className="settings-description">{t('Show a brief reminder when recording starts.')}</p>
-              </div>
-              <button data-testid="recording-reminder-toggle" disabled={!prefs || general.busy} role="switch" aria-checked={!!prefs?.recordingReminder} aria-label={t('Recording reminder')}
-                onClick={() => { if (!prefs) return; const on = !prefs.recordingReminder; void general.save(async () => { await window.yogurt.settings.setRecordingReminder(on); setPrefs(p => p && { ...p, recordingReminder: on }) }, 'recording-reminder-retry') }}
-                className="settings-toggle"><span className="settings-toggle-knob" /></button>
-            </div>
-            <MeetingReminderSetting />
-
             <RecordingSetting reveal={focus === 'recordings' && generalReady && !!perms} on={prefs?.keepRecordings ?? true} disabled={!prefs} onChange={async on => {
               await window.yogurt.settings.setKeepRecordings(on)
               setPrefs(p => p && { ...p, keepRecordings: on })
@@ -284,39 +278,63 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
                   }, 'recording-credit-retry')
                 }}><span className="settings-toggle-knob" /></button>
             </div>
-            <NotesModel reveal={focus === 'notes-model'} />
-          </LoadingContent></div>
+              </LoadingContent></div>
+              <h3 className="gs-card-title">{t('What Goma can use')}</h3>
+              <LoadingContent pending={!perms}><ul className="settings-group">
+                {supportedKinds(window.yogurt.capabilities).map((k) => <PermissionRow key={k} kind={k} status={perms?.[k]} onAsk={() => void window.yogurt.permissions.request(k).then(reload)} />)}
+              </ul></LoadingContent>
+              <h3 className="gs-card-title">{labels.transcriptionCard}</h3>
+              <div className="settings-group">
+                <SpokenSetting />
+                <Jargon />
+              </div>
+            </section>
 
-          <h2 className="settings-section-heading">{t('What Goma can use')}</h2>
-          <LoadingContent pending={!perms}><ul className="settings-group">
-            {supportedKinds(window.yogurt.capabilities).map((k) => <PermissionRow key={k} kind={k} status={perms?.[k]} onAsk={() => void window.yogurt.permissions.request(k).then(reload)} />)}
-          </ul></LoadingContent>
+            <section className="gs-section gs-solo" data-section="ai-models">
+              {title('ai-models')}
+              <div className="settings-group"><AiModelsReveal reveal={focus === 'ai-models'} /></div>
+              <div className="settings-group"><NotesModel reveal={focus === 'notes-model'} /></div>
+            </section>
 
-          {window.yogurt.capabilities.calendar && <CalendarSettings connect={focus === 'calendar'} />}
+            <section className="gs-section gs-solo" data-section="my-context">
+              {title('my-context')}
+              <MyContextSetting />
+            </section>
 
-          <h2 id="settings-language" tabIndex={-1} className="settings-section-heading">{t('Language')}</h2>
-          <div data-testid="settings-language" className="settings-group">
-            <AppLanguage />
-            <SummaryLanguage />
-            <SpokenSetting />
-            <Jargon />
+            <section className="gs-section" data-section="notifications">
+              {title('notifications')}
+              <div className="settings-group"><LoadingContent pending={!prefs}>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <p className="settings-label">{t('Recording reminder')}</p>
+                <p className="settings-description">{t('Show a brief reminder when recording starts.')}</p>
+              </div>
+              <button data-testid="recording-reminder-toggle" disabled={!prefs || general.busy} role="switch" aria-checked={!!prefs?.recordingReminder} aria-label={t('Recording reminder')}
+                onClick={() => { if (!prefs) return; const on = !prefs.recordingReminder; void general.save(async () => { await window.yogurt.settings.setRecordingReminder(on); setPrefs(p => p && { ...p, recordingReminder: on }) }, 'recording-reminder-retry') }}
+                className="settings-toggle"><span className="settings-toggle-knob" /></button>
+            </div>
+                <MeetingReminderSetting />
+              </LoadingContent></div>
+            </section>
+
+            <section className="gs-section" data-section="data">
+              {title('data')}
+              <Backup onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />
+              <AiApps />
+              <PhoneSettings />
+              <p className="settings-privacy"><Lock size={12} aria-hidden="true" />{t('Goma stores your meetings, notes and audio on this computer.')}</p>
+            </section>
+
+            <section className="gs-section gs-solo" data-section="updates">
+              {title('updates')}
+              <Updates />
+            </section>
+
+            <section className="gs-section gs-solo" data-section="about">
+              {title('about')}
+              <AboutGoma />
+            </section>
           </div>
-
-          <Backup onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />
-
-          <AiApps />
-
-          <PhoneSettings />
-
-          <AboutYogurt />
-
-          <h2 className="settings-section-heading">{t('Keyboard shortcuts')}</h2>
-          <dl data-testid="settings-shortcuts" className="settings-group settings-shortcuts">
-            {appShortcuts().map(([label, keys]) =>
-              <div className="settings-row" key={keys}><dt>{label}</dt><dd><kbd>{keys}</kbd></dd></div>)}
-          </dl>
-
-          <p className="settings-privacy"><Lock size={12} aria-hidden="true" />{t('Goma stores your meetings, notes and audio on this computer.')}</p>
         </div>
       </div>
     </div>
@@ -520,65 +538,6 @@ function Backup({ onImported }: { onImported(): void }) {
   )
 }
 
-/** AI apps on this Mac using meetings through MCP: reading off until turned on, changes off until turned on too, with what that means */
-function AiApps() {
-  const [status, setStatus] = useState<McpStatus>()
-  const [copied, setCopied] = useState(false)
-  useEffect(() => {
-    void window.yogurt.mcp.status().then(setStatus)
-    return window.yogurt.mcp.onClients((clients) => setStatus((s) => s && { ...s, clients }))
-  }, [])
-  const change = useSettingSave('ai-apps-retry', useCallback(() => { void window.yogurt.mcp.status().then(setStatus) }, []))
-  const toggle = () => status && change.save(async () => { setStatus(await window.yogurt.mcp.set(!status.enabled)) })
-  const toggleChanges = () => status && change.save(async () => { setStatus(await window.yogurt.mcp.setChanges(!status.changes)) })
-  const copy = () => { if (status) void navigator.clipboard.writeText(status.command).then(() => setCopied(true)) }
-  const on = !!status?.enabled
-  return (
-    <>
-      <h2 className="settings-section-heading">{t('AI apps')}</h2>
-      <LoadingContent pending={!status} testId="ai-apps-loading"><div data-testid="ai-apps" className="settings-group">
-        <div className="settings-row">
-          <div className="settings-row-copy">
-            <p className="settings-label">{t('Let AI apps read your meetings')}</p>
-            <p className="settings-description">{osWords({ mac: t('Apps on this Mac can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.'), other: t('Apps on this computer can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.') })}</p>
-          </div>
-          <button data-testid="ai-apps-toggle" disabled={change.busy} role="switch" aria-checked={on} aria-label={t('Let AI apps read your meetings')} onClick={toggle} className="settings-toggle">
-            <span className="settings-toggle-knob" />
-          </button>
-        </div>
-
-        {on && status &&
-          <div className="settings-row">
-            <div className="settings-row-copy">
-              <p className="settings-label">{t('Let AI apps make changes')}</p>
-              <p className="settings-description">{t('They can file and rename meetings, edit notes, start and stop recording, and bring in meetings from other notes apps. Nothing is deleted for good: removed meetings go to the Trash.')}</p>
-            </div>
-            <button data-testid="ai-apps-changes-toggle" disabled={change.busy} role="switch" aria-checked={status.changes} aria-label={t('Let AI apps make changes')} onClick={toggleChanges} className="settings-toggle">
-              <span className="settings-toggle-knob" />
-            </button>
-          </div>
-        }
-        {on && status &&
-          <div className="settings-row">
-            <div className="settings-row-copy">
-              <p className="settings-description">{t('Copy this command and add it as a local MCP server in your AI app.')}</p>
-              <div className="mt-3 flex min-w-0 items-center gap-2 rounded-md border border-line bg-bg p-1.5">
-                <input data-testid="ai-apps-command" aria-label={t('MCP command')} dir="ltr" readOnly value={status.command} className="min-w-0 flex-1 bg-transparent px-2 font-mono text-[12px] text-muted" />
-                <button data-testid="ai-apps-copy" onClick={copy} className="workspace-button shrink-0">
-                  <Swap show={copied ? 'done' : 'copy'} options={{ copy: <Copy size={14} className="text-muted" />, done: <Check size={14} className="text-muted" /> }} /><SwapText text={copied ? t('Copied') : t('Copy')} widest={t('Copied')} />
-                </button>
-              </div>
-              {status.clients.length > 0 && <p data-testid="ai-apps-clients" aria-live="polite" className="mt-3 text-[12px] leading-[18px] text-muted">
-                {t('Connected apps · {apps}', { apps: [...new Set(status.clients)].join(', ') })}
-              </p>}
-            </div>
-          </div>
-        }
-      </div></LoadingContent>
-    </>
-  )
-}
-
 /** The installed version and the actions available for its update status. */
 function Updates() {
   const [status, setStatus] = useState<UpdateStatus>()
@@ -599,7 +558,7 @@ function Updates() {
   }[status.state] : ''
   return (
     <>
-      <h2 id="settings-updates" tabIndex={-1} className="settings-section-heading">{t('Updates')}</h2>
+      <h2 className="settings-section-heading">{t('Updates')}</h2>
       <LoadingContent pending={!status} testId="updates-loading"><div data-testid="updates" className="settings-group">
         {status?.available &&
           <div className="settings-row">
@@ -624,8 +583,6 @@ function Updates() {
             <button data-testid="updates-restart" onClick={restart} className="workspace-button settings-action primary">{t('Restart Goma')}</button>}
           {status?.available && status.state !== 'ready' && status.state !== 'download' &&
             <button data-testid="updates-check" disabled={status.state === 'checking' || status.state === 'downloading'} onClick={() => void window.yogurt.updates.check()} className="workspace-button settings-action">{t('Check now')}</button>}
-          {status && !status.available && window.yogurt.platform === 'win32' &&
-            <a href={projectRepository + '/releases/latest'} target="_blank" rel="noopener noreferrer" className="workspace-button settings-action">{t('View on GitHub')}</a>}
         </div>
       </div></LoadingContent>
     </>

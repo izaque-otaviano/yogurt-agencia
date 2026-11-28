@@ -11,6 +11,7 @@ import { Home } from './screens/Home'
 import { MyWeek } from './screens/MyWeek'
 import { defaultWeekFilters, type WeekFilters } from '../../shared/myWeek'
 import { Settings } from './screens/Settings'
+import { Connections } from './screens/Connections'
 import { Shortcuts } from './components/Shortcuts'
 import { Search } from './components/Search'
 import { Workspace } from './components/Workspace'
@@ -220,6 +221,7 @@ export function App() {
     onResumeRequested={resumeRequested ? () => { setResumeRequested(false); rememberRoute(route) } : undefined}
     folderSuggestion={suggestedFolder ? { folder: suggestedFolder, dismiss: () => dismissFolderSuggestion(noteId) } : undefined} />
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />
+    : route === '/connections' ? <Connections />
     : route === '/my-week' ? <MyWeek folders={folders} filters={weekFilters} setFilters={setWeekFilters}
       openFolder={id => go(`/folder/${id}`)} openSource={openSource} />
     : route === '/favorites' ? <Favorites open={open} openFolder={id => go(`/folder/${id}`)} />
