@@ -1,3 +1,4 @@
+import { aboutMeLines } from '../../shared/myContext'
 import { AUDIO_SPEAKER } from '../../shared/audioUpload'
 import { summaryInstruction } from '../../shared/meetingWorkflows'
 import type { Person, Segment } from '../store'
@@ -68,6 +69,8 @@ type PromptInput = {
   spelling?: string
   /** everyone was heard on the one mic (a meeting in a room): every line says "You" whoever spoke */
   oneMic?: boolean
+  /** Yogurt Agência: "Meu contexto", background the person wrote about themselves (shared/myContext.ts) */
+  aboutMe?: string
 }
 
 /**
@@ -97,6 +100,7 @@ export function enhancePrompt(i: PromptInput): string {
   const other = onlyOther(i.attendees, i.me)
   const mine = i.mine.trim()
   const mins = i.minutes != null ? Math.max(1, Math.round(i.minutes)) : undefined
+  const aboutMe = aboutMeLines(i.aboutMe)
   return [
     ...(i.parts ? [
       'You will write the notes for a meeting that just ended. It was long, so here are notes on each part of it, in order, written from its transcript ("You" is the person these notes are for):',
@@ -110,6 +114,7 @@ export function enhancePrompt(i: PromptInput): string {
     ...(i.oneMic ? ['Nothing came from a call: everyone in the room was heard on one microphone, so every line says "You" whoever spoke. If several people talked, credit something to "You" only when the line itself makes clear who said it, and otherwise leave out who said it.'] : []),
     ...(mins != null ? [`Length: about ${mins} minute${mins === 1 ? '' : 's'}.`] : []),
     '',
+    ...(aboutMe.length ? [...aboutMe, ''] : []),
     ...(mine ? ['Notes they typed, before or during the meeting. They show what they care about and flagged, and facts they know that may not have been said. They are hints for writing the notes, not text to copy:', '<notes>', mine, '</notes>', ''] : []),
     'How to write them, so they read at a glance:',
     i.summaryLanguage
@@ -309,6 +314,8 @@ export type EnhanceInput = {
   summaryLanguage?: string
   /** the person who recorded it */
   me?: string
+  /** "Meu contexto": background about the person, never meeting content */
+  aboutMe?: string
   /** the meeting's names and companies: the transcript is respelled with them, and the model told how they are spelled */
   words?: MeetingWords
   /**
@@ -383,7 +390,7 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
   for (const s of input.segments) { first = Math.min(first, s.startMs); last = Math.max(last, s.endMs) }
   const minutes = input.segments.length ? (last - first) / 60_000 : undefined
   const instruction = summaryInstruction(input.note, input.template)
-  const base = { note: input.note, template: input.template, title: input.meeting.title, attendees: input.meeting.attendees, mine: input.mine, language, summaryLanguage, minutes, me: input.me, spelling: input.words && spellingLine(input.words), oneMic: oneMic(input.segments) }
+  const base = { note: input.note, template: input.template, title: input.meeting.title, attendees: input.meeting.attendees, mine: input.mine, language, summaryLanguage, minutes, me: input.me, spelling: input.words && spellingLine(input.words), oneMic: oneMic(input.segments), aboutMe: input.aboutMe }
   const segments = input.words ? input.segments.map((x) => ({ ...x, text: respell(x.text, input.words!) })) : input.segments
   let transcript = transcriptText(segments)
   let parts = false

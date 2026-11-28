@@ -38,6 +38,8 @@ type Deps = {
   waitsForModel: () => boolean
   /** reading a meeting in ahead of a question is fine now (no recording that needs the room) */
   warmAllowed?: () => boolean
+  /** Yogurt Agência: "Meu contexto", read for each question */
+  aboutMe?: () => string
   now?: () => number
 }
 
@@ -82,10 +84,10 @@ export function hookConversations(p: Deps) {
   }
 
   /** the sources that fit the room left, best first; a single one too big is cut */
-  async function fit(llm: Awaited<ReturnType<NotesModel['llm']>>, items: Item[], question: string, history: History, spelling: string): Promise<{ items: Item[]; history: History }> {
+  async function fit(llm: Awaited<ReturnType<NotesModel['llm']>>, items: Item[], question: string, history: History, spelling: string, aboutMe?: string): Promise<{ items: Item[]; history: History }> {
     const total = llm.contextSize - ANSWER_TOKENS - MARGIN_TOKENS
     let recent = history.slice(-HISTORY_TURNS)
-    const size = async (its: Item[], h: History) => (await llm.count([libraryPrompt({ items: its, question, history: h, now: now(), spelling })]))[0]
+    const size = async (its: Item[], h: History) => (await llm.count([libraryPrompt({ items: its, question, history: h, now: now(), spelling, aboutMe })]))[0]
     // earlier turns go oldest first until they take at most a quarter of the room
     while (recent.length && (await size([], recent)) - (await size([], [])) > total / 4) recent = recent.slice(1)
     const base = await size([], recent)
@@ -159,7 +161,8 @@ export function hookConversations(p: Deps) {
         // the person's jargon too, found meetings or none
         const { jargon } = meetingWords({ title: '', titleSource: 'generic', attendees: [] })
         const spelling = spellingLine({ title: '', names: words.flatMap((w) => w.names), companies: words.flatMap((w) => w.companies), ...(jargon ? { jargon } : {}) })
-        const fitted = await fit(llm, got.items, question, history, spelling)
+        const aboutMe = p.aboutMe?.()
+        const fitted = await fit(llm, got.items, question, history, spelling, aboutMe)
         const items = byMeeting(fitted.items), recent = fitted.history
         turn.sources = items.map((i, k): LibrarySource => {
           const source: LibrarySource = { n: k + 1, meetingId: i.meetingId, title: i.title, startedAt: i.startedAt, atMs: i.atMs, excerpt: i.text }
@@ -176,7 +179,7 @@ export function hookConversations(p: Deps) {
         // the sources go out at once, so citations become links as they are written
         if (!over) flush()
         if (signal.aborted) return
-        const answer = await llm.chat(libraryPrompt({ items, question, history: recent, now: now(), spelling }), (t) => {
+        const answer = await llm.chat(libraryPrompt({ items, question, history: recent, now: now(), spelling, aboutMe }), (t) => {
           if (signal.aborted) return
           written += t; turn.answer = withoutPreamble(written, { streaming: true }); later()
         }, { maxTokens: ANSWER_TOKENS })

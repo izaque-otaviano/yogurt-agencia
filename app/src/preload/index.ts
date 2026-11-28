@@ -162,6 +162,7 @@ const api: YogurtApi = {
     list: () => ipcRenderer.invoke('workflows:list'),
     save: (input, id) => ipcRenderer.invoke('workflows:save', input, id),
     remove: (id) => ipcRenderer.invoke('workflows:remove', id),
+    test: (input, meetingId) => ipcRenderer.invoke('workflows:test', input, meetingId),
   },
   share: {
     appLink: (x, y) => ipcRenderer.invoke('share:app-link', x, y),
@@ -313,6 +314,7 @@ const api: YogurtApi = {
     setAppVisibility: (choice) => ipcRenderer.invoke('settings:visibility', choice),
     setOpenAtLogin: (on) => ipcRenderer.invoke('settings:login', on),
     setName: (name) => ipcRenderer.invoke('settings:name', name),
+    setMyContext: (text) => ipcRenderer.invoke('settings:context', text),
     setStopWhenCallEnds: (on) => ipcRenderer.invoke('settings:auto-stop', on),
     setIncludeRecordingCredit: (on) => ipcRenderer.invoke('settings:recording-credit', on),
     setRecordingReminder: (on) => ipcRenderer.invoke('settings:recording-reminder', on),

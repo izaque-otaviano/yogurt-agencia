@@ -33,6 +33,8 @@ export function hookNotes(p: {
   language: (id: string) => string | null
   /** read when writing, so regenerations use the current default */
   summaryLanguage?: () => string
+  /** "Meu contexto", read when writing */
+  aboutMe?: () => string
   /** Yogurt Agência: the transcript is still to come from the cloud (sent after the meeting): the notes wait for it */
   waitsForTranscript?: (id: string) => boolean
   onStop: (fn: (m: Meeting) => void) => unknown
@@ -147,7 +149,7 @@ export function hookNotes(p: {
       // a generic title (or one made from earlier notes) gets one from these notes; theirs or the calendar's never
       const retitle = (x: Meeting) => x.titleSource === 'generic' || x.titleSource === 'auto'
       let askTitle: ((llm: Llm) => Promise<string>) | undefined
-      const md = await enhance({ signal, meeting: m, mine, segments, language, note, template, summaryLanguage: p.summaryLanguage?.(), me: p.me?.(), words: meetingWords(m), ...(retitle(m) ? { titleLater: (ask) => { askTitle = ask } } : {}) }, llm, (t) => {
+      const md = await enhance({ signal, meeting: m, mine, segments, language, note, template, summaryLanguage: p.summaryLanguage?.(), aboutMe: p.aboutMe?.(), me: p.me?.(), words: meetingWords(m), ...(retitle(m) ? { titleLater: (ask) => { askTitle = ask } } : {}) }, llm, (t) => {
         if (quiet || signal.aborted) return
         draft += t
         if (timer) return

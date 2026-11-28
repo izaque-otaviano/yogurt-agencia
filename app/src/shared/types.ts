@@ -13,6 +13,10 @@ export type CalendarLinkInfo = { id: string; name: string; host: string }
 import type { Access, PermissionKind, PermissionStatus } from '../main/permissions'
 import type { AgencyDraftResult } from './agencyDraft'
 import type { MeetingWorkflow, WorkflowInput } from './meetingWorkflows'
+/** a recipe tried out: its text (and, across meetings, its sources), or why it couldn't run */
+export type RecipeTestResult =
+  | { text: string; meeting?: string; sources?: LibrarySource[] }
+  | { error: 'unavailable' | 'recording' | 'timeout' | 'no-meeting' | 'invalid' | 'failed' }
 import type { ReviewedTask, TaskSuggestionView } from './taskSuggestions'
 import type { MeetingBrief, ProjectTask, ProjectTaskInput, TaskStatus } from './projectTasks'
 import type { Snapshot, SnapshotResult, SnapshotWindow } from './snapshots'
@@ -181,6 +185,8 @@ export type YogurtApi = {
     list(): Promise<MeetingWorkflow[]>
     save(input: WorkflowInput, id?: string): Promise<boolean>
     remove(id: string): Promise<boolean>
+    /** "Testar receita": runs a recipe that is not saved yet, on this meeting (or the latest) or through Ask; nothing is kept */
+    test(input: WorkflowInput, meetingId?: string): Promise<RecipeTestResult>
   }
   share: {
     /** opens the Mac share menu for the public Yogurt website, anchored in renderer CSS pixels */
@@ -355,9 +361,11 @@ export type YogurtApi = {
   }
   settings: {
     /** myName: what the person is called in meetings (their Mac's full name, macName, when they never changed it) */
-    get(): Promise<{ theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string }>
+    get(): Promise<{ theme: Theme; openAtLogin: boolean; showInMenuBar: boolean; showNextMeeting: boolean; showRecordingPill: boolean; appVisibility: AppVisibility; /** the language picked; '' follows the Mac */ language: string; /** the language in use */ locale: string; /** the Mac's language, among Yogurt's */ systemLocale: string; myName: string; macName: string; /** a recording stops by itself when its call ends (off: ask first) */ stopWhenCallEnds: boolean; recordingReminder: boolean; includeRecordingCredit: boolean; keepRecordings: boolean; /** personal jargon, spelled as typed */ jargon: string[]; /** the language people speak in meetings */ spoken: import('./spoken').Spoken; /** default summary language; '' follows the meeting */ summaryLanguage: string; /** "Meu contexto": background about the person for the AI */ myContext: string }>
     /** blank goes back to the Mac's full name */
     setName(name: string): Promise<void>
+    /** saves "Meu contexto"; what was kept comes back */
+    setMyContext(text: string): Promise<string>
     setTheme(v: Theme): Promise<void>
     setOpenAtLogin(on: boolean): Promise<void>
     setShowInMenuBar(on: boolean): Promise<void>

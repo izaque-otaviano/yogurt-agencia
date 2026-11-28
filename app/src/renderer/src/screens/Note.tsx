@@ -65,8 +65,10 @@ function useAutosave(id: string, side: NoteSide, text: string, saved?: NoteSaveR
 const readingViews = new Map<string, { primary: 'transcript' | 'notes'; view: 'mine' | 'enhanced' }>()
 
 /** A meeting keeps its reading tab when revisited; an explicit source or recording action can still switch it. */
-export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResumeRequested }: {
+export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResumeRequested, onAsk }: {
   onSource: (s: LibrarySource, match?: string) => void
+  /** Yogurt Agência: a recipe across meetings, asked in Ask from this note */
+  onAsk?: (meetingId: string, question: string) => void
   id: string; onTitleChange: (meeting: Pick<MeetingView, 'id' | 'title'>) => void
   /** A citation target: null ms selects notes; seq identifies each Open action. */
   at?: { ms: number | null; match?: string; seq: number }
@@ -453,7 +455,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
 
           {!recording && !trashed && (
             <AgencyDraftActions key={`drafts-${id}`} id={id} beforeUse={saveAll} showShortcuts={!!generation} disabled={!generation || !!generation.reason || !!m.stopSavePending}
-              workflows={workflows} failed={workflowsFailed} reload={reloadWorkflows}>
+              workflows={workflows} failed={workflowsFailed} reload={reloadWorkflows} onAsk={onAsk && (question => onAsk(id, question))}>
               {(m.state === 'done' || m.state === 'stopped') && <RecordApproval primary id={id} disabled={!!m.stopSavePending || transcribing} />}
               {(hasTranscript || hasSummary) && <TaskSuggestionReview id={id} beforeUse={saveAll}
                 disabled={!hasTranscript || !!generation?.reason || !!m.stopSavePending} />}

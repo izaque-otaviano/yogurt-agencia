@@ -25,7 +25,7 @@ afterEach(() => {
 
 it('keeps built-ins available and persists custom edits through reopening and reset', () => {
   const { store, dir } = profile()
-  expect(store.workflows().filter(item => item.kind === 'template').map(item => item.id)).toEqual(['briefing', 'layout-review', 'delivery'])
+  expect(store.workflows().filter(item => item.kind === 'template').map(item => item.id)).toEqual(['briefing', 'layout-review', 'delivery', 'kickoff', 'client-meeting'])
   const override = { kind: 'template' as const, name: 'Briefing de e-commerce', instruction: 'Inclua escopo e referências.' }
   const action = { kind: 'action' as const, name: 'Cobrar materiais', instruction: 'Liste as imagens que o cliente ficou de enviar.' }
   expect(store.saveWorkflow(override, 'briefing')).toBe(true)
@@ -48,7 +48,7 @@ it('keeps built-ins available and persists custom edits through reopening and re
 it('validates saved inputs and uses the entire saved template plus a one-time instruction', () => {
   expect(workflowInput({ kind: 'action', name: '   ', instruction: 'Ok' })).toBeUndefined()
   expect(workflowInput({ kind: 'action', name: 'Ok', instruction: 'x'.repeat(WORKFLOW_PROMPT_MAX + 1) })).toBeUndefined()
-  expect(workflowInput({ kind: 'action', name: ' Ok ', instruction: ' Lista. ' })).toEqual({ kind: 'action', name: 'Ok', instruction: 'Lista.' })
+  expect(workflowInput({ kind: 'action', name: ' Ok ', instruction: ' Lista. ' })).toEqual({ kind: 'action', name: 'Ok', instruction: 'Lista.', description: '', scope: 'meeting' })
   const instruction = 'Use seções. '.repeat(50) + 'Inclua detalhes da entrega.'
   const prompt = enhancePrompt({ transcript: 'You: Entregar na sexta.', mine: '', attendees: [], title: 'Entrega', language: 'Portuguese', note: 'Inclua os prazos combinados.', template: instruction })
   expect(prompt).toContain(instruction)

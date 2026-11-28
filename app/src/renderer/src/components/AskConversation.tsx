@@ -25,8 +25,17 @@ import { AskRecordingWait } from '../askAvailability'
 import { onMac } from '../keys'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { mentionPosition, textareaMentionRect } from '../mentionPlacement'
+import { recipeQuestion, type MeetingWorkflow } from '../../../shared/meetingWorkflows'
+import { workflowLabels, workflowName } from '../workflowLabels'
+import { MaterialSymbol } from './ui/material-symbol'
 
 const drafts = new Map<string, string>()
+/** Yogurt Agência: the recipes offered beside the starters, real ones only: one meeting's for a chat about one meeting, else those across meetings */
+export const RECIPE_CHIPS = 3
+export function recipeChips(workflows: MeetingWorkflow[] | undefined, chips: ContextTarget[]): MeetingWorkflow[] {
+  const scope = chips.length === 1 && chips[0].kind === 'meeting' ? 'meeting' : 'multiple'
+  return (workflows ?? []).filter(item => item.kind === 'action' && item.scope === scope).slice(0, RECIPE_CHIPS)
+}
 const starters = (chips: ContextTarget[], recording: boolean) => chips.length === 1 && chips[0].kind === 'meeting'
   ? recording ? [t('What did I just miss?'), t('Sum up the meeting so far'), t('What should I ask next?')]
     : [t('What was decided?'), t('What are my next steps?'), t('What questions are still open?')]
@@ -38,6 +47,12 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
   id: string; pendingDraftKey?: string; initial?: ConversationView; loadError?: boolean; home?: boolean; panel?: boolean; recording?: boolean; onDeleted: () => void; onClose?: () => void; onExpand?: () => void; onSelect: (id: string) => void; onSource: (source: LibrarySource, match?: string) => void
 }) {
   const [chat, setChat] = useState(initial)
+  const [recipes, setRecipes] = useState<MeetingWorkflow[]>()
+  useEffect(() => {
+    let active = true
+    void window.yogurt.workflows.list().then(list => { if (active) setRecipes(list) }).catch(() => {})
+    return () => { active = false }
+  }, [])
   const recordingWait = useContext(AskRecordingWait) ?? (onMac() && !!chat?.waitsForMeeting)
   const waitReason = recordingWait ? t('Available after recording') : undefined
   const [text, setText] = useState((pendingDraftKey ? drafts.get(pendingDraftKey) : undefined) ?? drafts.get(id) ?? initial?.draft ?? '')
@@ -273,6 +288,11 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
   const startersHidden = !panel && (!!text || !!selector)
   const suggestions = unsent && (landing || panel) && (!panel || !text) && <div data-testid={panel ? 'chat-suggestions' : 'chat-starters'} aria-hidden={startersHidden || undefined} data-instant={!!selector || undefined} inert={startersHidden} className={`ask-starters${panel ? '' : ' ask-home-starters'}`}>
     {starters(chips, recording).map(q => <button type="button" key={q} title={q} data-testid={panel ? 'chat-suggestion' : 'chat-starter'} disabled={busy || startersHidden} onClick={() => send(q)}>{q}</button>)}
+    {!recording && recipeChips(recipes, chips).map(item => <button type="button" key={`recipe:${item.id}`} title={item.description || workflowName(item)}
+      aria-label={`${workflowLabels().recipeChips} · ${workflowName(item)}`} data-testid="chat-recipe" className="ask-recipe-chip"
+      disabled={busy || startersHidden} onClick={() => send(recipeQuestion({ name: workflowName(item), instruction: item.instruction }))}>
+      <MaterialSymbol name="wand_stars" size={14} />{workflowName(item)}
+    </button>)}
   </div>
   const targetRow = (c: ContextTarget, i: number) => <button type="button" role="option" tabIndex={-1} disabled={busy}
     aria-selected={selector ? inScope(c) : selected === i} data-active={selected === i || undefined} id={`${prefix}-context-${i}`} key={`${c.kind}:${c.id}`}

@@ -285,6 +285,10 @@ export class Store {
       CREATE INDEX IF NOT EXISTS folder_meetings_meeting ON folder_meetings(meeting_id);
     `)
     const folderCols = (this.db.prepare('PRAGMA table_info(folders)').all() as Row[]).map((r) => r.name)
+    // Yogurt Agência: actions became recipes, with a description and a scope (one meeting or several)
+    const workflowCols = (this.db.prepare('PRAGMA table_info(meeting_workflows)').all() as Row[]).map((r) => String(r.name))
+    if (!workflowCols.includes('description')) this.db.exec("ALTER TABLE meeting_workflows ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+    if (!workflowCols.includes('scope')) this.db.exec("ALTER TABLE meeting_workflows ADD COLUMN scope TEXT NOT NULL DEFAULT 'meeting'")
     const taskCols = this.db.prepare('PRAGMA table_info(project_tasks)').all()
     if (!taskCols.some(col => col.name === 'snapshot_id')) {
       this.db.exec('ALTER TABLE project_tasks ADD COLUMN snapshot_id TEXT REFERENCES meeting_snapshots(id) ON DELETE SET NULL')
@@ -862,24 +866,28 @@ export class Store {
     return r ? toFolder(r) : undefined
   }
   workflows(): MeetingWorkflow[] {
-    const saved = new Map<string, WorkflowInput>(this.db.prepare(
-      'SELECT id, kind, name, instruction FROM meeting_workflows ORDER BY name COLLATE NOCASE, id',
+    type Saved = Omit<MeetingWorkflow, 'id' | 'builtIn' | 'customized'>
+    const saved = new Map<string, Saved>(this.db.prepare(
+      'SELECT id, kind, name, instruction, description, scope FROM meeting_workflows ORDER BY name COLLATE NOCASE, id',
     ).all().map(row => [String(row.id), {
       kind: row.kind as WorkflowInput['kind'], name: String(row.name), instruction: String(row.instruction),
+      description: String(row.description ?? ''), scope: row.kind === 'action' && row.scope === 'multiple' ? 'multiple' : 'meeting',
     }]))
     const builtIn = defaultWorkflows.map(preset => {
       const override = saved.get(preset.id)
       saved.delete(preset.id)
-      if (override?.kind === preset.kind) return { ...override, id: preset.id, builtIn: true, customized: true }
+      // an edit saved before recipes had descriptions keeps the built-in's
+      if (override?.kind === preset.kind) return { ...override, description: override.description || preset.description, id: preset.id, builtIn: true, customized: true }
       return { ...preset, builtIn: true, customized: false }
     })
     return [...builtIn, ...Array.from(saved, ([id, item]) => ({ id, ...item, builtIn: false, customized: true }))]
   }
   saveWorkflow(input: WorkflowInput, id?: string): boolean {
     if (id && this.workflows().find(item => item.id === id)?.kind !== input.kind) return false
-    this.db.prepare(`INSERT INTO meeting_workflows (id, kind, name, instruction) VALUES (?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET name = excluded.name, instruction = excluded.instruction`)
-      .run(id ?? randomUUID(), input.kind, input.name, input.instruction)
+    const scope = input.kind === 'action' && input.scope === 'multiple' ? 'multiple' : 'meeting'
+    this.db.prepare(`INSERT INTO meeting_workflows (id, kind, name, instruction, description, scope) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET name = excluded.name, instruction = excluded.instruction, description = excluded.description, scope = excluded.scope`)
+      .run(id ?? randomUUID(), input.kind, input.name, input.instruction, input.description ?? '', scope)
     return true
   }
   removeWorkflow(id: string): boolean {

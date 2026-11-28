@@ -5,6 +5,7 @@ import type { Queue } from './notes/queue'
 import { transcriptHead, transcriptText } from './notes/enhance'
 import { meetingWords, respell, spellingLine } from './vocab'
 import { aboutAsk } from './askAbout'
+import { aboutMeLines } from '../shared/myContext'
 import type { AskStep, ChatTurn, ChatView } from '../shared/types'
 
 /**
@@ -126,7 +127,8 @@ export type History = Array<{ question: string; answer: string }>
  */
 export const chatPrefix = (context: string): string => context + '\n'
 
-export function chatPrompt(i: { context: string; question: string; history: History; recording: boolean; draft?: boolean }): string {
+export function chatPrompt(i: { context: string; question: string; history: History; recording: boolean; draft?: boolean; aboutMe?: string }): string {
+  const aboutMe = aboutMeLines(i.aboutMe, 'the person asking')
   return chatPrefix(i.context) + [
     '',
     ...(i.recording ? ['The meeting is still going on: the transcript is what has been said so far.'] : []),
@@ -144,6 +146,7 @@ export function chatPrompt(i: { context: string; question: string; history: Hist
       : '- Be brief and direct: a sentence or two, or short "- " bullets for a list. **Bold** only the key facts. No headings, no introduction, no closing line.',
     '- People: call them by their name when it is known, and "you" for the person asking. "Them" in the transcript is not a name: for anyone without one, say who they are in plain words from what they said or do (like "the designer", "the client"), or leave out who said it. Never make up a name.',
     '- When asked to write something (an email, a message, a summary), write it in full, ready to use.',
+    ...(aboutMe.length ? ['', ...aboutMe] : []),
     '',
     '<question>',
     i.question,
@@ -151,11 +154,13 @@ export function chatPrompt(i: { context: string; question: string; history: Hist
   ].join('\n')
 }
 
-type Deps = { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits'>; queue: Pick<Queue, 'enqueue'>; model: Pick<NotesModel, 'llm'> & Partial<Pick<NotesModel, 'needsLoad'>> }
+type Deps = { store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits'>; queue: Pick<Queue, 'enqueue'>; model: Pick<NotesModel, 'llm'> & Partial<Pick<NotesModel, 'needsLoad'>>
+  /** Yogurt Agência: "Meu contexto", read for each question */
+  aboutMe?: () => string }
 type Model = Awaited<ReturnType<NotesModel['llm']>>
 
 /** What the model reads about the meeting for this question, sized to the room left by the question and history */
-async function prepare(d: Pick<Deps, 'store'>, llm: Model, m: Meeting, question: string, history: History, recording: boolean, draft?: boolean): Promise<{ context: string; recent: History }> {
+async function prepare(d: Pick<Deps, 'store'>, llm: Model, m: Meeting, question: string, history: History, recording: boolean, draft?: boolean, aboutMe?: string): Promise<{ context: string; recent: History }> {
   const total = llm.contextSize - ANSWER_TOKENS - MARGIN_TOKENS
   // the notes take at most a quarter of the room: long ones are cut at a line
   let notes = d.store.notes(m.id)
@@ -169,7 +174,7 @@ async function prepare(d: Pick<Deps, 'store'>, llm: Model, m: Meeting, question:
   }
   // earlier questions go oldest first until at least half the room is left for the transcript
   let recent = history.slice(-HISTORY_TURNS)
-  const overheadOf = async () => (await llm.count([chatPrompt({ context: '', question, history: recent, recording, draft })]))[0]
+  const overheadOf = async () => (await llm.count([chatPrompt({ context: '', question, history: recent, recording, draft, aboutMe })]))[0]
   let overhead = await overheadOf()
   while (recent.length && overhead + tailTokens > total / 2) { recent = recent.slice(1); overhead = await overheadOf() }
   // the turns, heads and tail counted by the model's own tokenizer, so a transcript that fits is read whole
@@ -227,11 +232,12 @@ export async function* ask(d: Deps, meetingId: string, question: string, history
       if (d.model.needsLoad?.()) o.onStep?.({ kind: 'loading' })
       const llm = await d.model.llm(signal)
       const recording = m.state === 'recording'
-      const { context, recent } = await prepare(d, llm, m, question, history, recording, o.draft)
+      const aboutMe = d.aboutMe?.()
+      const { context, recent } = await prepare(d, llm, m, question, history, recording, o.draft, aboutMe)
       if (signal.aborted) return
       o.onStep?.({ kind: 'reading', title: m.title })
       // the engine ends an answer it is told to stop and returns what it had (no error)
-      const answer = await llm.chat(chatPrompt({ context, question, history: recent, recording, draft: o.draft }), (t) => { if (!signal.aborted) push(t) }, { maxTokens: ANSWER_TOKENS })
+      const answer = await llm.chat(chatPrompt({ context, question, history: recent, recording, draft: o.draft, aboutMe }), (t) => { if (!signal.aborted) push(t) }, { maxTokens: ANSWER_TOKENS })
       if (!signal.aborted) o.onComplete?.(answer)
     } catch (e) {
       // stopped by the person: what was written stands

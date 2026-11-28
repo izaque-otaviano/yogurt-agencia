@@ -546,6 +546,8 @@
 .ask-home-starters[data-instant] { transition:none; }
 @media (prefers-reduced-motion:reduce) { .ask-home-starters { transition:opacity var(--dur-micro) var(--ease-out),visibility 0s; } .ask-home-starters[aria-hidden=true] { transition-delay:0s,var(--dur-micro); } }
 .ask-home-starters button { height:28px;max-width:100%;padding:4px 10px;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.ask-starters .ask-recipe-chip { display:inline-flex;align-items:center;gap:6px;color:var(--ink);background:color-mix(in srgb,var(--accent-soft) 70%,transparent); }
+.ask-starters .ask-recipe-chip svg { flex:none;color:var(--primary); }
 .ask-starters button:hover:not(:disabled) { background:var(--control);color:var(--ink); }
 .ask-starters button:active:not(:disabled) { background:var(--control-pressed); }
 .ask-picker { z-index:80;max-height:min(340px,50vh);overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--float);color:var(--ink);box-shadow:var(--shadow-soft);padding:6px;animation:ask-fade var(--dur-micro) var(--ease-out); }
