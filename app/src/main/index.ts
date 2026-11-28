@@ -55,6 +55,8 @@ import { createKeyStore } from './cloudAi/keys'
 import { resolve as resolveAi } from './cloudAi/providers'
 import { cloudTranscribe } from './cloudAi/cloudTranscribe'
 import { chooseNotesModel } from './cloudAi/cloudNotes'
+import { hookAiSettings } from './cloudAi/ipc'
+import { aiSettings } from '../shared/aiProviders'
 import { AiError } from './cloudAi/openaiCompat'
 import { whisperLanguage } from '../shared/spoken'
 import { getCalendar } from './calendarLink/get'
@@ -246,6 +248,9 @@ function createSetup(): SetupController {
     download: isFake() ? fakeDownloadDeps({ stepMs: Number(process.env.YOGURT_FAKE_STEP_MS ?? 5), notesMs: Number(process.env.YOGURT_FAKE_NOTES_MODEL_MS ?? 0), notesFailOnce: process.env.YOGURT_FAKE_NOTES_MODEL_FAIL_ONCE === '1' }) : realDeps,
     ...(isFake() ? { sha256Override: 'FAKE' } : {}),
     // Windows and Linux: speech models timed on this computer (asr/speedCheck.ts); a Mac never is
+    // Yogurt Agência: a job done in the cloud downloads nothing; a local model picked in Settings is used once on disk
+    providers: () => { const ai = aiSettings(loadSettings(join(userDataDir(), 'settings.json')).ai); return { transcription: ai.transcription.kind === 'local' ? 'local' : 'cloud', summary: ai.summary.kind === 'local' ? 'local' : 'cloud' } },
+    localChoice: () => loadSettings(join(userDataDir(), 'settings.json')).localModels ?? {},
     ...(platform === 'darwin' ? {} : { speed: { ...speedStore(speedFile()), measure: isFake() ? fakeMeasure() : (model: string, o?: { cpu?: boolean }) => measureSpeed(model, { binary: whisperServerPath(), vadModel: vadModelPath(), clip: speedClipPath() ?? '', cpu: o?.cpu }) } }),
   })
 }
@@ -1424,6 +1429,8 @@ app.whenReady().then(() => {
   })
   // the Google account: sign in (opens the browser), the recovery key on another computer, sign out
   const calendarMoved = async () => { await refreshCalendarStatus(); refreshCalendarConsumers(); win?.webContents.send('calendar:changed') }
+  // Settings → AI models (local, Groq or a custom OpenAI-compatible API, for each job)
+  hookAiSettings({ file: join(userDataDir(), 'settings.json'), keys: aiKeys, setup: () => setup, windows: () => BrowserWindow.getAllWindows() })
   ipcMain.handle('account:status', () => account.status())
   ipcMain.handle('account:sign-in', async () => {
     const got = await account.signIn()
@@ -1485,7 +1492,10 @@ app.whenReady().then(() => {
   // opened by an AI app's yogurt-mcp: the same, so no window jumps in front of it, and no call watching either (#147)
   if (quietStart!.window()) createWindow()
   startDetection()
-  void setup.start()
+  // Yogurt Agência: a new install asks which AI to use (local or cloud, per job) before any model downloads; the
+  // onboarding's answer (ai:first-run) starts setup. Existing installs, and test runs, start as before (local by default)
+  { const s = loadSettings(join(userDataDir(), 'settings.json'))
+    if (s.aiChosen || s.introSeen || (isFake() && process.env.YOGURT_FAKE_AI_CHOICE !== '1')) void setup.start() }
   // new versions from GitHub Releases, downloaded in the background and installed on quit
   const updatesAvailable = updatesOn({ packaged: app.isPackaged, fake: isFake(), profile: !!process.env.YOGURT_USER_DATA, platform: process.platform, appImage: !!process.env.APPIMAGE,
     // a Mac (no Developer ID): it reads the GitHub releases itself, so it needs no app-update.yml

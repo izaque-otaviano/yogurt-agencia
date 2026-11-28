@@ -36,10 +36,18 @@ export type SetupDeps = {
   upgradePreference?: { load(): boolean; save(skipped: boolean): void }
   /** Windows and Linux: the speed check picks the speech model (a Mac never has it: turbo, as always) */
   speed?: SpeedDeps
+  /** Yogurt Agência: which jobs run on this computer; a job done in the cloud downloads nothing (local when left out) */
+  providers?: () => { transcription: 'local' | 'cloud'; summary: 'local' | 'cloud' }
+  /** Yogurt Agência: a model the person picked in Settings → AI models (catalog ids), used when it is already downloaded */
+  localChoice?: () => { asr?: string; llm?: string }
 }
 
+/** Settings → AI models: the local models for this computer, with what is on disk */
+export type LocalModel = { id: string; name: string; bytes: number; recommended: boolean; installed: boolean; selected: boolean; note?: string }
+export type LocalModels = { asr: LocalModel[]; llm: LocalModel[] }
+
 /** Where the models ended up, for the parts of the app that use them; llm once the first notes model is in (after ready) */
-export type Installed = { asr: string; /** whisper runs on the processor: it kept up there and not on the graphics */ asrCpu?: true; /** whisper can't keep up live here: meetings are transcribed after they end */ asrAfterMeeting?: true; /** smaller speech models already on disk, best first: one takes over when the processor is too slow for asr (#156) */ smallerAsr?: string[]; llm?: string; recommendedLlm?: string; /** meaning search across meetings; word search works without it */ embed?: string }
+export type Installed = { /** missing while transcription is done in the cloud */ asr?: string; /** whisper runs on the processor: it kept up there and not on the graphics */ asrCpu?: true; /** whisper can't keep up live here: meetings are transcribed after they end */ asrAfterMeeting?: true; /** smaller speech models already on disk, best first: one takes over when the processor is too slow for asr (#156) */ smallerAsr?: string[]; llm?: string; recommendedLlm?: string; /** meaning search across meetings; word search works without it */ embed?: string }
 
 /** the first notes model keeps being tried after ready: a minute, five, then every ten (a download picks up where it stopped) */
 const NOTES_RETRY_MS = [60_000, 5 * 60_000, 10 * 60_000]
@@ -202,25 +210,41 @@ export class SetupController {
 
   private async run() {
     this.set({ phase: 'checking', fraction: 0 })
+    const jobs = this.deps.providers?.() ?? { transcription: 'local', summary: 'local' }
+    const localSpeech = jobs.transcription === 'local', localNotes = jobs.summary === 'local'
+    // both jobs in the cloud: nothing to download, and any computer will do
+    if (!localSpeech && !localNotes) {
+      this.paths = {}
+      return this.set({ phase: 'ready', fraction: 1 })
+    }
     try {
       const [hw, catalog] = await Promise.all([this.deps.getHardware(), this.deps.getCatalog()])
       const llm = pick(hw, catalog.models)
-      const weak = tooWeak(hw, !!llm.recommended)
-      if (!llm.recommended || weak) return this.set({ phase: 'error', fraction: 0, message: weak ?? '' })
+      // too weak for the notes model only matters when notes are written here
+      const weak = localNotes ? tooWeak(hw, !!llm.recommended) : undefined
+      if (localNotes && (!llm.recommended || weak)) return this.set({ phase: 'error', fraction: 0, message: weak ?? '' })
+      if (!llm.recommended) llm.recommended = llm.all[0] ?? null
+      if (!llm.recommended && localNotes) return this.set({ phase: 'error', fraction: 0, message: '' })
+      const chosen = this.deps.localChoice?.() ?? {}
 
       // The first notes model is the starter when it downloads faster than the pick; otherwise the pick itself.
-      const starter = llm.starter && llm.starter.build.sizeGB < llm.recommended.build.sizeGB ? llm.starter : llm.recommended
-      const later = starter === llm.recommended ? undefined : llm.recommended
-      console.info('NOTES', `notes models for this computer: ${starter.model.id}${later ? `, then ${later.model.id}` : ''} (graphics ${hw.gpu.kind}${hw.gpu.name ? ` ${hw.gpu.name}` : ''}, ${hw.totalRamGB} GB)`)
+      const rec = llm.recommended ?? llm.all[0]
+      const starter = rec && llm.starter && llm.starter.build.sizeGB < rec.build.sizeGB ? llm.starter : rec
+      const later = !starter || starter === rec ? undefined : rec ?? undefined
+      if (starter) console.info('NOTES', `notes models for this computer: ${starter.model.id}${later ? `, then ${later.model.id}` : ''} (graphics ${hw.gpu.kind}${hw.gpu.name ? ` ${hw.gpu.name}` : ''}, ${hw.totalRamGB} GB)`)
       const dirs = { asr: join(this.deps.modelsDir, 'asr'), llm: join(this.deps.modelsDir, 'llm'), embed: join(this.deps.modelsDir, 'embed') }
 
       // Speech first: ready (recording works) once it is in. The notes models come after.
       let asr = pickAsr(hw, catalog)
       const asrItem = (m: CatalogAsr): Item => ({ url: m.url, sha256: m.sha256, bytes: m.bytes, dir: dirs.asr, fileName: fileNameFor(m.url) })
       // whisper-server is built into the app (catalog.whisperServer.bundled), so only the speech model is downloaded for it.
-      const starterItem = llmItem(dirs.llm, starter)
+      // the person's pick in Settings, when it's on disk, is the notes model; nothing else downloads for notes then
+      const pickedLlm = chosen.llm ? llm.all.find((c) => c.model.id === chosen.llm) : undefined
+      const pickedItem = pickedLlm && llmItem(dirs.llm, pickedLlm)
+      const usePicked = !!pickedItem && isVerified(pickedItem.dir, pickedItem.fileName, this.sha(pickedItem))
+      const starterItem = usePicked ? pickedItem! : starter ? llmItem(dirs.llm, starter) : undefined
       this.firstItem = starterItem
-      this.backgroundItem = later && llmItem(dirs.llm, later)
+      this.backgroundItem = usePicked ? undefined : later && llmItem(dirs.llm, later)
       const bigger = this.backgroundItem
       const hasUpgrade = !!bigger && isVerified(bigger.dir, bigger.fileName, this.sha(bigger))
       const skipped = this.deps.upgradePreference?.load() ?? false
@@ -235,17 +259,19 @@ export class SetupController {
       // a computer an earlier version stored as too slow (model null) is timed again: there is always a model now
       const known = saved?.key === key && saved.model ? saved : undefined
       const candidates = speed ? asrCandidates(hw, catalog) : []
-      if (speed && !candidates.length) return this.set({ phase: 'error', fraction: 0, message: tooSlow(hw.os) })
+      if (localSpeech && speed && !candidates.length) return this.set({ phase: 'error', fraction: 0, message: tooSlow(hw.os) })
       const keep = known && candidates.find((a) => a.id === known.model)
       let how: Pick<Installed, 'asrCpu' | 'asrAfterMeeting'> = keep ? { ...(known.cpu ? { asrCpu: true } : {}), ...(known.afterMeeting ? { asrAfterMeeting: true } : {}) } : {}
 
-      const waitFor: Item[] = [asrItem(speed ? keep ?? candidates[0] : asr.model)]
+      const pickedAsr = chosen.asr ? catalog.asr.find((a) => a.id === chosen.asr) : undefined
+      const pickedAsrOk = !!pickedAsr && isVerified(dirs.asr, fileNameFor(pickedAsr.url), this.sha(asrItem(pickedAsr)))
+      const waitFor: Item[] = !localSpeech ? [] : [asrItem(pickedAsrOk ? pickedAsr! : speed ? keep ?? candidates[0] : asr.model)]
       const total = waitFor.reduce((n, i) => n + i.bytes, 0)
       // room for the first notes model too, so it never runs out of disk after ready
-      await this.checkDisk([...waitFor, ...(hasUpgrade ? [] : [starterItem]), embedItem])
+      await this.checkDisk([...waitFor, ...(localNotes ? [...(hasUpgrade || !starterItem ? [] : [starterItem]), embedItem] : [])])
 
       let done = 0
-      const report = (item: Item, fraction: number) => this.set({ phase: 'downloading', fraction: Math.min(1, (done + item.bytes * fraction) / total) })
+      const report = (item: Item, fraction: number) => this.set({ phase: 'downloading', fraction: Math.min(1, (done + item.bytes * fraction) / Math.max(1, total)) })
       const get = async (item: Item) => {
         // already on disk: no progress to show, so a finished install goes straight to ready
         if (!isVerified(item.dir, item.fileName, this.sha(item))) report(item, 0)
@@ -257,8 +283,11 @@ export class SetupController {
       // speech: if the first choice downloads corrupted twice, the smaller one takes its place
       const tried: string[] = []
       let asrPath: string | undefined
-      if (speed && keep) asrPath = await get(asrItem(keep))
+      if (!localSpeech) { /* transcription in the cloud: no speech model */ }
+      else if (pickedAsrOk) asrPath = await get(asrItem(pickedAsr!))
+      else if (speed && keep) asrPath = await get(asrItem(keep))
       else if (speed) {
+        // (local speech only)
         const r = await this.timeSpeech(speed, candidates, get, asrItem, hw.gpu.kind !== 'none')
         speed.save({ key, ...r.result, at: Date.now() })
         // every model downloaded corrupted: nothing to transcribe with
@@ -267,7 +296,7 @@ export class SetupController {
         how = { ...(r.result.cpu ? { asrCpu: true } : {}), ...(r.result.afterMeeting ? { asrAfterMeeting: true } : {}) }
         if (r.result.afterMeeting) console.warn(`speed check: no speech model keeps up live here; ${r.result.model} transcribes meetings after they end`)
       }
-      while (!asrPath) {
+      while (localSpeech && !asrPath) {
         try { asrPath = await get(asrItem(asr.model)) } catch (err) {
           if (!(err instanceof ChecksumError) || !asr.fallback) throw err
           tried.push(asr.model.id)
@@ -277,13 +306,15 @@ export class SetupController {
       // never downloaded for this: only what is already there (a model the speed check or an earlier pick left)
       const picked = catalog.asr.findIndex((a) => join(dirs.asr, fileNameFor(a.url)) === asrPath)
       const smallerAsr = picked < 0 ? [] : catalog.asr.slice(picked + 1).map(asrItem).filter((i) => isVerified(i.dir, i.fileName, this.sha(i))).map((i) => join(i.dir, i.fileName))
-      this.paths = { asr: asrPath, ...how, ...(smallerAsr.length ? { smallerAsr } : {}) }
-      if (hasUpgrade) {
+      this.paths = { ...(asrPath ? { asr: asrPath, ...how } : {}), ...(smallerAsr.length ? { smallerAsr } : {}) }
+      if (usePicked) this.paths.llm = join(pickedItem!.dir, pickedItem!.fileName)
+      else if (hasUpgrade) {
         this.paths.recommendedLlm = join(bigger!.dir, bigger!.fileName)
-        if (isVerified(starterItem.dir, starterItem.fileName, this.sha(starterItem))) this.paths.llm = join(starterItem.dir, starterItem.fileName)
+        if (starterItem && isVerified(starterItem.dir, starterItem.fileName, this.sha(starterItem))) this.paths.llm = join(starterItem.dir, starterItem.fileName)
       }
-      this.set({ phase: 'ready', fraction: 1, notesUpgradeBytes: bigger?.bytes, notesUpgradeSkipped: skipped, notesUpgradeInstalled: hasUpgrade })
-      this.startNotes(starterItem, embedItem)
+      this.set({ phase: 'ready', fraction: 1, notesUpgradeBytes: localNotes ? bigger?.bytes : undefined, notesUpgradeSkipped: skipped, notesUpgradeInstalled: hasUpgrade })
+      // summaries in the cloud: no notes model and no embedding model (search across meetings uses words)
+      if (localNotes && starterItem) this.startNotes(starterItem, embedItem)
     } catch (err) {
       console.error('setup failed', err)
       this.set({ phase: 'error', fraction: this._state.fraction, message: friendly(err) })
@@ -424,6 +455,63 @@ export class SetupController {
   }
 
   private sha(i: Item) { return this.deps.sha256Override ?? i.sha256 }
+
+  /** Yogurt Agência, Settings → AI models: the local models that run well here, which one is recommended, on disk, in use */
+  async localModels(): Promise<LocalModels> {
+    const [hw, catalog] = await Promise.all([this.deps.getHardware(), this.deps.getCatalog()])
+    const dirs = { asr: join(this.deps.modelsDir, 'asr'), llm: join(this.deps.modelsDir, 'llm') }
+    const llm = pick(hw, catalog.models)
+    const seen = new Set<string>()
+    const notesPath = this.notesPath(), asrPath = this.paths?.asr
+    const llmRows: LocalModel[] = []
+    for (const c of llm.all) {
+      if (seen.has(c.model.id)) continue
+      seen.add(c.model.id)
+      const item = llmItem(dirs.llm, c)
+      const path = join(item.dir, item.fileName)
+      llmRows.push({ id: c.model.id, name: c.model.name, bytes: item.bytes, recommended: c.model.id === llm.recommended?.model.id,
+        installed: isVerified(item.dir, item.fileName, this.sha(item)), selected: notesPath === path, ...(c.model.description ? { note: c.model.description } : {}) })
+    }
+    const speechList = hw.os === 'darwin' ? catalog.asr.filter((a) => !a.lastResort && a.minMemGB <= hw.totalRamGB) : asrCandidates(hw, catalog)
+    const asrRec = hw.os === 'darwin' ? pickAsr(hw, catalog).model.id : this.deps.speed?.load()?.model ?? speechList[0]?.id
+    const asrRows: LocalModel[] = speechList.map((a) => {
+      const fileName = fileNameFor(a.url)
+      return { id: a.id, name: a.name, bytes: a.bytes, recommended: a.id === asrRec,
+        installed: isVerified(dirs.asr, fileName, this.deps.sha256Override ?? a.sha256), selected: asrPath === join(dirs.asr, fileName) }
+    })
+    return { asr: asrRows, llm: llmRows }
+  }
+
+  /** Downloads one local model picked in Settings (progress in the state); the caller then makes it the one in use */
+  async downloadLocalModel(kind: 'asr' | 'llm', id: string): Promise<boolean> {
+    const [hw, catalog] = await Promise.all([this.deps.getHardware(), this.deps.getCatalog()])
+    let item: Item | undefined
+    if (kind === 'asr') {
+      const a = catalog.asr.find((x) => x.id === id)
+      if (a) item = { url: a.url, sha256: a.sha256, bytes: a.bytes, dir: join(this.deps.modelsDir, 'asr'), fileName: fileNameFor(a.url) }
+    } else {
+      const c = pick(hw, catalog.models).all.find((x) => x.model.id === id)
+      if (c) item = llmItem(join(this.deps.modelsDir, 'llm'), c)
+    }
+    if (!item) return false
+    const totalBytes = item.bytes
+    this.set({ ...this._state, aiModelDownload: { kind, id, fraction: 0, totalBytes } })
+    try {
+      await this.checkDisk([item])
+      await this.fetch(item, (p) => this.set({ ...this._state, aiModelDownload: { kind, id, fraction: p.fraction, totalBytes } }))
+      this.set({ ...this._state, aiModelDownload: undefined })
+      return true
+    } catch (err) {
+      this.set({ ...this._state, aiModelDownload: { kind, id, fraction: 0, totalBytes, error: friendly(err) } })
+      return false
+    }
+  }
+
+  /** Settings changed which jobs run here, or which local model: setup runs again (only what's missing downloads) */
+  async reload() {
+    if (this.busy) return
+    await this.start()
+  }
 
   /** Download (or reuse) a verified file, retrying transient failures. */
   private async fetch(i: Item, onProgress?: (p: { fraction: number; etaSec: number }) => void, signal?: AbortSignal): Promise<string> {

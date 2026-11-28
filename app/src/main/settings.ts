@@ -66,6 +66,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   ai?: import('../shared/aiProviders').AiSettings
   /** the first run asked which AI to use before downloading any model */
   aiChosen?: boolean
+  /** local models picked in Settings → AI models (catalog ids), used when downloaded */
+  localModels?: { asr?: string; llm?: string }
   /** when the updater last fetched latest*.yml (ms): checks happen about once a day (updates.ts) */
   lastUpdateCheck?: number }
 

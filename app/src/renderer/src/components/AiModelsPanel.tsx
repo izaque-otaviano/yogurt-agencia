@@ -1,0 +1,225 @@
+import { useEffect, useState } from 'react'
+import type { AiView } from '../../../main/cloudAi/ipc'
+import type { TestResult } from '../../../main/cloudAi/openaiCompat'
+import type { LocalModel } from '../../../main/setup'
+import { GROQ, keyIdOf, whatIsSent, type AiChoice, type AiTask, type CustomProvider } from '../../../shared/aiProviders'
+import type { SetupState } from '../../../shared/types'
+
+/*
+ * Settings → AI models (and the first run's same choice): for transcription and for summaries apart, Local (the models
+ * Yogurt already offers), Groq, or any OpenAI-compatible API. One Groq key serves both jobs; a custom provider added
+ * once can be picked in both. Keys are typed here, saved in the main process sealed, and never shown again.
+ */
+
+const TASKS: Array<{ task: AiTask; title: string; local: 'asr' | 'llm' }> = [
+  { task: 'transcription', title: 'Transcrição de reuniões', local: 'asr' },
+  { task: 'summary', title: 'Resumo de reuniões', local: 'llm' },
+]
+const ERRORS: Record<string, string> = {
+  'invalid-key': 'Chave inválida ou sem permissão. Confira a chave e tente de novo.',
+  'model-unavailable': 'Esse modelo não está disponível para esta chave. Escolha outro modelo.',
+  unsupported: 'Este provedor não oferece esse recurso (por exemplo, aceita resumo mas não áudio). Use-o só na função que ele suporta.',
+  'rate-limit': 'Limite de uso atingido. Espere um pouco ou confira o plano da sua conta no provedor.',
+  'too-large': 'O arquivo é maior do que o provedor aceita.',
+  offline: 'Não foi possível falar com o provedor. Confira a internet e a URL base.',
+  'bad-url': 'URL inválida. Use o endereço https da API, terminando em /v1 na maioria dos provedores.',
+  server: 'O provedor respondeu com erro. Tente de novo em instantes.',
+}
+const CHECKS: Record<string, string> = { key: 'Chave', model: 'Modelo', transcription: 'Transcrição de áudio', summary: 'Resumo (chat)' }
+const gb = (bytes: number) => `${(bytes / 1e9).toFixed(bytes < 1e9 ? 2 : 1).replace('.', ',')} GB`
+
+export function AiModelsPanel({ onboarding = false, onContinue }: { onboarding?: boolean; onContinue?: () => void }) {
+  const [view, setView] = useState<AiView>()
+  const [setup, setSetup] = useState<SetupState>()
+  useEffect(() => {
+    const load = () => void window.yogurt.ai.get().then(setView)
+    load()
+    const off = window.yogurt.ai.onChange(load)
+    void window.yogurt.setup.state().then(setSetup)
+    const offSetup = window.yogurt.setup.onState(setSetup)
+    return () => { off(); offSetup() }
+  }, [])
+  if (!view) return <p role="status" className="settings-description">Carregando…</p>
+
+  const missingKey = TASKS.map(({ task }) => view.settings[task]).find(c => c.kind !== 'local' && !view.keys[keyIdOf(c)!])
+  return <div data-testid="ai-models" className="ai-models">
+    {TASKS.map(t => <TaskSection key={t.task} {...t} view={view} setView={setView} setup={setup} onboarding={onboarding} />)}
+    {onboarding && <div className="ai-continue">
+      {missingKey && <p role="alert" className="settings-description text-danger">Salve a chave do provedor escolhido, ou escolha Local, para continuar.</p>}
+      <button data-testid="ai-continue" className="ob-button primary no-drag" disabled={!!missingKey}
+        onClick={async () => { await window.yogurt.ai.firstRun({ transcription: view.settings.transcription, summary: view.settings.summary }); onContinue?.() }}>
+        {view.settings.transcription.kind === 'local' || view.settings.summary.kind === 'local' ? 'Continuar e baixar os modelos locais' : 'Continuar sem baixar modelos'}
+      </button>
+    </div>}
+  </div>
+}
+
+function TaskSection({ task, title, local, view, setView, setup, onboarding }: {
+  task: AiTask; title: string; local: 'asr' | 'llm'; view: AiView; setView: (v: AiView) => void; setup?: SetupState; onboarding: boolean
+}) {
+  const choice = view.settings[task]
+  const [mode, setMode] = useState<AiChoice['kind']>(choice.kind)
+  useEffect(() => setMode(choice.kind), [choice.kind])
+  const choose = async (c: AiChoice) => setView(await window.yogurt.ai.setChoice(task, c))
+  const providerName = choice.kind === 'groq' ? GROQ.name : choice.kind === 'custom' ? view.settings.custom.find(p => p.id === choice.providerId)?.name ?? 'o provedor' : ''
+
+  return <section className="ai-task" aria-labelledby={`ai-${task}`} data-testid={`ai-${task}`}>
+    <h3 id={`ai-${task}`} className="settings-label">{title}</h3>
+    <div className="ai-modes" role="radiogroup" aria-label={title}>
+      {([['local', 'Local'], ['groq', 'Groq'], ['custom', 'API personalizada']] as const).map(([k, label]) =>
+        <button key={k} type="button" role="radio" aria-checked={mode === k} data-testid={`ai-${task}-${k}`} className="ai-mode"
+          onClick={() => {
+            setMode(k)
+            if (k === 'local' && choice.kind !== 'local') void choose({ kind: 'local' })
+            if (k === 'groq' && choice.kind !== 'groq') void choose({ kind: 'groq', model: GROQ.models[task][0] })
+          }}>{label}</button>)}
+    </div>
+    <p className="settings-description ai-sent" data-testid={`ai-${task}-sent`}>{whatIsSent(task, mode === 'local' ? { kind: 'local' } : choice.kind === mode ? choice : { kind: 'groq', model: '' }, mode === 'groq' ? GROQ.name : providerName || 'o provedor')}</p>
+
+    {mode === 'local' && <LocalModels kind={local} rows={view.local?.[local] ?? []} setup={setup} onboarding={onboarding} />}
+    {mode === 'groq' && <GroqSetup task={task} view={view} setView={setView} choice={choice.kind === 'groq' ? choice : null} choose={choose} />}
+    {mode === 'custom' && <CustomSetup task={task} view={view} setView={setView} choice={choice.kind === 'custom' ? choice : null} choose={choose} />}
+  </section>
+}
+
+function LocalModels({ kind, rows, setup, onboarding }: { kind: 'asr' | 'llm'; rows: LocalModel[]; setup?: SetupState; onboarding: boolean }) {
+  const dl = setup?.aiModelDownload
+  if (onboarding) {
+    const rec = rows.find(r => r.recommended)
+    return <p className="settings-description">{rec ? `Modelo recomendado para este computador: ${rec.name} (${gb(rec.bytes)}). Ele é baixado depois que você continuar.` : 'O modelo recomendado para este computador é baixado depois que você continuar.'}</p>
+  }
+  if (!rows.length) return <p className="settings-description">Nenhum modelo local roda bem neste computador. Use um provedor na nuvem para esta função.</p>
+  return <ul className="ai-local" data-testid={`ai-local-${kind}`}>
+    {rows.map(r => {
+      const mine = dl?.kind === kind && dl.id === r.id
+      return <li key={r.id} className="ai-local-row">
+        <div className="min-w-0">
+          <p className="settings-label">{r.name}
+            {r.recommended && <span className="ai-badge">Recomendado</span>}
+            {r.selected && <span className="ai-badge ai-badge-on">Em uso</span>}
+            {r.installed && !r.selected && <span className="ai-badge ai-badge-quiet">Baixado</span>}
+          </p>
+          <p className="settings-description">{gb(r.bytes)}{r.note ? ` · ${r.note}` : ''}</p>
+          {mine && !dl!.error && <div className="ai-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(dl!.fraction * 100)}>
+            <span style={{ width: `${Math.round(dl!.fraction * 100)}%` }} /></div>}
+          {mine && dl!.error && <p role="alert" className="settings-description text-danger">{dl!.error}</p>}
+        </div>
+        {r.selected ? null
+          : r.installed ? <button className="workspace-button" data-testid={`ai-local-use-${r.id}`} onClick={() => void window.yogurt.ai.localSelect(kind, r.id)}>Usar este</button>
+          : <button className="workspace-button" data-testid={`ai-local-download-${r.id}`} disabled={!!dl && !dl.error}
+            onClick={() => void window.yogurt.ai.localDownload(kind, r.id)}>{mine && !dl!.error ? `Baixando ${Math.round(dl!.fraction * 100)}%` : 'Baixar'}</button>}
+      </li>
+    })}
+  </ul>
+}
+
+/** The key field for a provider: typed and saved once (Groq's serves both jobs), then only a hint */
+function KeyField({ provider, view, setView, typed, setTyped }: { provider: string; view: AiView; setView: (v: AiView) => void; typed: string; setTyped: (k: string) => void }) {
+  const hint = view.keys[provider]
+  const [editing, setEditing] = useState(false)
+  if (hint && !editing) return <div className="ai-key-saved">
+    <span className="settings-description" data-testid={`ai-key-hint-${provider}`}>Chave salva: {hint}</span>
+    <button className="workspace-button" onClick={() => setEditing(true)}>Trocar chave</button>
+    <button className="workspace-button" onClick={async () => setView(await window.yogurt.ai.removeKey(provider))}>Remover</button>
+  </div>
+  return <div className="ai-field">
+    <label className="settings-description" htmlFor={`ai-key-${provider}`}>Chave de API</label>
+    <div className="ai-key-row">
+      <input id={`ai-key-${provider}`} data-testid={`ai-key-${provider}`} type="password" autoComplete="off" spellCheck={false} className="settings-name-field ai-input"
+        value={typed} onChange={e => setTyped(e.target.value)} placeholder={provider === GROQ.id ? 'gsk_…' : 'sk-…'} />
+      <button className="workspace-button primary" data-testid={`ai-key-save-${provider}`} disabled={!typed.trim()}
+        onClick={async () => { setView(await window.yogurt.ai.saveKey(provider, typed)); setTyped(''); setEditing(false) }}>Salvar chave</button>
+    </div>
+    <p className="settings-description">Fica guardada no cofre do sistema, neste computador. Não vai para backups, exportações nem sincronização.</p>
+  </div>
+}
+
+function TestButton({ task, provider, model, typed }: { task: AiTask; provider: string; model: string; typed: string }) {
+  const [busy, setBusy] = useState(false)
+  const [result, setResult] = useState<TestResult>()
+  return <div className="ai-test">
+    <button className="workspace-button" data-testid={`ai-test-${task}`} disabled={busy || !model.trim()}
+      onClick={async () => { setBusy(true); setResult(undefined); try { setResult(await window.yogurt.ai.test(task, provider, model, typed || undefined)) } finally { setBusy(false) } }}>
+      {busy ? 'Testando…' : 'Testar conexão'}</button>
+    {result && <ul className="ai-checks" data-testid={`ai-test-result-${task}`} aria-live="polite">
+      {result.checked.map(c => <li key={c.what} className={c.ok ? 'ok' : 'bad'}>
+        {c.ok ? '✓' : '✕'} {CHECKS[c.what]}{c.ok ? ': ok' : `: ${ERRORS[c.error ?? 'server']}`}</li>)}
+      {result.ok && <li className="ok">Tudo certo para {task === 'transcription' ? 'transcrever' : 'resumir'} com este provedor.</li>}
+    </ul>}
+  </div>
+}
+
+function ModelField({ task, provider, value, onChange, suggestions }: { task: AiTask; provider: string; value: string; onChange: (m: string) => void; suggestions: readonly string[] }) {
+  const [listed, setListed] = useState<string[] | null>(null)
+  useEffect(() => { void window.yogurt.ai.models(provider).then(setListed) }, [provider])
+  // a model fit for the job, from what the provider lists (whisper models for transcription, the rest for summaries)
+  const fit = (listed ?? []).filter(m => (task === 'transcription') === /whisper|transcri|audio/i.test(m))
+  const options = [...new Set([...suggestions, ...fit])]
+  return <div className="ai-field">
+    <label className="settings-description" htmlFor={`ai-model-${task}-${provider}`}>Modelo</label>
+    <input id={`ai-model-${task}-${provider}`} data-testid={`ai-model-${task}`} list={`ai-models-${task}-${provider}`} className="settings-name-field ai-input"
+      value={value} onChange={e => onChange(e.target.value)} spellCheck={false} />
+    <datalist id={`ai-models-${task}-${provider}`}>{options.map(m => <option key={m} value={m} />)}</datalist>
+  </div>
+}
+
+function GroqSetup({ task, view, setView, choice, choose }: { task: AiTask; view: AiView; setView: (v: AiView) => void; choice: { model: string } | null; choose: (c: AiChoice) => Promise<void> }) {
+  const [typed, setTyped] = useState('')
+  const [model, setModel] = useState(choice?.model ?? GROQ.models[task][0])
+  useEffect(() => { if (choice) setModel(choice.model) }, [choice?.model])
+  const other: AiTask = task === 'transcription' ? 'summary' : 'transcription'
+  return <div className="ai-provider">
+    <KeyField provider={GROQ.id} view={view} setView={setView} typed={typed} setTyped={setTyped} />
+    {view.keys[GROQ.id] && view.settings[other].kind === 'groq' && <p className="settings-description">A mesma chave da Groq vale para as duas funções.</p>}
+    <ModelField task={task} provider={GROQ.id} value={model} onChange={m => { setModel(m); if (m.trim()) void choose({ kind: 'groq', model: m.trim() }) }} suggestions={GROQ.models[task]} />
+    <TestButton task={task} provider={GROQ.id} model={model} typed={typed} />
+  </div>
+}
+
+function CustomSetup({ task, view, setView, choice, choose }: { task: AiTask; view: AiView; setView: (v: AiView) => void; choice: { providerId: string; model: string } | null; choose: (c: AiChoice) => Promise<void> }) {
+  const providers = view.settings.custom
+  const [providerId, setProviderId] = useState<string>(choice?.providerId ?? providers[0]?.id ?? 'new')
+  const [model, setModel] = useState(choice?.model ?? '')
+  const [typed, setTyped] = useState('')
+  const [form, setForm] = useState<{ name: string; baseUrl: string }>({ name: '', baseUrl: '' })
+  const [error, setError] = useState('')
+  const current: CustomProvider | undefined = providers.find(p => p.id === providerId)
+  const used = choice && choice.providerId === providerId && choice.model === model.trim()
+
+  return <div className="ai-provider">
+    <div className="ai-field">
+      <label className="settings-description" htmlFor={`ai-provider-${task}`}>Provedor</label>
+      <select id={`ai-provider-${task}`} data-testid={`ai-provider-${task}`} className="settings-select" value={providerId}
+        onChange={e => { setProviderId(e.target.value); setError('') }}>
+        {providers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <option value="new">Cadastrar novo provedor…</option>
+      </select>
+    </div>
+    {providerId === 'new' ? <form className="ai-new" onSubmit={async e => {
+      e.preventDefault(); setError('')
+      const got = await window.yogurt.ai.saveProvider(form)
+      if (!got.ok) { setError(got.error === 'bad-url' ? ERRORS['bad-url'] : 'Dê um nome ao provedor.'); return }
+      if (typed.trim()) await window.yogurt.ai.saveKey(got.id, typed)
+      setTyped(''); setView(await window.yogurt.ai.get()); setProviderId(got.id)
+    }}>
+      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-name-${task}`}>Nome do provedor</label>
+        <input id={`ai-new-name-${task}`} data-testid={`ai-new-name-${task}`} className="settings-name-field ai-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex.: OpenAI, Together, servidor próprio" /></div>
+      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-url-${task}`}>URL base</label>
+        <input id={`ai-new-url-${task}`} data-testid={`ai-new-url-${task}`} className="settings-name-field ai-input" value={form.baseUrl} onChange={e => setForm({ ...form, baseUrl: e.target.value })} placeholder="https://api.exemplo.com/v1" spellCheck={false} /></div>
+      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-key-${task}`}>Chave de API</label>
+        <input id={`ai-new-key-${task}`} data-testid={`ai-new-key-${task}`} type="password" autoComplete="off" className="settings-name-field ai-input" value={typed} onChange={e => setTyped(e.target.value)} /></div>
+      <button type="submit" className="workspace-button primary" data-testid={`ai-new-save-${task}`}>Salvar provedor</button>
+    </form> : current && <>
+      <p className="settings-description">{current.baseUrl}</p>
+      <KeyField provider={current.id} view={view} setView={setView} typed={typed} setTyped={setTyped} />
+      <ModelField task={task} provider={current.id} value={model} onChange={setModel} suggestions={[]} />
+      <div className="ai-key-row">
+        <TestButton task={task} provider={current.id} model={model} typed={typed} />
+        <button className="workspace-button primary" data-testid={`ai-custom-use-${task}`} disabled={!model.trim() || !!used || !view.keys[current.id]}
+          onClick={() => void choose({ kind: 'custom', providerId: current.id, model: model.trim() })}>{used ? 'Em uso' : 'Usar este provedor'}</button>
+      </div>
+      <button className="workspace-button ai-remove" onClick={async () => { setView(await window.yogurt.ai.removeProvider(current.id)); setProviderId('new') }}>Remover provedor</button>
+    </>}
+    {error && <p role="alert" className="settings-description text-danger">{error}</p>}
+  </div>
+}

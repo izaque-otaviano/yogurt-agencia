@@ -1,0 +1,31 @@
+import { useEffect } from 'react'
+import { toasts } from './components/TrashToast'
+/** What a stopped cloud job says, with what to do; the meeting kept its recording and whatever was transcribed */
+const WHY: Record<string, string> = {
+  'invalid-key': 'a chave da API foi recusada. Confira em Ajustes → Modelos de IA',
+  'model-unavailable': 'o modelo escolhido não está disponível. Escolha outro em Ajustes → Modelos de IA',
+  unsupported: 'o provedor não oferece esse recurso. Escolha outro provedor para esta função',
+  'rate-limit': 'o limite de uso do provedor foi atingido. Tente de novo mais tarde',
+  'too-large': 'o arquivo passou do limite do provedor',
+  offline: 'sem conexão com o provedor. Confira a internet',
+  server: 'o provedor respondeu com erro',
+}
+export function aiErrorText(e: { task: 'transcription' | 'summary'; kind: string }): string {
+  const what = e.task === 'transcription' ? 'A transcrição na nuvem parou' : 'O resumo na nuvem não foi gerado'
+  const keep = e.task === 'transcription' ? ' A gravação e o que já foi transcrito estão salvos: use Transcrever para continuar.' : ' A transcrição está salva: use Gerar resumo para tentar de novo.'
+  return `${what}: ${WHY[e.kind] ?? WHY.server}.${keep}`
+}
+
+/** A cloud job that stopped says why (no key, offline, limit…) and how to go on, once per meeting and job */
+export function AiErrorToasts() {
+  useEffect(() => {
+    const said = new Set<string>()
+    return window.yogurt.ai?.onError?.(e => {
+      const id = `ai-${e.task}-${e.meetingId}-${e.kind}`
+      if (said.has(id)) return
+      said.add(id); setTimeout(() => said.delete(id), 60_000)
+      toasts.add({ title: aiErrorText(e), timeout: 12_000, data: { testId: 'ai-error-toast' } })
+    })
+  }, [])
+  return null
+}

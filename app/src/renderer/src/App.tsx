@@ -3,6 +3,7 @@ import { LoadingContent } from './components/LoadingContent'
 import { MeetingListLoading } from './screens/Home'
 import { StartRecording } from './components/StartRecording'
 import { useEffect, useRef, useState } from 'react'
+import { AiErrorToasts } from './aiErrors'
 import { rememberScrollPositions } from './useScrollMemory'
 import { Onboarding } from './screens/Onboarding'
 import { Note } from './screens/Note'
@@ -225,6 +226,7 @@ export function App() {
       {inWorkspace && searching && <Search folder={folder} folders={folders} onOpen={open} onNavigate={go} onShortcuts={openShortcuts} onSettingsChange={() => setSettingsRevision((v) => v + 1)} onClose={() => setSearching(false)} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => toggleSidebar()} />}
       {inWorkspace && shortcuts && <Shortcuts onClose={() => setShortcuts(false)} />}
       {inWorkspace && <TrashToast go={go} />}
+      {inWorkspace && <AiErrorToasts />}
     </div>
   </AskRecordingWait>
 }

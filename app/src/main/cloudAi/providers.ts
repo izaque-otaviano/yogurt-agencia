@@ -10,7 +10,8 @@ export type Resolved =
   | { kind: 'no-key'; providerName: string }
 
 export function endpointOf(ai: AiSettings, c: AiChoice): (ProviderEndpoint & { id: string }) | null {
-  if (c.kind === 'groq') return { id: GROQ.id, name: GROQ.name, baseUrl: GROQ.baseUrl }
+  // fake mode only (tests): a stand-in for Groq on this computer
+  if (c.kind === 'groq') return { id: GROQ.id, name: GROQ.name, baseUrl: process.env.YOGURT_FAKE === '1' && process.env.YOGURT_FAKE_GROQ_URL ? process.env.YOGURT_FAKE_GROQ_URL : GROQ.baseUrl }
   if (c.kind === 'custom') { const p = ai.custom.find(x => x.id === c.providerId); return p ? { id: p.id, name: p.name, baseUrl: p.baseUrl } : null }
   return null
 }

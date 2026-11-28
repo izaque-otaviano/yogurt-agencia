@@ -284,6 +284,25 @@ export type YogurtApi = {
     onList(cb: (l: ConversationSummary[]) => void): () => void
   }
   /** the Mac's calendar: what is still to come today and tomorrow */
+  /** Yogurt Agência: Settings → AI models (local, Groq or a custom OpenAI-compatible API, per job) */
+  ai: {
+    get(): Promise<import('../main/cloudAi/ipc').AiView>
+    setChoice(task: import('./aiProviders').AiTask, choice: import('./aiProviders').AiChoice): Promise<import('../main/cloudAi/ipc').AiView>
+    /** the first run's answer: both jobs at once; starts the downloads a local job needs */
+    firstRun(choices: { transcription: import('./aiProviders').AiChoice; summary: import('./aiProviders').AiChoice }): Promise<import('../main/cloudAi/ipc').AiView>
+    saveKey(provider: string, key: string): Promise<import('../main/cloudAi/ipc').AiView>
+    removeKey(provider: string): Promise<import('../main/cloudAi/ipc').AiView>
+    saveProvider(p: { id?: string; name: string; baseUrl: string }): Promise<{ ok: true; id: string } | { ok: false; error: 'bad-url' | 'no-name' }>
+    removeProvider(id: string): Promise<import('../main/cloudAi/ipc').AiView>
+    /** the typed key (or the saved one) against one job: what could be checked, in order */
+    test(task: import('./aiProviders').AiTask, provider: string, model: string, key?: string): Promise<import('../main/cloudAi/openaiCompat').TestResult>
+    models(provider: string): Promise<string[] | null>
+    localDownload(kind: 'asr' | 'llm', id: string): Promise<boolean>
+    localSelect(kind: 'asr' | 'llm', id: string): Promise<import('../main/cloudAi/ipc').AiView>
+    onChange(cb: () => void): () => void
+    /** a cloud job stopped (no key, offline, limit…); the meeting keeps what it had */
+    onError(cb: (e: { task: 'transcription' | 'summary'; kind: string; meetingId: string }) => void): () => void
+  }
   /** Yogurt Agência: the Google account behind Google Calendar and sync between computers */
   account: {
     status(): Promise<import('../main/cloud/account').AccountStatus>
@@ -406,6 +425,8 @@ export type YogurtApi = {
 /** First-run setup: the models this Mac needs. Ready (recording works) once the speech model is in place; the notes models keep downloading after. */
 export type SetupState = {
   phase: 'checking' | 'downloading' | 'ready' | 'error'
+  /** Yogurt Agência: a model being downloaded from Settings → AI models */
+  aiModelDownload?: { kind: 'asr' | 'llm'; id: string; fraction: number; totalBytes: number; error?: string }
   /** 0 to 1 over what ready waits for */
   fraction: number
   message?: string

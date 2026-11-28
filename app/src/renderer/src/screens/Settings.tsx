@@ -1,4 +1,5 @@
 import { AboutYogurt } from '../components/AboutYogurt'
+import { AiModelsPanel } from '../components/AiModelsPanel'
 import { updateLabels } from '../../../shared/updateLabels'
 import { AccountSettings } from '../components/AccountSettings'
 import { retryToast, toasts } from '../components/TrashToast'
@@ -154,6 +155,9 @@ export function Settings({ revision = 0, focus }: { revision?: number; focus?: s
           <h1 data-testid="settings-heading" className="settings-heading">{t('Settings')}</h1>
 
           <AccountSettings />
+
+          <h2 id="settings-ai-models" className="settings-section-heading">Modelos de IA</h2>
+          <div className="settings-group"><AiModelsReveal reveal={focus === 'ai-models'} /></div>
 
           <h2 className="settings-section-heading">{t('General')}</h2>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setGeneralReady(true)}>
@@ -623,4 +627,10 @@ export function RecordingSetting({ on, disabled, onChange, reveal = false }: { o
         try { await onChange(!on) } catch { setFailed(true) } finally { setBusy(false) }
       }} className="settings-toggle"><span className="settings-toggle-knob" /></button>
   </div>
+}
+
+/** Settings → AI models, scrolled into view when opened from elsewhere (/settings/ai-models) */
+function AiModelsReveal({ reveal }: { reveal: boolean }) {
+  useEffect(() => { if (reveal) document.getElementById('settings-ai-models')?.scrollIntoView({ block: 'start' }) }, [reveal])
+  return <AiModelsPanel />
 }
