@@ -5,7 +5,7 @@ export type Capability = 'transcription' | 'summary'
 export type ProviderEndpoint = { baseUrl: string; name: string }
 type Fetch = typeof fetch
 
-export type AiErrorKind = 'invalid-key' | 'model-unavailable' | 'unsupported' | 'rate-limit' | 'too-large' | 'offline' | 'bad-url' | 'server'
+export type AiErrorKind = 'invalid-key' | 'model-unavailable' | 'unsupported' | 'rate-limit' | 'too-large' | 'offline' | 'bad-url' | 'server' | 'local-limit' | 'no-credits' | 'xai-limit'
 export class AiError extends Error {
   constructor(public kind: AiErrorKind, public status: number | null, detail = '') { super(`${kind}${status ? ` (${status})` : ''}${detail ? `: ${detail}` : ''}`) }
 }
@@ -23,10 +23,15 @@ export function normalizeBaseUrl(raw: string): string | null {
 /** What a provider's error means for the person, from the status and the error body (never echoing the key) */
 export function classify(status: number, body: string): AiError {
   const text = body.toLowerCase()
-  const detail = (() => { try { const j = JSON.parse(body); return String(j?.error?.message ?? j?.message ?? '').slice(0, 200) } catch { return body.slice(0, 200) } })()
-    .replace(/(sk|gsk|key)[-_][A-Za-z0-9_-]{8,}/g, '[chave]')
+  // Providers may echo the credential in arbitrary text. Never propagate their body into an Error.
+  const detail = ''
   if (status === 401 || (status === 403 && /key|auth|permission|unauthori/.test(text))) return new AiError('invalid-key', status, detail)
-  if (status === 429 || /rate.?limit|quota|insufficient_quota|too many requests/.test(text)) return new AiError('rate-limit', status, detail)
+  if (/insufficient.?(credits|balance)|payment.required/.test(text)) return new AiError('no-credits', status)
+  if (/monthly.?limit|spending.?limit|budget.?exceeded/.test(text)) return new AiError('xai-limit', status)
+  if (status === 429 || /rate.?limit|quota|insufficient_quota|too many requests/.test(text)) {
+    const retry = /try again in ([\d.]+)s/i.exec(body)?.[1]
+    return new AiError('rate-limit', status, retry ? `try again in ${retry}s` : detail)
+  }
   if (status === 413 || /too large|file size|exceeds.*(size|limit)/.test(text)) return new AiError('too-large', status, detail)
   if (/model.*(not.?found|does not exist|decommissioned|not available|unknown)|model_not_found/.test(text)) return new AiError('model-unavailable', status, detail)
   if (status === 404 || status === 405 || status === 501 || /not supported|unsupported|does not support/.test(text)) return new AiError('unsupported', status, detail)
@@ -60,18 +65,19 @@ export async function listModels(p: ProviderEndpoint, key: string, fetcher: Fetc
 export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string }
 
 export async function chat(p: ProviderEndpoint, key: string, model: string, messages: ChatMessage[],
-  o: { fetcher?: Fetch; maxTokens?: number; temperature?: number; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<string> {
+  o: { fetcher?: Fetch; maxTokens?: number; temperature?: number; signal?: AbortSignal; timeoutMs?: number; onCost?: (usd: number | null) => void } = {}): Promise<string> {
   const res = await call(o.fetcher ?? fetch, `${p.baseUrl}/chat/completions`, key, {
     method: 'POST', headers: { 'content-type': 'application/json' }, signal: o.signal,
     body: JSON.stringify({ model, messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}) }),
   }, o.timeoutMs ?? 180_000)
-  const json = await res.json() as { choices?: Array<{ message?: { content?: string | null } }> }
+  const json = await res.json() as { choices?: Array<{ message?: { content?: string | null } }>; usage?: { cost_in_usd_ticks?: number } }
   const text = json.choices?.[0]?.message?.content
   if (typeof text !== 'string') throw new AiError('unsupported', res.status, 'no chat answer')
+  o.onCost?.(typeof json.usage?.cost_in_usd_ticks === 'number' ? json.usage.cost_in_usd_ticks / 10_000_000_000 : null)
   return text
 }
 
-export type CloudSegment = { startMs: number; endMs: number; text: string; noSpeech?: number }
+export type CloudSegment = { startMs: number; endMs: number; text: string; noSpeech?: number; speaker?: string }
 
 /** One audio file in, its text and timed segments out (verbose_json; plain json when the provider has no segments) */
 export async function transcribe(p: ProviderEndpoint, key: string, model: string, audio: { bytes: Uint8Array; name: string; mime: string },

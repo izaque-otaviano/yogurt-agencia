@@ -28,7 +28,7 @@ describe('AI per job', () => {
   })
 })
 
-describe('xAI (Grok): summaries and chat only', () => {
+describe('xAI (Grok): transcription and chat', () => {
   it('resolves to api.x.ai with its own key, for summaries', () => {
     const ai = { transcription: { kind: 'local' }, summary: { kind: 'xai', model: 'grok-3-mini' } }
     expect(keyIdOf(aiSettings(ai).summary)).toBe('xai')
@@ -36,13 +36,11 @@ describe('xAI (Grok): summaries and chat only', () => {
     expect(resolve(ai, keys({}), 'summary')).toEqual({ kind: 'no-key', providerName: 'xAI (Grok)' })
     expect(providerNameOf(aiSettings(ai), aiSettings(ai).summary)).toBe('xAI (Grok)')
   })
-  it('has no transcription: a saved xAI transcription choice is local, and no audio is ever resolved to it', () => {
-    expect(providerTasks('xai')).toEqual(['summary'])
-    expect(providerTasks('groq')).toContain('transcription')
-    expect(XAI.models).not.toHaveProperty('transcription')
-    const wrong = { transcription: { kind: 'xai', model: 'grok-3' }, summary: { kind: 'xai', model: 'grok-3' } }
-    expect(aiSettings(wrong).transcription).toEqual({ kind: 'local' })
-    expect(resolve(wrong, keys({ xai: 'xai-1' }), 'transcription')).toEqual({ kind: 'local' })
+  it('resolves xAI transcription to its dedicated model with the same key', () => {
+    expect(providerTasks('xai')).toEqual(['transcription', 'summary'])
+    const both = { transcription: { kind: 'xai', model: XAI.models.transcription[0] }, summary: { kind: 'xai', model: 'grok-3' } }
+    expect(resolve(both, keys({ xai: 'xai-1' }), 'transcription')).toMatchObject({ kind: 'cloud', providerId: 'xai', model: XAI.models.transcription[0] })
+    expect(sharedProvider(aiSettings(both))).toBe('xai')
   })
   it('Grok summaries pair with Local or Groq transcription; never "one provider for everything"', () => {
     const local = aiSettings({ transcription: { kind: 'local' }, summary: { kind: 'xai', model: 'grok-3' } })

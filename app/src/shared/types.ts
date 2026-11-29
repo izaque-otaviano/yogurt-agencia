@@ -304,6 +304,8 @@ export type YogurtApi = {
   /** Goma: Settings → AI models (local, Groq or a custom OpenAI-compatible API, per job) */
   ai: {
     get(): Promise<import('../main/cloudAi/ipc').AiView>
+    setXaiLimit(amount: number | null): Promise<import('../main/cloudAi/ipc').AiView>
+    clearXaiHistory(): Promise<import('../main/cloudAi/ipc').AiView>
     setChoice(task: import('./aiProviders').AiTask, choice: import('./aiProviders').AiChoice): Promise<import('../main/cloudAi/ipc').AiView>
     /** one provider for everything: both jobs at once */
     setBoth(transcription: import('./aiProviders').AiChoice, summary: import('./aiProviders').AiChoice): Promise<import('../main/cloudAi/ipc').AiView>

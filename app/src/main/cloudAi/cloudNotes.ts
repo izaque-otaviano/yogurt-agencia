@@ -4,9 +4,11 @@
 // Only text goes: the transcript lines and the person's notes that the prompt holds.
 import type { Llm } from '../notes/enhance'
 import type { NotesModel } from '../notes/model'
+import { estimateText } from './xai'
+import type { XaiBudget } from './budget'
 import { AiError, chat, type ChatMessage, type ProviderEndpoint } from './openaiCompat'
 
-export type CloudChoice = { endpoint: ProviderEndpoint; key: string; model: string; providerId: string }
+export type CloudChoice = { endpoint: ProviderEndpoint; key: string; model: string; providerId: string; budget?: XaiBudget }
 
 /** Tokens a text takes, near enough: about 3.5 characters each (the notes split long meetings with it) */
 export const guessTokens = (t: string) => Math.ceil(t.length / 3.5)
@@ -39,9 +41,14 @@ export function cloudLlm(c: CloudChoice, o: { signal?: AbortSignal; fetcher?: ty
       const before = opts?.before ?? []
       for (let i = 0; i + 1 < before.length; i += 2) messages.push({ role: 'user', content: before[i] }, { role: 'assistant', content: before[i + 1] })
       messages.push({ role: 'user', content: prompt })
-      const text = await withRetry(() => chat(c.endpoint, c.key, c.model, messages, {
-        fetcher: o.fetcher, signal: o.signal, maxTokens: opts?.maxTokens, temperature: opts?.temperature ?? 0.3,
+      const reservation = c.providerId === 'xai' ? c.budget?.reserve(/<question>/i.test(prompt) ? 'question' : 'summary', estimateText(messages.reduce((n, m) => n + m.content.length, 0), opts?.maxTokens ?? 4096)) : undefined
+      let cost: number | null = null
+      let text: string
+      try { text = await withRetry(() => chat(c.endpoint, c.key, c.model, messages, {
+        fetcher: o.fetcher, signal: o.signal, maxTokens: opts?.maxTokens, temperature: opts?.temperature ?? 0.3, onCost: usd => { cost = usd },
       }), o.signal, o.sleep)
+        if (reservation) c.budget?.settle(reservation, cost ?? estimateText(messages.reduce((n, m) => n + m.content.length, 0), opts?.maxTokens ?? 4096))
+      } catch (e) { if (reservation) c.budget?.release(reservation); throw e }
       onToken(text)
       return text
     },

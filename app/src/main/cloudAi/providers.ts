@@ -21,12 +21,10 @@ export function resolve(rawAi: unknown, keys: Pick<KeyStore, 'get'>, task: AiTas
   const ai = aiSettings(rawAi)
   const c = ai[task]
   if (c.kind === 'local') return { kind: 'local' }
-  // never reached through settings (aiSettings keeps xAI to summaries), but no audio is ever sent to it
-  if (c.kind === 'xai' && task !== 'summary') return { kind: 'local' }
   const endpoint = endpointOf(ai, c)
   if (!endpoint) return { kind: 'local' }
   const key = keys.get(keyIdOf(c)!)
   if (!key) return { kind: 'no-key', providerName: endpoint.name }
   // a custom provider's upload limit isn't known: OpenAI's own is 25 MB, so pieces stay under it
-  return { kind: 'cloud', endpoint, key, model: c.model, providerId: endpoint.id, maxUploadBytes: c.kind === 'groq' ? GROQ.maxUploadBytes : 24 * 1024 * 1024 }
+  return { kind: 'cloud', endpoint, key, model: c.model, providerId: endpoint.id, maxUploadBytes: c.kind === 'groq' ? GROQ.maxUploadBytes : c.kind === 'xai' ? XAI.maxUploadBytes : 24 * 1024 * 1024 }
 }

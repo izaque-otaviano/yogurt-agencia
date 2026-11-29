@@ -6,6 +6,8 @@ import type { Segment } from '../store'
 import { tokenOverlap } from '../asr/echo'
 import { isSilenceGuess, isSubtitleCredit } from '../asr/hallucination'
 import { AiError, encodeWav, transcribe, type ProviderEndpoint } from './openaiCompat'
+import { xaiTranscribe, estimateAudio } from './xai'
+import type { XaiBudget } from './budget'
 
 type Track = 'me' | 'them'
 const RATE = 16000
@@ -39,8 +41,9 @@ export async function* pieces(audio: AsyncIterable<Float32Array>, max: number, f
       if (used === max) {
         const cut = quietCut(buf, used)
         yield { startMs: Math.round(startSample * 1000 / RATE), samples: buf.slice(0, cut) }
-        const rest = buf.slice(cut, used)
-        buf = new Int16Array(max); buf.set(rest); used = rest.length; startSample += cut
+        const overlap = Math.min(RATE / 2, cut, max - (used - cut) - 1)
+        const rest = buf.slice(cut - overlap, used)
+        buf = new Int16Array(max); buf.set(rest); used = rest.length; startSample += cut - overlap
       }
     }
   }
@@ -63,7 +66,7 @@ export function echoOf(line: { startMs: number; endMs: number; text: string }, t
 }
 
 export type CloudTranscribeDeps = {
-  provider: { endpoint: ProviderEndpoint; key: string; model: string; maxUploadBytes: number }
+  provider: { endpoint: ProviderEndpoint; key: string; model: string; maxUploadBytes: number; providerId?: string }
   /** saves lines as each piece comes back (the store, or the re-transcription draft) */
   save: (lines: Line[]) => void
   /** the other side's lines already saved, for the echo check on the mic track */
@@ -73,6 +76,7 @@ export type CloudTranscribeDeps = {
   signal?: AbortSignal
   progress?: (ms: number) => void
   fetcher?: typeof fetch
+  budget?: XaiBudget
 }
 
 /** true: every piece of every track came back. Throws AiError when the provider stops it (lines so far are saved) */
@@ -83,17 +87,26 @@ export async function cloudTranscribe(id: string, tracks: Partial<Record<Track, 
   for (const track of (['them', 'me'] as const).filter(t => tracks[t])) {
     for await (const piece of pieces(tracks[track]!, max, fromMs[track] ?? 0)) {
       if (d.signal?.aborted) return false
-      const got = await transcribe(d.provider.endpoint, d.provider.key, d.provider.model,
-        { bytes: encodeWav(piece.samples, RATE), name: `${track}-${piece.startMs}.wav`, mime: 'audio/wav' },
-        { fetcher: d.fetcher, language: d.language, prompt: d.prompt, signal: d.signal })
+      const audio = { bytes: encodeWav(piece.samples, RATE), name: `${track}-${piece.startMs}.wav`, mime: 'audio/wav' }
+      const xai = d.provider.providerId === 'xai'
+      const reservation = xai ? d.budget?.reserve('transcription', estimateAudio(piece.samples.length / RATE)) : undefined
+      let got: Awaited<ReturnType<typeof transcribe>> & { costUsd?: number | null; durationSeconds?: number }
+      try {
+        got = xai ? await xaiTranscribe(d.provider.endpoint, d.provider.key, d.provider.model, audio,
+          { fetcher: d.fetcher, language: d.language, prompt: d.prompt, signal: d.signal })
+          : await transcribe(d.provider.endpoint, d.provider.key, d.provider.model, audio,
+            { fetcher: d.fetcher, language: d.language, prompt: d.prompt, signal: d.signal })
+        if (reservation) d.budget?.settle(reservation, got.costUsd ?? (got.durationSeconds || piece.samples.length / RATE) / 3600 * 0.10)
+      } catch (e) { if (reservation) d.budget?.release(reservation); throw e }
       const theirs = track === 'me' ? d.saved().filter(l => l.track === 'them' && !l.hidden) : []
       const pieceEnd = piece.startMs + Math.round(piece.samples.length * 1000 / RATE)
+      const lastSavedEnd = Math.max(fromMs[track] ?? 0, ...d.saved().filter(l => l.track === track).map(l => l.endMs))
       const lines: Line[] = (got.segments.length ? got.segments : got.text ? [{ startMs: 0, endMs: pieceEnd - piece.startMs, text: got.text }] : [])
-        .filter(s => real(s.text, 'noSpeech' in s ? s.noSpeech : undefined))
+        .filter(s => real(s.text, 'noSpeech' in s ? s.noSpeech : undefined) && piece.startMs + s.endMs > lastSavedEnd)
         .map(s => {
           const startMs = piece.startMs + s.startMs, endMs = Math.min(pieceEnd, piece.startMs + Math.max(s.endMs, s.startMs + 1))
           const echo = track === 'me' && echoOf({ startMs, endMs, text: s.text }, theirs)
-          return { meetingId: id, track, startMs, endMs, text: s.text, speaker: track === 'me' ? 'me' : null, ...(echo ? { hidden: true, echoConfident: true } : {}) }
+          return { meetingId: id, track, startMs, endMs, text: s.text, speaker: track === 'me' ? 'me' : ('speaker' in s ? s.speaker ?? null : null), ...(echo ? { hidden: true, echoConfident: true } : {}) }
         })
       // even a piece with nothing said is a step: an empty line list just moves on
       if (lines.length) d.save(lines)

@@ -8,7 +8,7 @@ import type { SetupState } from '../../../shared/types'
 
 /*
  * Settings → AI models (and the first run's same choice): for transcription and for summaries apart, Local (the models
- * Goma already offers), Groq, xAI (Grok, summaries only: it has no speech-to-text), or any OpenAI-compatible API. One Groq key serves both jobs; a custom provider added
+ * Goma already offers), Groq, xAI (Grok), or any OpenAI-compatible API. One Groq key serves both jobs; a custom provider added
  * once can be picked in both. Keys are typed here, saved in the main process sealed, and never shown again.
  */
 
@@ -17,6 +17,9 @@ const TASKS: Array<{ task: AiTask; title: string; local: 'asr' | 'llm' }> = [
   { task: 'summary', title: 'Resumo de reuniões', local: 'llm' },
 ]
 const ERRORS: Record<string, string> = {
+  'no-credits': 'Sem créditos na xAI. Confira o painel de uso.',
+  'xai-limit': 'Limite da xAI atingido. Confira o painel de uso.',
+  'local-limit': 'Limite mensal da xAI atingido. Use IA local, escolha outro provedor ou altere o limite.',
   'invalid-key': 'Chave inválida ou sem permissão. Confira a chave e tente de novo.',
   'model-unavailable': 'Esse modelo não está disponível para esta chave. Escolha outro modelo.',
   unsupported: 'Este provedor não oferece esse recurso (por exemplo, aceita resumo mas não áudio). Use-o só na função que ele suporta.',
@@ -80,7 +83,7 @@ function Modes({ view, setView, setup, onboarding }: { view: AiView; setView: (v
 function OneProvider({ view, setView, setup, onboarding }: { view: AiView; setView: (v: AiView) => void; setup?: SetupState; onboarding: boolean }) {
   const shared = sharedProvider(view.settings)
   const pairing = xaiPairing(view.settings)
-  const kindOf = (id: string | null): AiChoice['kind'] => (pairing ? 'xai' : id === 'local' ? 'local' : id === GROQ.id ? 'groq' : id ? 'custom' : view.settings.summary.kind)
+  const kindOf = (id: string | null): AiChoice['kind'] => (pairing ? 'xai' : id === 'local' ? 'local' : id === GROQ.id ? 'groq' : id === XAI.id ? 'xai' : id ? 'custom' : view.settings.summary.kind)
   const [kind, setKind] = useState<AiChoice['kind']>(kindOf(shared))
   useEffect(() => { if (shared || pairing) setKind(kindOf(shared)) }, [shared, pairing])
   const setBoth = async (t: AiChoice, s: AiChoice) => setView(await window.yogurt.ai.setBoth(t, s))
@@ -93,17 +96,13 @@ function OneProvider({ view, setView, setup, onboarding }: { view: AiView; setVi
             setKind(k)
             if (k === 'local' && shared !== 'local') void setBoth({ kind: 'local' }, { kind: 'local' })
             if (k === 'groq' && shared !== GROQ.id) void setBoth({ kind: 'groq', model: GROQ.models.transcription[0] }, { kind: 'groq', model: GROQ.models.summary[0] })
-            // Grok can't transcribe: the audio stays with what transcribes it now when that is Local or Groq, else Local
-            if (k === 'xai' && !pairing) {
-              const t = view.settings.transcription
-              void setBoth(t.kind === 'groq' ? t : { kind: 'local' }, { kind: 'xai', model: XAI.models.summary[0] })
-            }
+            if (k === 'xai' && shared !== XAI.id) void setBoth({ kind: 'xai', model: XAI.models.transcription[0] }, { kind: 'xai', model: XAI.models.summary[0] })
           }}>{label}</button>)}
     </div>
     <p className="settings-description ai-sent" data-testid="ai-one-sent">{kind === 'local'
       ? 'Nada sai deste computador: a transcrição e o resumo são feitos aqui.'
       : kind === 'xai'
-      ? `O xAI (Grok) só faz resumos: ele não transcreve áudio. A transcrição fica ${pairing === 'groq' ? 'com a Groq (o áudio vai para a Groq)' : 'neste computador (o áudio não sai daqui)'}, e só o texto da reunião vai para o xAI.`
+      ? 'O áudio gravado vai para a xAI depois da reunião. A mesma chave gera resumos e responde perguntas.'
       : `Depois de cada reunião, o áudio vai para ${name || 'o provedor'} para virar texto, e o texto vai para gerar o resumo e os textos que você pedir.`}</p>
     {kind === 'local' && <OneLocal view={view} setup={setup} onboarding={onboarding} />}
     {kind === 'groq' && <OneGroq view={view} setView={setView} setBoth={setBoth} />}
@@ -112,29 +111,40 @@ function OneProvider({ view, setView, setup, onboarding }: { view: AiView; setVi
   </section>
 }
 
-/** xAI for summaries, with the transcription it can't do picked here: Local or Groq (each its own key) */
+/** One xAI key serves speech transcription and chat. */
 function OneXai({ view, setView, setBoth }: { view: AiView; setView: (v: AiView) => void; setBoth: (t: AiChoice, s: AiChoice) => Promise<void> }) {
   const [typed, setTyped] = useState('')
-  const [groqTyped, setGroqTyped] = useState('')
-  const t = view.settings.transcription, s = view.settings.summary
-  const [model, setModel] = useState(s.kind === 'xai' ? s.model : XAI.models.summary[0])
-  const summary = (m = model): AiChoice => ({ kind: 'xai', model: m.trim() || XAI.models.summary[0] })
-  const transcriber = t.kind === 'groq' ? 'groq' : 'local'
+  const t = view.settings.transcription, sm = view.settings.summary
+  const [model, setModel] = useState(sm.kind === 'xai' ? sm.model : XAI.models.summary[0])
   return <div className="ai-provider" data-testid="ai-one-xai">
-    <p className="settings-label">Transcrição (o xAI não transcreve áudio)</p>
-    <div className="ai-modes" role="radiogroup" aria-label="Quem transcreve">
-      <button type="button" role="radio" aria-checked={transcriber === 'local'} data-testid="ai-one-xai-asr-local" className="ai-mode"
-        onClick={() => { if (transcriber !== 'local') void setBoth({ kind: 'local' }, summary()) }}>Local</button>
-      <button type="button" role="radio" aria-checked={transcriber === 'groq'} data-testid="ai-one-xai-asr-groq" className="ai-mode"
-        onClick={() => { if (transcriber !== 'groq') void setBoth({ kind: 'groq', model: GROQ.models.transcription[0] }, summary()) }}>Groq</button>
-    </div>
-    {transcriber === 'groq' && <KeyField provider={GROQ.id} view={view} setView={setView} typed={groqTyped} setTyped={setGroqTyped} label="Chave da Groq (transcrição)" />}
-    <p className="settings-label">Resumo com {XAI.name}</p>
-    <KeyField provider={XAI.id} view={view} setView={setView} typed={typed} setTyped={setTyped} label="Chave do xAI (resumo)" />
-    <ModelField task="summary" provider={XAI.id} value={model} onChange={m => { setModel(m); if (m.trim()) void setBoth(t.kind === 'groq' ? t : { kind: 'local' }, summary(m)) }} suggestions={XAI.models.summary} keyHint={view.keys[XAI.id]} />
-    <p className="settings-description">Os modelos sugeridos podem não estar liberados para a sua chave: o teste confirma.</p>
-    <TestButton task="summary" provider={XAI.id} model={model} typed={typed} />
+    <KeyField provider={XAI.id} view={view} setView={setView} typed={typed} setTyped={setTyped} label="Chave da xAI para transcrição, resumos e perguntas" />
+    <p className="settings-description">{view.keys.xai ? 'Conectado: chave salva com segurança.' : 'Adicione uma chave para conectar.'}</p>
+    <ModelField task="transcription" provider={XAI.id} value={XAI.models.transcription[0]} onChange={() => {}} suggestions={XAI.models.transcription} keyHint={view.keys.xai} />
+    <ModelField task="summary" provider={XAI.id} value={model} onChange={m => { setModel(m); if (m.trim()) void setBoth(t.kind === 'xai' ? t : { kind: 'xai', model: XAI.models.transcription[0] }, { kind: 'xai', model: m.trim() }) }} suggestions={XAI.models.summary} keyHint={view.keys.xai} />
+    <TestButton tasks={['transcription', 'summary']} provider={XAI.id} models={{ transcription: XAI.models.transcription[0], summary: model }} typed={typed} />
+    <XaiBudget view={view} setView={setView} />
   </div>
+}
+
+function XaiBudget({ view, setView }: { view: AiView; setView: (v: AiView) => void }) {
+  const usage = view.xaiUsage ?? { month: new Date().toISOString().slice(0, 7), limitUsd: 2, confirmed: 0, reserved: 0, remaining: 2, categories: { transcription: 0, summary: 0, question: 0 }, history: [] }
+  const [amount, setAmount] = useState(usage.limitUsd === null ? '' : String(usage.limitUsd))
+  useEffect(() => setAmount(usage.limitUsd === null ? '' : String(usage.limitUsd)), [usage.limitUsd])
+  const next = new Date(Number(usage.month.slice(0, 4)), Number(usage.month.slice(5)), 1).toLocaleDateString('pt-BR')
+  return <section className="ai-budget" aria-label="Limite de gasto">
+    <h3 className="settings-label">Limite de gasto</h3>
+    <label className="settings-description" htmlFor="xai-limit">Limite mensal (US$)</label>
+    <div className="ai-budget-actions"><input id="xai-limit" type="number" min="0" step="0.01" className="settings-name-field ai-input" value={amount} onChange={e => setAmount(e.target.value)} disabled={usage.limitUsd === null} />
+      <button className="workspace-button" onClick={() => { const n = Number(amount); if (Number.isFinite(n) && n >= 0) void window.yogurt.ai.setXaiLimit(n).then(setView) }}>Salvar limite</button>
+      <button className="workspace-button" onClick={() => void window.yogurt.ai.setXaiLimit(usage.limitUsd === null ? 2 : null).then(setView)}>{usage.limitUsd === null ? 'Ativar limite' : 'Desativar limite'}</button></div>
+    <p className="settings-description">Gasto do mês: US$ {usage.confirmed.toFixed(4)} · Restante: {usage.remaining === null ? 'sem limite' : `US$ ${usage.remaining.toFixed(4)}`} · Reservado: US$ {usage.reserved.toFixed(4)}</p>
+    <progress max={usage.limitUsd || 1} value={usage.confirmed + usage.reserved} aria-label="Gasto mensal da xAI" />
+    <p className="settings-description">Transcrição: US$ {usage.categories.transcription.toFixed(4)} · Resumos: US$ {usage.categories.summary.toFixed(4)} · Perguntas: US$ {usage.categories.question.toFixed(4)}</p>
+    <p className="settings-description">10 horas de transcrição REST: cerca de US$ 1,00, além do custo dos resumos e perguntas. Renova em {next}.</p>
+    <p className="settings-description">Na xAI, mantenha créditos pré-pagos, recarga automática desativada e limite pós-pago em US$ 0. O limite local não substitui o do painel.</p>
+    <div className="ai-budget-actions"><a href="https://console.x.ai/" target="_blank" rel="noreferrer">Ver uso na xAI</a><button className="workspace-button" disabled={usage.reserved > 0} onClick={() => { if (window.confirm('Zerar apenas o histórico local de gastos da xAI?')) void window.yogurt.ai.clearXaiHistory().then(setView) }}>Zerar histórico local</button></div>
+    <details><summary className="settings-description">Histórico de uso</summary><ul>{usage.history.map(p => <li key={p.month} className="settings-description">{p.month}: US$ {Object.values(p.categories).reduce((a, b) => a + b, 0).toFixed(4)}</li>)}</ul></details>
+  </section>
 }
 
 function OneLocal({ view, setup, onboarding }: { view: AiView; setup?: SetupState; onboarding: boolean }) {
@@ -241,10 +251,7 @@ function TaskSection({ task, title, local, view, setView, setup, onboarding }: {
   useEffect(() => setMode(choice.kind), [choice.kind])
   const choose = async (c: AiChoice) => setView(await window.yogurt.ai.setChoice(task, c))
   const providerName = choice.kind === 'local' ? '' : providerNameOf(view.settings, choice)
-  // xAI only summarises: it isn't offered for transcription at all
-  const modes = task === 'summary'
-    ? [['local', 'Local'], ['groq', 'Groq'], ['xai', XAI.name], ['custom', 'API personalizada']] as const
-    : [['local', 'Local'], ['groq', 'Groq'], ['custom', 'API personalizada']] as const
+  const modes = [['local', 'Local'], ['groq', 'Groq'], ['xai', XAI.name], ['custom', 'API personalizada']] as const
 
   return <section className="ai-task" aria-labelledby={`ai-${task}`} data-testid={`ai-${task}`}>
     <h3 id={`ai-${task}`} className="settings-label">{title}</h3>
@@ -255,16 +262,14 @@ function TaskSection({ task, title, local, view, setView, setup, onboarding }: {
             setMode(k)
             if (k === 'local' && choice.kind !== 'local') void choose({ kind: 'local' })
             if (k === 'groq' && choice.kind !== 'groq') void choose({ kind: 'groq', model: GROQ.models[task][0] })
-            if (k === 'xai' && choice.kind !== 'xai') void choose({ kind: 'xai', model: XAI.models.summary[0] })
+            if (k === 'xai' && choice.kind !== 'xai') void choose({ kind: 'xai', model: XAI.models[task][0] })
           }}>{label}</button>)}
     </div>
     <p className="settings-description ai-sent" data-testid={`ai-${task}-sent`}>{whatIsSent(task, mode === 'local' ? { kind: 'local' } : choice.kind === mode ? choice : { kind: 'groq', model: '' }, mode === 'groq' ? GROQ.name : mode === 'xai' ? XAI.name : providerName || 'o provedor')}</p>
-    {task === 'transcription' && <p className="settings-description" data-testid="ai-transcription-no-xai">O {XAI.name} não transcreve áudio. Para resumir com o Grok, transcreva aqui (Local) ou com a Groq e escolha o xAI no resumo.</p>}
-    {task === 'summary' && mode === 'xai' && <p className="settings-description">O {XAI.name} só faz resumos. A transcrição continua com {view.settings.transcription.kind === 'local' ? 'o modelo local' : providerNameOf(view.settings, view.settings.transcription)}.</p>}
 
     {mode === 'local' && <LocalModels kind={local} rows={view.local?.[local] ?? []} setup={setup} onboarding={onboarding} />}
     {mode === 'groq' && <GroqSetup task={task} view={view} setView={setView} choice={choice.kind === 'groq' ? choice : null} choose={choose} />}
-    {mode === 'xai' && task === 'summary' && <XaiSetup view={view} setView={setView} choice={choice.kind === 'xai' ? choice : null} choose={choose} />}
+    {mode === 'xai' && <XaiSetup task={task} view={view} setView={setView} choice={choice.kind === 'xai' ? choice : null} choose={choose} />}
     {mode === 'custom' && <CustomSetup task={task} view={view} setView={setView} choice={choice.kind === 'custom' ? choice : null} choose={choose} />}
   </section>
 }
@@ -376,16 +381,16 @@ function GroqSetup({ task, view, setView, choice, choose }: { task: AiTask; view
   </div>
 }
 
-function XaiSetup({ view, setView, choice, choose }: { view: AiView; setView: (v: AiView) => void; choice: { model: string } | null; choose: (c: AiChoice) => Promise<void> }) {
+function XaiSetup({ task, view, setView, choice, choose }: { task: AiTask; view: AiView; setView: (v: AiView) => void; choice: { model: string } | null; choose: (c: AiChoice) => Promise<void> }) {
   const [typed, setTyped] = useState('')
-  const [model, setModel] = useState(choice?.model ?? XAI.models.summary[0])
+  const [model, setModel] = useState(choice?.model ?? XAI.models[task][0])
   useEffect(() => { if (choice) setModel(choice.model) }, [choice?.model])
   return <div className="ai-provider" data-testid="ai-xai-setup">
     <p className="settings-description">{XAI.baseUrl}</p>
     <KeyField provider={XAI.id} view={view} setView={setView} typed={typed} setTyped={setTyped} />
-    <ModelField task="summary" provider={XAI.id} value={model} onChange={m => { setModel(m); if (m.trim()) void choose({ kind: 'xai', model: m.trim() }) }} suggestions={XAI.models.summary} keyHint={view.keys[XAI.id]} />
-    <p className="settings-description">Os modelos sugeridos podem não estar liberados para a sua chave: o teste confirma.</p>
-    <TestButton task="summary" provider={XAI.id} model={model} typed={typed} />
+    <ModelField task={task} provider={XAI.id} value={model} onChange={m => { setModel(m); if (m.trim()) void choose({ kind: 'xai', model: m.trim() }) }} suggestions={XAI.models[task]} keyHint={view.keys[XAI.id]} />
+    <TestButton task={task} provider={XAI.id} model={model} typed={typed} />
+    <XaiBudget view={view} setView={setView} />
   </div>
 }
 

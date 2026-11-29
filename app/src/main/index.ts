@@ -56,6 +56,7 @@ import { createAccount, googleClient } from './cloud/account'
 import { createKeyStore } from './cloudAi/keys'
 import { resolve as resolveAi } from './cloudAi/providers'
 import { cloudTranscribe } from './cloudAi/cloudTranscribe'
+import { createXaiBudget } from './cloudAi/budget'
 import { chooseNotesModel } from './cloudAi/cloudNotes'
 import { hookAiSettings } from './cloudAi/ipc'
 import { aiSettings } from '../shared/aiProviders'
@@ -749,6 +750,7 @@ app.whenReady().then(() => {
   initMeetings(store)
   // the person's own names, never given to the other side: the one in Settings and the Mac's
   const settingsFile = join(userDataDir(), 'settings.json')
+  const xaiBudget = createXaiBudget(join(userDataDir(), 'xai-usage.json'), undefined, () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('ai:changed') })
   setCalendarSelection(() => loadSettings(settingsFile))
   setCalendarOwnEmail(email => {
     try { if (store.rememberOwnEmail(email)) win?.webContents.send('meetings:changed') }
@@ -843,7 +845,7 @@ app.whenReady().then(() => {
   const smallMac = isFake() ? process.env.YOGURT_FAKE_SMALL_MAC === '1' : isSmallMac(os.totalmem())
   const memory = notesMemory(smallMac)
   // Goma: the summary's provider (local engine, or a cloud chat model) is asked on each job
-  const cloudSummary = () => { const a = aiFor('summary'); return a.kind === 'local' ? null : a.kind === 'no-key' ? 'no-key' as const : a }
+  const cloudSummary = () => { const a = aiFor('summary'); return a.kind === 'local' ? null : a.kind === 'no-key' ? 'no-key' as const : { ...a, ...(a.providerId === 'xai' ? { budget: xaiBudget } : {}) } }
   /** something can write notes now: the local model is in, or summaries go to the cloud */
   const notesReady = () => !!cloudSummary() || !!setup.notesPath()
   const model = chooseNotesModel(createNotesModel({ engine, modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) }), cloudSummary, e => aiFailed('summary', '', e))
@@ -883,7 +885,7 @@ app.whenReady().then(() => {
   // Goma: "Meu contexto", read fresh for every summary and question
   const aboutMe = () => cleanMyContext(loadSettings(settingsFile).myContext)
   const notes = hookNotes({
-    summarized: id => { folderSuggestions.schedule(id); taskSuggestions.schedule(id); void removeRecording(id, true) },
+    summarized: id => { folderSuggestions.schedule(id); taskSuggestions.schedule(id); if (aiSettings(loadSettings(settingsFile).ai).transcription.kind !== 'xai') void removeRecording(id, true) },
     // Windows and Linux: a note waiting while the model loads says so (a Mac shows what it always did)
     showLoading: platform !== 'darwin',
     // the summary's language: the one chosen in Settings, else the app's own when it's Brazilian Portuguese (never English by default)
@@ -919,7 +921,7 @@ app.whenReady().then(() => {
       try {
         if (ai.kind === 'no-key') throw new AiError('invalid-key', null, `no key for ${ai.providerName}`)
         return await cloudTranscribe(id, tracks, options?.fromMs ?? {}, {
-          provider: ai, signal: options?.signal, progress: options?.progress,
+          provider: ai, budget: xaiBudget, signal: options?.signal, progress: options?.progress,
           language: options?.language ?? whisperLanguage(spokenSetting(loadSettings(settingsFile))),
           save: lines => { if (options?.save) options.save(lines); else { store.addSegments(lines); win?.webContents.send('meetings:changed') } },
           saved: () => (options?.save ? store.transcriptionDraft(id) : store.segments(id, { hidden: true })),
@@ -1573,7 +1575,7 @@ app.whenReady().then(() => {
   // the Google account: sign in (opens the browser), the recovery key on another computer, sign out
   const calendarMoved = async () => { await refreshCalendarStatus(); refreshCalendarConsumers(); win?.webContents.send('calendar:changed') }
   // Settings → AI models (local, Groq or a custom OpenAI-compatible API, for each job)
-  hookAiSettings({ file: join(userDataDir(), 'settings.json'), keys: aiKeys, setup: () => setup, windows: () => BrowserWindow.getAllWindows() })
+  hookAiSettings({ file: join(userDataDir(), 'settings.json'), budget: xaiBudget, keys: aiKeys, setup: () => setup, windows: () => BrowserWindow.getAllWindows() })
   ipcMain.handle('account:status', () => account.status())
   ipcMain.handle('account:sign-in', async () => {
     const got = await account.signIn()
