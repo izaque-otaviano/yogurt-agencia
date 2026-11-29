@@ -18,11 +18,15 @@ function createCard(kind: PromptView['kind'], os = 'darwin'): BrowserWindow {
   // A Mac: the Take notes card is a non-activating panel like the widget, so clicking it (its X included) never makes
   // Goma the active app and brings its window forward. The stop card takes keyboard focus, so it stays a plain window.
   const type = floatingType(os, kind === 'start' ? 'panel' : undefined)
+  // Only macOS panels support the non-activating interaction used here. On Windows
+  // allow activation on click so Chromium receives the button input. showInactive()
+  // still prevents the offer from stealing focus when a call is detected.
+  const focusable = os !== 'darwin' || kind === 'stop'
   const w = new BrowserWindow({
     ...(type ? { type } : {}),
     width, height, x: workArea.x + workArea.width - width - 16, y: workArea.y + 12,
     frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
-    skipTaskbar: true, focusable: kind === 'stop', acceptFirstMouse: true, show: false, hasShadow: true, roundedCorners: true,
+    skipTaskbar: true, focusable, acceptFirstMouse: true, show: false, hasShadow: true, roundedCorners: true,
     backgroundColor: background(),
     webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: false, backgroundThrottling: false },
   })
