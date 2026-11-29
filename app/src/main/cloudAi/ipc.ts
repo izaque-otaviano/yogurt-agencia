@@ -6,7 +6,10 @@ import { aiSettings, GROQ, isCloud, XAI, type AiChoice, type AiSettings, type Ai
 import { loadSettings, updateSettings } from '../settings'
 import type { SetupController } from '../setup'
 import type { KeyStore } from './keys'
-import { listModels, normalizeBaseUrl, testProvider, type Capability } from './openaiCompat'
+import { chat, listModels, normalizeBaseUrl, testProvider, type Capability } from './openaiCompat'
+import { xaiTranscribe } from './xai'
+import { silentWav } from './openaiCompat'
+import type { XaiBudget } from './budget'
 import { endpointOf } from './providers'
 
 export type AiView = {
@@ -15,6 +18,7 @@ export type AiView = {
   keys: Record<string, string>
   local: Awaited<ReturnType<SetupController['localModels']>> | null
   firstRun: boolean
+  xaiUsage?: ReturnType<XaiBudget['view']>
 }
 
 const isTask = (x: unknown): x is AiTask => x === 'transcription' || x === 'summary'
@@ -22,7 +26,7 @@ const isTask = (x: unknown): x is AiTask => x === 'transcription' || x === 'summ
 const choiceFor = (provider: string, model: string): AiChoice =>
   provider === GROQ.id ? { kind: 'groq', model } : provider === XAI.id ? { kind: 'xai', model } : { kind: 'custom', providerId: provider, model }
 
-export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => SetupController; windows: () => BrowserWindow[] }) {
+export function hookAiSettings(d: { file: string; keys: KeyStore; budget: XaiBudget; setup: () => SetupController; windows: () => BrowserWindow[] }) {
   const read = () => aiSettings(loadSettings(d.file).ai)
   const changed = () => { for (const w of d.windows()) w.webContents.send('ai:changed') }
   const save = (ai: AiSettings) => { updateSettings(d.file, { ai }); changed() }
@@ -34,7 +38,7 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
     for (const id of [GROQ.id, XAI.id, ...ai.custom.map((p) => p.id)]) { const h = d.keys.hint(id); if (h) keys[id] = h }
     const local = await d.setup().localModels().catch(() => null)
     const s = loadSettings(d.file)
-    return { settings: ai, keys, local, firstRun: !s.aiChosen && !s.introSeen }
+    return { settings: ai, keys, local, firstRun: !s.aiChosen && !s.introSeen, xaiUsage: d.budget.view() }
   }
 
   /** a choice the person can actually use for this job: a known provider that does it, a model named */
@@ -43,12 +47,14 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
     if (x?.kind === 'local') return { kind: 'local' }
     if (x?.kind === 'groq' && typeof x.model === 'string' && x.model.trim()) return { kind: 'groq', model: x.model.trim().slice(0, 200) }
     // xAI has no speech-to-text: never chosen for transcription
-    if (x?.kind === 'xai' && task === 'summary' && typeof x.model === 'string' && x.model.trim()) return { kind: 'xai', model: x.model.trim().slice(0, 200) }
+    if (x?.kind === 'xai' && typeof x.model === 'string' && x.model.trim()) return { kind: 'xai', model: task === 'transcription' ? XAI.models.transcription[0] : x.model.trim().slice(0, 200) }
     if (x?.kind === 'custom' && typeof x.model === 'string' && x.model.trim() && ai.custom.some((p) => p.id === x.providerId)) return { kind: 'custom', providerId: x.providerId, model: x.model.trim().slice(0, 200) }
     return null
   }
 
   ipcMain.handle('ai:get', () => view())
+  ipcMain.handle('ai:xai-limit', (_e, amount: unknown) => { if (amount !== null && (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0)) return view(); d.budget.setLimit(amount as number | null); changed(); return view() })
+  ipcMain.handle('ai:xai-clear', () => { d.budget.clearLocalHistory(); changed(); return view() })
   ipcMain.handle('ai:set-choice', async (_e, task: unknown, choice: unknown) => {
     if (!isTask(task)) return view()
     const ai = read(), c = valid(choice, ai, task)
@@ -113,12 +119,28 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; setup: () => S
    */
   ipcMain.handle('ai:test', async (_e, task: unknown, provider: unknown, model: unknown, typedKey: unknown) => {
     if (!isTask(task) || typeof provider !== 'string' || typeof model !== 'string' || !model.trim()) return { ok: false, checked: [] }
-    // xAI: nothing to test for audio, it has none (said plainly rather than sending a request)
-    if (provider === XAI.id && task !== 'summary') return { ok: false, checked: [{ what: 'transcription', ok: false, error: 'unsupported' }] }
     const ai = read()
     const endpoint = endpointOf(ai, choiceFor(provider, model))
     const key = typeof typedKey === 'string' && typedKey.trim() ? typedKey.trim() : d.keys.get(provider)
     if (!endpoint || !key) return { ok: false, checked: [{ what: 'key', ok: false, error: 'invalid-key' }] }
+    if (provider === XAI.id) {
+      let reservation: string | undefined
+      try {
+        const models = await listModels(endpoint, key)
+        if (models && task === 'summary' && !models.includes(model.trim())) return { ok: false, checked: [{ what: 'key', ok: true }, { what: 'model', ok: false, error: 'model-unavailable' }] }
+        reservation = d.budget.reserve(task === 'transcription' ? 'transcription' : 'summary', 0.05)
+        let cost: number | null = null
+        if (task === 'transcription') {
+          const got = await xaiTranscribe(endpoint, key, XAI.models.transcription[0], { bytes: silentWav(), name: 'teste.wav', mime: 'audio/wav' })
+          cost = got.costUsd ?? 0.0001
+        } else await chat(endpoint, key, model.trim(), [{ role: 'user', content: 'Responda apenas: ok' }], { maxTokens: 5, onCost: usd => { cost = usd } })
+        d.budget.settle(reservation, cost ?? 0.05)
+        return { ok: true, checked: [{ what: 'key', ok: true }, { what: task, ok: true }] }
+      } catch (e) {
+        if (reservation) d.budget.release(reservation)
+        return { ok: false, checked: [{ what: task, ok: false, error: e instanceof Error && 'kind' in e ? e.kind : 'server' }] }
+      }
+    }
     return testProvider(endpoint, key, model.trim(), task as Capability)
   })
   /** the models a provider lists for this key (for the model field), or null when it doesn't list them */

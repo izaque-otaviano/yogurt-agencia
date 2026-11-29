@@ -14,17 +14,17 @@ export const GROQ = {
 } as const
 
 /**
- * xAI (Grok): OpenAI-compatible chat only. It has no /audio/transcriptions, so it is never offered for transcription:
- * with Grok summaries, the audio is transcribed here (Local) or by Groq. The models are suggestions, not a promise:
+ * xAI uses its own /stt endpoint for transcription and OpenAI-compatible chat. The models are suggestions:
  * the key's own /models list and the test button say what it can use.
  */
 export const XAI = {
   id: 'xai', name: 'xAI (Grok)', baseUrl: 'https://api.x.ai/v1',
-  models: { summary: ['grok-3-mini', 'grok-3'] },
+  models: { transcription: ['grok-voice-transcribe-2.0'], summary: ['grok-4.7', 'grok-3-mini', 'grok-3'] },
+  maxUploadBytes: 24 * 1024 * 1024,
 } as const
 
 /** The jobs a built-in provider can do (a custom provider: both, as far as Goma knows; its test says) */
-export const providerTasks = (kind: AiChoice['kind']): readonly AiTask[] => (kind === 'xai' ? ['summary'] : ['transcription', 'summary'])
+export const providerTasks = (_kind: AiChoice['kind']): readonly AiTask[] => ['transcription', 'summary']
 
 /** A provider the person added: any API that follows OpenAI's (chat/completions, audio/transcriptions) */
 export type CustomProvider = { id: string; name: string; baseUrl: string }
@@ -47,8 +47,7 @@ export function aiSettings(raw: unknown): AiSettings {
   const choice = (c: unknown, task: AiTask): AiChoice => {
     const x = c as AiChoice | undefined
     if (x?.kind === 'groq' && typeof x.model === 'string' && x.model) return { kind: 'groq', model: x.model }
-    // xAI transcribes nothing: a saved transcription choice of it (by hand, or an older copy) is local
-    if (x?.kind === 'xai' && typeof x.model === 'string' && x.model && task === 'summary') return { kind: 'xai', model: x.model }
+    if (x?.kind === 'xai' && typeof x.model === 'string' && x.model) return { kind: 'xai', model: task === 'transcription' ? XAI.models.transcription[0] : x.model }
     if (x?.kind === 'custom' && typeof x.model === 'string' && x.model && custom.some(p => p.id === x.providerId)) return { kind: 'custom', providerId: x.providerId, model: x.model }
     return { kind: 'local' }
   }
@@ -64,7 +63,7 @@ export function providerNameOf(ai: Pick<AiSettings, 'custom'>, c: AiChoice): str
   return c.kind === 'local' ? 'Local' : c.kind === 'groq' ? GROQ.name : c.kind === 'xai' ? XAI.name : ai.custom.find(p => p.id === c.providerId)?.name ?? 'API'
 }
 
-/** Grok summaries with transcription here or at Groq: the "one provider" screen's xAI choice (it can't do both) */
+/** A mixed xAI setup saved by an older install. */
 export function xaiPairing(ai: AiSettings): 'local' | 'groq' | null {
   return ai.summary.kind === 'xai' && (ai.transcription.kind === 'local' || ai.transcription.kind === 'groq') ? ai.transcription.kind : null
 }
@@ -89,6 +88,7 @@ export function sharedProvider(ai: AiSettings): string | null {
   const a = ai.transcription, b = ai.summary
   if (a.kind === 'local' && b.kind === 'local') return 'local'
   if (a.kind === 'groq' && b.kind === 'groq') return GROQ.id
+  if (a.kind === 'xai' && b.kind === 'xai') return XAI.id
   if (a.kind === 'custom' && b.kind === 'custom' && a.providerId === b.providerId) return a.providerId
   return null
 }

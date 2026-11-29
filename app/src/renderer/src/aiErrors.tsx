@@ -2,6 +2,9 @@ import { useEffect } from 'react'
 import { toasts } from './components/TrashToast'
 /** What a stopped cloud job says, with what to do; the meeting kept its recording and whatever was transcribed */
 const WHY: Record<string, string> = {
+  'no-credits': 'sem créditos na xAI. Confira o painel de uso',
+  'xai-limit': 'limite da xAI atingido. Confira o painel de uso',
+  'local-limit': 'Limite mensal da xAI atingido. Use IA local, escolha outro provedor ou altere o limite em Ajustes → Modelos de IA',
   'invalid-key': 'a chave da API foi recusada. Confira em Ajustes → Modelos de IA',
   'model-unavailable': 'o modelo escolhido não está disponível. Escolha outro em Ajustes → Modelos de IA',
   unsupported: 'o provedor não oferece esse recurso. Escolha outro provedor para esta função',

@@ -245,6 +245,8 @@ const api: YogurtApi = {
   },
   ai: {
     get: () => ipcRenderer.invoke('ai:get'),
+    setXaiLimit: (amount) => ipcRenderer.invoke('ai:xai-limit', amount),
+    clearXaiHistory: () => ipcRenderer.invoke('ai:xai-clear'),
     setChoice: (task, choice) => ipcRenderer.invoke('ai:set-choice', task, choice),
     setBoth: (transcription, summary) => ipcRenderer.invoke('ai:set-both', transcription, summary),
     firstRun: (choices) => ipcRenderer.invoke('ai:first-run', choices),

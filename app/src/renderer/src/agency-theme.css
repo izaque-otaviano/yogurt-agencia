@@ -321,3 +321,13 @@
 @media (prefers-reduced-motion: reduce) {
   .task-progress .task-progress-fill { animation: none; transition: none; }
 }
+
+/* Provider cards keep each model's key, tests and usage together. */
+[data-testid="ai-one"] .ai-modes, .ai-modes-top { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; border: 0; border-radius: 0; overflow: visible; }
+[data-testid="ai-one"] .ai-mode, .ai-modes-top .ai-mode { min-height: 42px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 8px 16px; }
+[data-testid="ai-one"] .ai-mode + .ai-mode, .ai-modes-top .ai-mode + .ai-mode { border-inline-start: 1px solid var(--line); }
+[data-testid="ai-one"] .ai-mode[aria-checked="true"], .ai-modes-top .ai-mode[aria-checked="true"] { background: var(--selected); border-color: var(--focus); }
+.ai-budget { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.ai-budget-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ai-budget-actions input { max-width: 130px; }
+.ai-budget progress { width: 100%; height: 12px; accent-color: var(--focus); }

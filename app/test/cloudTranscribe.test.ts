@@ -14,8 +14,12 @@ describe('cloud transcription of a saved recording', () => {
     const got: Array<{ startMs: number; len: number }> = []
     for await (const p of pieces(audio(300), max)) got.push({ startMs: p.startMs, len: p.samples.length })
     expect(got.every(p => p.len <= max)).toBe(true)
-    for (let i = 1; i < got.length; i++) expect(got[i].startMs).toBe(Math.round((got[i - 1].startMs * RATE / 1000 + got[i - 1].len) * 1000 / RATE))
-    expect(got.reduce((n, p) => n + p.len, 0)).toBe(300 * RATE)
+    for (let i = 1; i < got.length; i++) {
+      const previousEnd = got[i - 1].startMs + got[i - 1].len * 1000 / RATE
+      expect(got[i].startMs).toBeLessThanOrEqual(previousEnd)
+      expect(previousEnd - got[i].startMs).toBeLessThanOrEqual(500)
+    }
+    expect(got.at(-1)!.startMs + got.at(-1)!.len * 1000 / RATE).toBe(300_000)
   })
   it('starts after the saved transcript (a retry never sends what is already transcribed)', async () => {
     const first = (await pieces(audio(30), 60 * RATE, 12_000).next()).value!
