@@ -20,15 +20,15 @@ describe('the catalog', () => {
 /** every file under a folder */
 const files = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? files(join(dir, f)) : [join(dir, f)]))
 
-describe('nothing leaves the Mac', () => {
-  it('only model downloads (pinned URLs) and whisper-server on 127.0.0.1 make requests; the update check is electron-updater', () => {
+describe('network destinations', () => {
+  it('only approved modules can make network requests', () => {
     const src = join(__dirname, '../src')
     // files allowed to make requests: model downloads from the catalog's pinned URLs, whisper-server on 127.0.0.1
     // and the person's own calendar link (Windows and Linux), straight from this computer to their calendar provider
     // Goma: the Google account the person signs in to (sign-in, their Calendar, the app's own Drive folder)
     const google = ['main/cloud/account.ts', 'main/cloud/drive.ts', 'main/cloud/googleAuth.ts', 'main/cloud/googleCalendar.ts']
     // and Goma's own releases page, read by the Mac's update check (updates.ts, api.github.com only)
-    const allowed = new Set(['main/downloader.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/updates.ts', 'main/cloudAi/openaiCompat.ts', ...google])
+    const allowed = new Set(['main/downloader.ts', 'main/asr/server.ts', 'main/asr/transcribe.ts', 'main/calendarLink/get.ts', 'main/updates.ts', 'main/cloudAi/openaiCompat.ts', 'main/cloudAi/xai.ts', ...google])
     const calls = files(src).filter((f) => /\.(ts|tsx)$/.test(f))
       .filter((f) => /(?<![.\w]|async )fetch\(|(\?\?|=) fetch\b|net\.request|from 'node:https?'|require\('https?'\)|new WebSocket|XMLHttpRequest|raw\.githubusercontent/.test(readFileSync(f, 'utf8')))
       .map((f) => f.slice(src.length + 1).replaceAll('\\', '/'))
@@ -39,8 +39,9 @@ describe('nothing leaves the Mac', () => {
     const hosts = google.flatMap((f) => [...readFileSync(join(src, f), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1]))
     expect(hosts.filter((h) => !/^(accounts\.google\.com|oauth2\.googleapis\.com|www\.googleapis\.com|developers\.google\.com)$/.test(h))).toEqual([])
     // cloud AI (Settings → AI models, off unless chosen): the client names no host of its own, it calls the provider the
-    // person picked; the only ones built in are Groq's and xAI's (Grok, summaries only)
+    // person picked; the built-in providers are Groq and xAI, including xAI speech-to-text.
     expect([...readFileSync(join(src, 'main/cloudAi/openaiCompat.ts'), 'utf8').matchAll(/https?:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual([])
+    expect([...readFileSync(join(src, 'main/cloudAi/xai.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual(['docs.x.ai'])
     expect([...readFileSync(join(src, 'shared/aiProviders.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])).toEqual(['api.groq.com', 'api.x.ai'])
     const updateHosts = [...readFileSync(join(src, 'main/updates.ts'), 'utf8').matchAll(/https:\/\/([a-z0-9.-]+)/g)].map((m) => m[1])
     expect(updateHosts.filter((h) => h !== 'api.github.com' && h !== 'github.com')).toEqual([])
