@@ -41,7 +41,7 @@ it('gives both prompts the same compact frame and top-right placement', () => {
   prompts.askStop({id:'meeting',title:'Design review'} as any)
   expect(state.windows[1].options).toMatchObject({width:381,height:60,x:803,y:12,focusable:true})
 })
-it("a Mac's Take notes card is a non-activating panel, so its X never brings Goma forward; Windows and Linux make it a tool window that never takes focus", async () => {
+it("a Mac's Take notes card is a non-activating panel, so its X never brings Goma forward; Windows makes it a clickable tool window", async () => {
   prompts.offer({key:'call',app:'Zoom',title:''} as any)
   expect(state.windows[0].options.type).toBe('panel')
   prompts.askStop({id:'meeting',title:'Design review'} as any)
@@ -51,7 +51,7 @@ it("a Mac's Take notes card is a non-activating panel, so its X never brings Gom
   const { createPrompts } = await import('../src/main/prompts')
   const pc = createPrompts({windowVisible:()=>true,takeNotes:vi.fn(),stop:vi.fn(),dismissed:vi.fn(),keepGoing:vi.fn(),dismissStop:vi.fn(),open:vi.fn(),os:'win32'})
   pc.offer({key:'call',app:'Zoom',title:''} as any)
-  expect(state.windows.at(-1).options).toMatchObject({type:'toolbar',focusable:false,skipTaskbar:true})
+  expect(state.windows.at(-1).options).toMatchObject({type:'toolbar',focusable:true,skipTaskbar:true,show:false})
   pc.hide()
 })
 it('uses the current app appearance and updates the native background without leaking listeners', () => {

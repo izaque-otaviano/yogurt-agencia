@@ -1,4 +1,5 @@
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -28,23 +29,47 @@ const card = async (app: ElectronApplication): Promise<Page> => {
   }
   throw new Error('no prompt card')
 }
+/** On Windows exercise OS hit testing too: a CDP click can bypass a non-activating window. */
+async function clickCard(app: ElectronApplication, page: Page, testId: string) {
+  const button = page.getByTestId(testId)
+  if (process.platform !== 'win32') { await button.click(); return }
+  await expect(button).toBeVisible()
+  const box = await button.boundingBox()
+  const point = await app.evaluate(({ BrowserWindow, screen }, offset) => {
+    const win = BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('#prompt'))!
+    const bounds = win.getContentBounds()
+    return screen.dipToScreenPoint({ x: Math.round(bounds.x + offset.x), y: Math.round(bounds.y + offset.y) })
+  }, { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 })
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+    Add-Type -TypeDefinition 'using System.Runtime.InteropServices; public class PromptMouse {
+      [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+      [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, System.UIntPtr extra);
+    }'
+    [PromptMouse]::SetCursorPos(${point.x}, ${point.y}) | Out-Null
+    [PromptMouse]::mouse_event(2, 0, 0, 0, [System.UIntPtr]::Zero)
+    [PromptMouse]::mouse_event(4, 0, 0, 0, [System.UIntPtr]::Zero)
+  `], { timeout: 10_000 })
+}
 const event = () => {
   const start = Date.now() - 60_000
   return { id: 'ev1', title: 'Design review', start, end: start + 30 * 60_000, attendees: [{ name: 'Ann Lee', email: 'ann@example.com' }], url: 'https://zoom.us/j/1' }
 }
 
-test('a call starts: the card offers notes, and Take notes opens the meeting recording', async () => {
+test('a call starts: the card offers notes, and Take notes opens the meeting recording @everywhere', async () => {
   const { app, page } = await launch()
   try {
     await signals(app, { micApps: [zoom], events: [event()] })
     const p = await card(app)
+    if (process.platform !== 'darwin') {
+      expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find(w => w.webContents.getURL().includes('#prompt'))?.isFocusable())).toBe(true)
+    }
     await expect(p.getByTestId('prompt-heading')).toHaveText('Take notes?')
     await expect(p.getByTestId('prompt-heading')).toHaveCSS('font-size', '13px')
     await expect(p.getByTestId('prompt-title')).toHaveCSS('font-size', '12px')
     await expect(p.getByTestId('prompt-take-notes')).toHaveText('Start recording')
     await expect(p.getByTestId('prompt-take-notes')).not.toHaveClass(/primary/)
     await expect(p.getByTestId('prompt-title')).toHaveText('Zoom call')
-    await p.getByTestId('prompt-take-notes').click()
+    await clickCard(app, p, 'prompt-take-notes')
     await expect(page.getByTestId('note-title')).toHaveText('Design review')
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-state', 'recording')
     await expect(page.getByTestId('note-state')).toHaveAttribute('data-paused', 'false')
@@ -96,12 +121,12 @@ test('the compact start offer follows appearance and dismisses only after twelve
   } finally { await app.close() }
 })
 
-test('closing the card keeps it quiet for that meeting', async () => {
+test('closing the card keeps it quiet for that meeting @everywhere', async () => {
   const { app } = await launch()
   try {
     const ev = event()
     await signals(app, { micApps: [zoom], events: [ev] })
-    await (await card(app)).getByTestId('prompt-close').click()
+    await clickCard(app, await card(app), 'prompt-close')
     await expect.poll(() => app.windows().filter((w) => w.url().includes('#prompt')).length).toBe(0)
     await signals(app, { micApps: [zoom], events: [ev] })
     await new Promise((r) => setTimeout(r, 500))
