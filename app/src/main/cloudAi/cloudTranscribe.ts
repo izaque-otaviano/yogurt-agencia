@@ -100,8 +100,9 @@ export async function cloudTranscribe(id: string, tracks: Partial<Record<Track, 
       } catch (e) { if (reservation) d.budget?.release(reservation); throw e }
       const theirs = track === 'me' ? d.saved().filter(l => l.track === 'them' && !l.hidden) : []
       const pieceEnd = piece.startMs + Math.round(piece.samples.length * 1000 / RATE)
+      const lastSavedEnd = Math.max(fromMs[track] ?? 0, ...d.saved().filter(l => l.track === track).map(l => l.endMs))
       const lines: Line[] = (got.segments.length ? got.segments : got.text ? [{ startMs: 0, endMs: pieceEnd - piece.startMs, text: got.text }] : [])
-        .filter(s => real(s.text, 'noSpeech' in s ? s.noSpeech : undefined))
+        .filter(s => real(s.text, 'noSpeech' in s ? s.noSpeech : undefined) && piece.startMs + s.endMs > lastSavedEnd)
         .map(s => {
           const startMs = piece.startMs + s.startMs, endMs = Math.min(pieceEnd, piece.startMs + Math.max(s.endMs, s.startMs + 1))
           const echo = track === 'me' && echoOf({ startMs, endMs, text: s.text }, theirs)
