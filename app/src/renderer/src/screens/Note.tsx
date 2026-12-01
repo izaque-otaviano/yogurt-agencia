@@ -30,6 +30,7 @@ import { SilentTrackChip, TrackMeter, useLiveLevels } from '../components/LiveMe
 import { RecordingTime } from '../components/RecordingTime'
 import { MicToggle, MicFeedback } from '../components/MicToggle'
 import { RecordingAction } from '../components/RecordingAction'
+import { RecorderPill } from '../components/ui/tweenly-ai-recorder'
 import { ShareMenu } from '../components/ShareMenu'
 import { NoteMenu, summaryAction } from '../components/NoteMenu'
 import { NoteVersions } from '../components/NoteVersions'
@@ -198,6 +199,9 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const hint = recorder?.note
   // Goma: each track's level while this meeting records, and the one gone quiet for 20 s while the other talks
   const liveLevels = useLiveLevels((p) => p.source === 'meeting' && p.meetingId === id, [id])
+  // the recorder's waveform reads the louder side, 20 times a second, without re-rendering the note
+  const liveLevel = useRef(0)
+  liveLevel.current = m?.paused ? 0 : Math.max(liveLevels.me, liveLevels.them)
   const sourceDone = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!at || !notes || !m || sourceDone.current === at.seq) return
@@ -574,22 +578,15 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           ) : !trashed ? <div className="note-dock-chips"><JoinChip m={m} mode="dock" /></div> : null}
           <div data-testid={recording ? 'rec-bar' : 'note-bar'} className="note-dock-bar">
               <div className="note-recorder-controls">
-                {recording && !finishing && <>
-                  <LevelBars height={14} testId="note-wave" paused={!!m.paused} restOpacity={0.7} className={m.paused ? 'text-muted' : 'text-accent'} />
-                  <RecordingTime view={recorder} />
-                  <TrackMeter compact levels={liveLevels} testId="rec-meter" mutedMic={micIsOff(recorder?.micState) || !!m.paused} />
-                </>}
                 <div data-testid="note-state" data-state={m.state} data-paused={!!m.paused} className="note-recording-group" data-treatment={RECORDING_CONTROL_TREATMENT} data-recording={recording && !finishing} role="group" aria-label={recording ? m.paused ? t('Paused') : t('Recording') : t('Meeting controls')}>
-                  {recording && !finishing && <>
+                  {/* Goma: the recorder's look (components/ui/tweenly-ai-recorder), wired to this meeting's real recording */}
+                  {recording && !finishing && <RecorderPill paused={!!m.paused} level={() => liveLevel.current} pausing={pausing} waveTestId="note-wave"
+                    timer={<RecordingTime view={recorder} />} onTogglePause={() => { void togglePause() }}
+                    pauseLabel={m.paused ? t('Resume recording') : t('Pause recording')} stopLabel={t('Stop recording')}
+                    onStop={(e) => { requestFinish(true); picked.current = true; setView('mine'); setFinishing(true); setTabPointer(e.detail > 0); window.yogurt.meetings.stop(id) }}>
+                    <TrackMeter compact levels={liveLevels} testId="rec-meter" mutedMic={micIsOff(recorder?.micState) || !!m.paused} />
                     <MicToggle id={id} state={recorder?.micState} paused={!!m.paused || recorder?.kind !== 'recording' || recorder.meetingId !== id} />
-                    <RecordingAction data-testid="note-pause" disabled={pausing} onClick={() => { void togglePause() }}
-                      label={m.paused ? t('Resume recording') : t('Pause recording')} className="note-record-action note-pause-action">
-                      <Swap show={m.paused ? 'play' : 'pause'} options={{ pause: <Pause className="flex-none" size={14} fill="currentColor" strokeWidth={0} />, play: <Play className="flex-none" size={14} fill="currentColor" strokeWidth={0} /> }} />
-                    </RecordingAction>
-                    <RecordingAction data-testid="note-stop" onClick={(e) => { requestFinish(true); picked.current = true; setView('mine'); setFinishing(true); setTabPointer(e.detail > 0); window.yogurt.meetings.stop(id) }} label={t('Stop recording')} className="note-record-action note-finish-action">
-                      <span className="note-stop-label">{t('Stop')}</span>
-                    </RecordingAction>
-                  </>}
+                  </RecorderPill>}
                   {finishing && <span data-testid="note-finishing" role="status" className="note-finishing">{t('Stopping…')}</span>}
                   {!finishing && (summaryPending || (!transcribing && m.source !== 'audio-file')) && (m.state === 'stopped' || m.state === 'done') && !m.stopSavePending && !trashed && <button data-testid="note-resume" disabled={starting && !summaryPending} onClick={() => { if (summaryPending) void window.yogurt.notes.stop(id).catch(console.error); else void resumeRecording() }}
                     aria-label={resumeLabel} className="workspace-button note-resume-action" title={summaryPending ? resumeLabel : t('Resume recording in this note')}>

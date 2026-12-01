@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { RecorderPill } from '../src/renderer/src/components/ui/tweenly-ai-recorder'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { Ask } from '../src/renderer/src/components/Chat'
@@ -45,7 +46,7 @@ async function render() {
   }
   for (let i = 0; i < 6; i++) await Promise.resolve()
 }
-function find(node: ReactNode, id: string | typeof NoteMenu | typeof Ask): ReactElement<Record<string, unknown>> | undefined {
+function find(node: ReactNode, id: string | typeof NoteMenu | typeof Ask | typeof RecorderPill): ReactElement<Record<string, unknown>> | undefined {
   if (Array.isArray(node)) return node.map(child => find(child, id)).find(Boolean)
   if (!isValidElement<Record<string, unknown>>(node)) return
   return node.type === id || node.props.className === id || node.props.id === id || node.props['data-testid'] === id || node.props.testId === id ? node : find(node.props.children as ReactNode, id)
@@ -85,14 +86,14 @@ it('waits for the recording note to be visible before mounting the Ask dialog in
   expect(find(tree, Ask)!.props.anchor).toBe(area)
 })
 
-it('tints the note wave purple while recording, grey on pause, and purple again on resume', async () => {
+it('Goma: the recorder pill follows recording, pause and resume', async () => {
   meeting.state = 'recording'; requested = undefined
   await render(); await render()
-  expect(find(tree, 'note-wave')?.props).toMatchObject({ className: 'text-accent', paused: false, restOpacity: 0.7 })
+  expect(find(tree, RecorderPill)?.props).toMatchObject({ paused: false, waveTestId: 'note-wave' })
   for (const paused of [true, false]) {
     meeting = { ...meeting, paused: paused || undefined }
     meetingChanged(); await render(); await render()
-    expect(find(tree, 'note-wave')?.props).toMatchObject({ className: paused ? 'text-muted' : 'text-accent', paused })
+    expect(find(tree, RecorderPill)?.props).toMatchObject({ paused })
   }
 })
 
@@ -132,7 +133,7 @@ it('waits through Stop before the summary starts and still asks before replacing
   meeting.state = 'recording'; notes.status = 'idle'; requested = undefined
   await render(); await render()
   expect(find(tree, 'note-summary-tab')).toBeUndefined()
-  ;(find(tree, 'note-stop')!.props.onClick as (e: { detail: number }) => void)({ detail: 0 })
+  ;(find(tree, RecorderPill)!.props.onStop as (e: { detail: number }) => void)({ detail: 0 })
   meeting = { ...meeting, state: 'stopped' }; meetingChanged()
   requested = () => { consumed(); requested = undefined }
   await render(); await render()
