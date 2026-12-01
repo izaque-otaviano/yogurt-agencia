@@ -1,3 +1,4 @@
+import { TestRecording } from '../components/TestRecording'
 import { AboutGoma } from '../components/AboutGoma'
 import { AiApps } from '../components/AiApps'
 import { settingsLabels, settingsSections, type SettingsSection } from '../settingsLabels'
@@ -261,6 +262,7 @@ export function Settings({ revision = 0, focus, go }: { revision?: number; focus
                 }}><span className="settings-toggle-knob" /></button>
             </div>
               </LoadingContent></div>
+              <div className="settings-group"><TestRecording /></div>
               <h3 className="gs-card-title">{t('What Goma can use')}</h3>
               <LoadingContent pending={!perms}><ul className="settings-group">
                 {supportedKinds(window.yogurt.capabilities).map((k) => <PermissionRow key={k} kind={k} status={perms?.[k]} onAsk={() => void window.yogurt.permissions.request(k).then(reload)} />)}

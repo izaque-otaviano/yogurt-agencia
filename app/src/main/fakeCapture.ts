@@ -147,7 +147,11 @@ export function fakeCaptureProc(meetingDir: string, startMs = 0, o: { speech?: b
       for (const track of ['me', 'them'] as const) {
         const src = audio[track], from = sent - count
         const samples = new Float32Array(count)
-        if ((track === 'them' || !muted) && from < src.length) samples.set(src.subarray(from, Math.min(sent, src.length)))
+        // YOGURT_FAKE_SILENT_TRACK=them (or me): that side hears nothing and the other loops its fixture (the "can't hear" chip)
+        const silentTrack = process.env.YOGURT_FAKE_SILENT_TRACK
+        if (silentTrack === 'me' || silentTrack === 'them') {
+          if (track !== silentTrack && (track === 'them' || !muted) && src.length) for (let i = 0; i < count; i++) samples[i] = src[(from + i) % src.length]
+        } else if ((track === 'them' || !muted) && from < src.length) samples.set(src.subarray(from, Math.min(sent, src.length)))
         lv[track] = level(samples)
         played[track].push(samples)
         if (track === 'me' && muted) continue

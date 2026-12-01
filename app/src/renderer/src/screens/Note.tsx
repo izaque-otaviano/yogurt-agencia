@@ -15,6 +15,7 @@ import { Lock, RotateCcw, Trash2, Mic, Pause, Play, X } from '../components/Icon
 import { attendeeMembership } from '../../../shared/people'
 import type { MeetingWorkflow } from '../../../shared/meetingWorkflows'
 import type { MeetingView, NoteSaveResult, NoteSide, NoteView, SetupState, WidgetView } from '../../../shared/types'
+import { micIsOff } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
 import { osWords } from '../keys'
 import { Modal, ModalClose } from '../components/Modal'
@@ -25,6 +26,7 @@ import { mergeNoteView } from '../noteMerge'
 import { Transcript } from '../components/Transcript'
 import { Ask } from '../components/Chat'
 import { LevelBars } from '../components/LevelBars'
+import { SilentTrackChip, TrackMeter, useLiveLevels } from '../components/LiveMeter'
 import { RecordingTime } from '../components/RecordingTime'
 import { MicToggle, MicFeedback } from '../components/MicToggle'
 import { RecordingAction } from '../components/RecordingAction'
@@ -178,6 +180,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   /** what the recorder has to say right now (a hint, a hiccup), shown under the note too */
   const [recorder, setRecorder] = useState<WidgetView | null>(null)
   const hint = recorder?.note
+  // Goma: each track's level while this meeting records, and the one gone quiet for 20 s while the other talks
+  const liveLevels = useLiveLevels((p) => p.source === 'meeting' && p.meetingId === id, [id])
   const sourceDone = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!at || !notes || !m || sourceDone.current === at.seq) return
@@ -531,6 +535,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           {recording && recorder?.meetingId === id && <MicFeedback state={recorder.micState} paused={!!m.paused} />}
           {!recording && recorder?.meetingId === id && recorder.micState === 'unconfirmed' && <MicFeedback state="unconfirmed" />}
           {recording && hint && <RecordingHint hint={hint} />}
+          {recording && !m.paused && !finishing && liveLevels.silent && <SilentTrackChip track={liveLevels.silent} />}
           <div className="note-dock" data-recording={recording && !finishing} data-trashed={trashed}>
           {!recording && !trashed ? (
             <AgencyDraftActions key={`drafts-${id}`} id={id} beforeUse={saveAll} lead={<JoinChip m={m} mode="dock" />} showShortcuts={!!generation} disabled={!generation || !!generation.reason || !!m.stopSavePending}
@@ -545,6 +550,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
                 {recording && !finishing && <>
                   <LevelBars height={14} testId="note-wave" paused={!!m.paused} restOpacity={0.7} className={m.paused ? 'text-muted' : 'text-accent'} />
                   <RecordingTime view={recorder} />
+                  <TrackMeter compact levels={liveLevels} testId="rec-meter" mutedMic={micIsOff(recorder?.micState) || !!m.paused} />
                 </>}
                 <div data-testid="note-state" data-state={m.state} data-paused={!!m.paused} className="note-recording-group" data-treatment={RECORDING_CONTROL_TREATMENT} data-recording={recording && !finishing} role="group" aria-label={recording ? m.paused ? t('Paused') : t('Recording') : t('Meeting controls')}>
                   {recording && !finishing && <>

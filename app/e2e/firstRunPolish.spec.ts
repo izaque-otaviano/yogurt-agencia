@@ -82,6 +82,8 @@ test('first-run notification stands alone and help stays in a bounded disclosure
       await page.screenshot({ path: info.outputPath(`permission-help-${before ? 'before' : 'after'}-${colorScheme}.png`) })
     }
     await page.getByTestId('step-later').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible()
     await page.getByTestId('finish-setup-open').click()
     if (!before) {
@@ -211,6 +213,8 @@ test('permission help starts collapsed and uses the same secondary action in onb
       }
       if (surface === 'onboarding') {
         await page.getByTestId('step-later').click()
+        // Goma: the first run ends with an optional test recording
+        await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
         await expect(page.getByTestId('home')).toBeVisible()
         await expect(page.getByTestId('finish-setup-open')).toHaveAccessibleName('Optional setup')
         await expect(page.getByTestId('finish-setup-open').locator('circle')).toHaveCount(0)

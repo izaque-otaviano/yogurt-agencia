@@ -162,6 +162,8 @@ test('every screen keeps Allow and the quiet Not now action centered in the same
       } else first = { allow, later }
       await page.getByTestId('step-later').click()
     }
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
   } finally { await app.close() }
 })
@@ -223,6 +225,8 @@ test('every permission step leads with what it gives, Allow asks the Mac, and Ac
     await expect(page.getByTestId('step-title')).toHaveText('All set', { timeout: 5000 })
     await expect(page.getByTestId('step-allow')).toHaveText('Continue')
     await page.getByTestId('step-allow').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect(await fake(app, 'permissions')).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted' })
     // open at login is never asked, and stays off
@@ -272,6 +276,8 @@ test('"Not now" everywhere: home lists what is missing, essentials first, and ca
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     for (let i = 0; i < 4; i++) await page.getByTestId('step-later').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await page.getByTestId('finish-setup-open').click()
     const items = page.getByTestId('finish-setup-item')
@@ -354,6 +360,8 @@ test('starting a recording without the mic says so under the note, with a button
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     await page.getByTestId('step-later').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await fake(app, 'permission', ['systemAudio', 'unknown'])
     await page.getByTestId('new-note').or(page.getByTestId('past-empty').getByRole('button')).first().click()
@@ -379,6 +387,8 @@ test('a "no" at the Mac\'s prompt when recording starts says so too', async () =
     const page = await app.firstWindow()
     // nothing to ask: the intro, then home
     await page.getByTestId('intro-next').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await fake(app, 'permission', ['systemAudio', 'unknown'])
     await page.getByTestId('new-note').or(page.getByTestId('past-empty').getByRole('button')).first().click()
