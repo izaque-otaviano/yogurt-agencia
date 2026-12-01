@@ -3,6 +3,7 @@ import { isPhoneDraft, phoneDraftReplaced, phoneLanguage } from './companion/pho
 import type { Track } from './capture'
 import type { RecordedOptions } from './asr'
 import type { TranscriptionState } from '../shared/transcription'
+import { reasonOf, type ProcessingEvent } from '../shared/processingStatus'
 
 /** One queue for uploaded audio and saved recordings. Stopping never deletes either. */
 export function createSavedTranscriptions(d: {
@@ -17,12 +18,30 @@ export function createSavedTranscriptions(d: {
   changed: (id: string,replaced?:boolean) => void; summarize: (id: string) => void
   /** Goma: the transcription stopped with an error: the notes waiting for it say so instead of loading for ever */
   failed?: (id: string) => void
+  /** Goma: what each meeting's processing status hears from the queue (it only watches: nothing here changes what the queue does) */
+  observe?: (id: string, e: ProcessingEvent) => void
 }) {
   let running: { id:string; abort:AbortController; stopped:boolean } | undefined
   let draining=false, quitting=false
   const waitingLive=new Set<string>()
-  const set=(id:string,state:TranscriptionState)=>{if(d.store.meeting(id)){d.store.updateMeeting(id,{transcriptionState:state});d.changed(id)}}
-  const stopped=(id:string)=>{if(d.store.meeting(id)?.transcriptionAgain){d.store.cancelTranscriptionReplacement(id);d.draft?.(id);d.changed(id)}else set(id,'stopped')}
+  const observe=(id:string,e:ProcessingEvent)=>{try{d.observe?.(id,e)}catch(error){console.error('processing status',id,error)}}
+  /** every meeting in line hears how many are before it (the one being transcribed counts) */
+  const announce=()=>{
+    if(!d.observe)return
+    let ahead=running?1:0
+    for(const m of d.store.untranscribedMeetings()){
+      if(m.trashedAt!=null||m.id===running?.id)continue
+      if(m.transcriptionState==='queued')observe(m.id,{type:'waiting',wait:{reason:'queue',ahead:ahead++}})
+    }
+  }
+  const seen=(id:string,state:TranscriptionState)=>{
+    if(state==='waiting-model')observe(id,{type:'waiting',wait:{reason:'model-download',for:'transcription'}})
+    else if(state==='waiting-recording')observe(id,{type:'waiting',wait:{reason:'recording'}})
+    else if(state==='transcribing')observe(id,{type:'preparing'})
+    else if(state==='stopped')observe(id,{type:'clear'})
+  }
+  const set=(id:string,state:TranscriptionState)=>{if(d.store.meeting(id)){d.store.updateMeeting(id,{transcriptionState:state});d.changed(id);seen(id,state)}}
+  const stopped=(id:string)=>{if(d.store.meeting(id)?.transcriptionAgain){d.store.cancelTranscriptionReplacement(id);d.draft?.(id);d.changed(id);observe(id,{type:'clear'})}else set(id,'stopped')}
   const pump=async()=>{
     if(draining||quitting)return
     draining=true
@@ -48,9 +67,9 @@ export function createSavedTranscriptions(d: {
           const language=phoneLanguage(current)
           const complete=await d.transcribe(id,tracks,{signal:job.abort.signal,fromMs,...(language?{language}:{}),...(meeting.transcriptionAgain?{save:segs=>{d.store.addTranscriptionDraft(id,segs);d.draft?.(id)}}:{})})
           if(!d.store.meeting(id)||d.store.meeting(id)?.trashedAt!=null)continue
-          if(job.abort.signal.aborted){if(job.stopped)stopped(id);else set(id,d.recording()?'waiting-recording':'queued');continue}
+          if(job.abort.signal.aborted){if(job.stopped)stopped(id);else set(id,d.recording()?'waiting-recording':'queued');announce();continue}
           if(!complete)throw new Error('Saved transcription incomplete')
-          if(meeting.transcriptionAgain&&!d.store.transcriptionDraft(id).some(line=>!line.hidden&&line.text.trim())){d.store.cancelTranscriptionReplacement(id);d.changed(id);continue}
+          if(meeting.transcriptionAgain&&!d.store.transcriptionDraft(id).some(line=>!line.hidden&&line.text.trim())){d.store.cancelTranscriptionReplacement(id);d.changed(id);observe(id,{type:'transcribed',summarizing:false});continue}
           if(meeting.transcriptionAgain)d.store.commitTranscriptionDraft(id)
           else d.store.updateMeeting(id,{transcriptionPending:false,transcriptionState:'done'})
           d.changed(id,!!meeting.transcriptionAgain)
@@ -58,11 +77,13 @@ export function createSavedTranscriptions(d: {
           // a phone recording's draft notes are rewritten once, by this computer's notes model
           const phoneDraft=isPhoneDraft(d.store.meeting(id))
           if(phoneDraft)phoneDraftReplaced(d.store,id)
-          if(phoneDraft||!d.store.notes(id).enhanced?.trim())d.summarize(id)
+          const summarizing=phoneDraft||!d.store.notes(id).enhanced?.trim()
+          observe(id,{type:'transcribed',summarizing})
+          if(summarizing)d.summarize(id)
         } catch(error) {
           if(d.store.meeting(id)){if(job.stopped)stopped(id);else set(id,job.abort.signal.aborted?'queued':'error')}
-          if(!job.abort.signal.aborted){console.error('Saved transcription failed',id,error);if(!job.stopped)d.failed?.(id)}
-        } finally { if(running===job)running=undefined }
+          if(!job.abort.signal.aborted){console.error('Saved transcription failed',id,error);if(!job.stopped){observe(id,{type:'failed',stage:'transcription',reason:reasonOf(error)});d.failed?.(id)}}
+        } finally { if(running===job)running=undefined;announce() }
       }
     } finally {draining=false;if(!quitting&&!d.recording()&&d.ready()&&d.store.untranscribedMeetings().some(m=>m.transcriptionState==='queued'))queueMicrotask(()=>void pump())}
   }
@@ -71,7 +92,7 @@ export function createSavedTranscriptions(d: {
       const meeting=d.store.meeting(id)
       if(!meeting||meeting.trashedAt!=null||meeting.state==='recording'||running?.id===id)return false
       if(again)d.store.beginTranscriptionReplacement(id)
-      d.store.updateMeeting(id,{transcriptionPending:true,transcriptionState:'queued'});d.changed(id);void pump();return true
+      d.store.updateMeeting(id,{transcriptionPending:true,transcriptionState:'queued'});d.changed(id);announce();void pump();return true
     },
     stop(id:string) {
       const meeting=d.store.meeting(id)

@@ -1,0 +1,67 @@
+/* Goma: a meeting's processing status: the card in the note and the chip on its row */
+.processing-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-block: 10px 4px;
+  padding: 10px 12px 10px 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  font-size: 13px;
+  line-height: 18px;
+}
+.processing-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 28px;
+  block-size: 28px;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.processing-card-body { display: grid; gap: 6px; flex: 1; min-inline-size: 0; }
+.processing-card-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; row-gap: 2px; min-inline-size: 0; }
+.processing-card-head strong { font-weight: 600; }
+.processing-card-details { color: var(--md-sys-color-on-surface-variant); font-size: 12px; font-variant-numeric: tabular-nums; }
+.processing-card-reason { margin: 0; color: var(--md-sys-color-on-surface-variant); font-size: 12.5px; }
+.processing-card .task-progress { margin: 0; }
+.processing-card > .workspace-button { flex: none; }
+.processing-card[data-tone=waiting] .processing-card-icon { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); }
+.processing-card[data-tone=failed] {
+  border-color: color-mix(in srgb, var(--md-sys-color-error) 35%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-error-container) 45%, var(--md-sys-color-surface));
+}
+.processing-card[data-tone=failed] .processing-card-icon { background: var(--md-sys-color-error-container); color: var(--md-sys-color-error); }
+.processing-card[data-stage=preparing] .processing-card-icon svg,
+.processing-card[data-stage=recording] .processing-card-icon svg { animation: processing-spin 1.2s linear infinite; }
+@keyframes processing-spin { to { transform: rotate(360deg); } }
+
+.processing-chip {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 4px;
+  max-inline-size: 140px;
+  padding: 1px 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.processing-chip-dot { flex: none; inline-size: 6px; block-size: 6px; border-radius: 999px; background: currentColor; animation: processing-pulse 1.4s ease-in-out infinite; }
+.processing-chip[data-tone=waiting] { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface-variant); }
+.processing-chip[data-tone=waiting] .processing-chip-dot { animation: none; opacity: .6; }
+.processing-chip[data-tone=failed] { background: var(--md-sys-color-error-container); color: var(--md-sys-color-error); }
+@keyframes processing-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .processing-card-icon svg, .processing-chip-dot { animation: none !important; }
+}

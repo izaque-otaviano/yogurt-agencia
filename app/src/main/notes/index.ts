@@ -50,10 +50,14 @@ export function hookNotes(p: {
   peopleRewriteMs?: number
   /** the person's own name, so the invite's other person is known */
   me?: () => string
+  /** Goma: why the summary failed (the processing status says it in plain words) */
+  failedWith?: (id: string, error: unknown) => void
 }) {
   const stopped = new Set<string>()
   const stopping = new Map<string, Promise<void>>()
   const resuming = new Map<string, object>()
+  /** Goma: "waiting" for a transcript still to come (nothing queued yet): the transcript's own summarize starts them */
+  const awaitingTranscript = new Set<string>()
   const live = new Map<string, { status: NoteStatus; draft: string; part?: { part: number; of: number }; step?: 'loading' }>()
   /** a rewrite for new people, waiting for the changes to settle */
   const rewriteTimers = new Map<string, NodeJS.Timeout>()
@@ -185,6 +189,7 @@ export function hookNotes(p: {
       // stopped for a recording: it runs again after
       if (signal.aborted) { if (!stopped.has(id)) set(id, 'waiting'); throw e }
       console.error('writing the notes failed', id, e)
+      try { p.failedWith?.(id, e) } catch (err) { console.error('could not report why the notes failed', id, err) }
       set(id, 'failed')
       throw e
     } finally { if (writingPeople.get(id) === used) writingPeople.delete(id) }
@@ -233,7 +238,11 @@ export function hookNotes(p: {
 
   const queueWrite = (id: string, note?: string, allowPartial = false, template?: string) => {
     const meeting = p.store.meeting(id)
-    if (!allowPartial && ((meeting?.transcriptionPending && (meeting.transcriptionState || meeting.source==='audio-file')) || p.waitsForTranscript?.(id))) return Promise.resolve()
+    if (!allowPartial && ((meeting?.transcriptionPending && (meeting.transcriptionState || meeting.source==='audio-file')) || p.waitsForTranscript?.(id))) {
+      if (live.get(id)?.status === 'waiting') awaitingTranscript.add(id)
+      return Promise.resolve()
+    }
+    awaitingTranscript.delete(id)
     console.info('NOTES', `queued the notes of ${id}`)
     stopped.delete(id)
     set(id, 'waiting')
@@ -294,7 +303,15 @@ export function hookNotes(p: {
     },
     /** Goma: the transcript will not come (it failed): notes that were waiting for it say so, with the retry, instead of loading for ever */
     transcriptionFailed(id: string) {
+      awaitingTranscript.delete(id)
       if (live.get(id)?.status === 'waiting' || live.get(id)?.status === 'writing') { set(id, 'failed'); console.warn('NOTES', `the transcript of ${id} failed: the notes stay unwritten until it is retried`) }
+    },
+    /** Goma: the transcript they waited for was stopped by the person: they stop too (Generate summary starts them) */
+    transcriptionStopped(id: string) {
+      if (!awaitingTranscript.delete(id) || live.get(id)?.status !== 'waiting') return
+      const m = p.store.meeting(id)
+      if (m?.state === 'stopped') { p.store.updateMeeting(id, { state: 'done' }); p.changed(id) }
+      set(id, 'stopped')
     },
     /** the lines changed (echo lines shown again): the window hears the notes again */
     refresh(id: string) { p.send(view(id)) },
@@ -374,7 +391,8 @@ export function hookNotes(p: {
       if (resuming.has(id) || p.store.meeting(id)?.state === 'recording') return Promise.resolve()
       if (!retryDrafts(id)) return Promise.resolve()
       const s = live.get(id)?.status
-      if (s === 'waiting' || s === 'writing') return Promise.resolve()
+      // Goma: "waiting" only for the transcript (nothing queued): the transcript is in now, so they are written
+      if ((s === 'waiting' && !awaitingTranscript.has(id)) || s === 'writing') return Promise.resolve()
       return queueWrite(id, note, allowPartial, template)
     },
     /** at launch: meetings a quit or crash left without notes get them now, one at a time */

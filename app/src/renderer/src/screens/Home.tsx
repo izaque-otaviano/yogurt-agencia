@@ -17,6 +17,9 @@ import { useLanguage } from '../i18n'
 import { moveMeetingsToTrash, toasts } from '../components/TrashToast'
 import { readMeetingRows, useMeetingRowMotion } from '../meetingRowMotion'
 import { MeetingRow, StarFilled } from '../components/MeetingRow'
+import { ProcessingChip } from '../components/ProcessingStatus'
+import { useProcessing } from '../useProcessing'
+import { fallbackStatus } from '../../../shared/processingStatus'
 import { directoryLabels } from '../directoryLabels'
 import { FolderChip } from '../components/FolderPicker'
 import { Agenda } from '../components/Agenda'
@@ -290,6 +293,9 @@ export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, show
 /** when: in place of the time (the Trash shows the day); fixed: not dragged onto folders */
 export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed, me, selected, dragIds, showFolders = true, loading = false }: { more?: ReactNode; selected?: boolean; dragIds?: string[]; loading?: boolean; c: MeetingCard; onOpen: (id: string) => void; openFolder?: (id: string) => void; openFolders?: (suggestedId: string) => void; when?: string; fixed?: boolean; me: string; showFolders?: boolean }) {
   const recording = c.state === 'recording'
+  // Goma: a meeting being processed (or that failed) says so on its row
+  const live = useProcessing(c.id)
+  const processing = loading || recording ? undefined : live ?? fallbackStatus(c.id, { transcriptionState: c.transcriptionState })
   const minutes = (c.state === 'done' || c.state === 'stopped') && c.endedAt != null
     ? Math.max(1, Math.round((c.durationMs ?? (c.endedAt - c.startedAt)) / 60_000)) : null
   const initials = c.attendees[0]?.name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => Array.from(part)[0]).join('').toLocaleUpperCase()
@@ -317,10 +323,10 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
     <button data-meeting-id={c.id} disabled={loading} onClick={() => onOpen(c.id)} aria-pressed={selected} className="native-meeting-link">
     <span className="meeting-content">
     <span className={`meeting-identity ${recording ? 'recording' : ''}`} aria-hidden="true">{loading ? null : selected ? <Check size={16} data-testid="meeting-selected" /> : recording ? <Mic className="flex-none" size={16} /> : faces.length ? <span className="meeting-faces" data-count={faces.length}>{faces.map(name => <img key={name} src={avatarFor(name)} alt="" />)}</span> : initials || <FileText size={16} />}</span>
-    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}{!loading && c.starred && <StarFilled size={12} className="meeting-star" data-testid="past-note-starred" aria-label={directoryLabels().starred} role="img" aria-hidden={false} />}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : transcriptionLabel(c.transcriptionState) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>
+    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}{!loading && c.starred && <StarFilled size={12} className="meeting-star" data-testid="past-note-starred" aria-label={directoryLabels().starred} role="img" aria-hidden={false} />}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : (processing && processing.stage !== 'done' ? '' : transcriptionLabel(c.transcriptionState)) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>
     </span>
     </span>
-    <span className="meeting-meta row-swap-meta">{recording ? <span className="meeting-live"><Circle size={6} fill="currentColor" />{c.paused ? t('Paused') : t('Recording')}</span> : <><time>{loading ? <span className="loading-bar" style={{ width: 45 }} /> : when ?? timeOf(c.startedAt)}</time>{minutes != null && <small data-testid="past-note-duration">{loading ? <span className="loading-bar" style={{ width: 26 }} /> : t('{count} min', { count: minutes })}</small>}</>}</span>
+    <span className="meeting-meta row-swap-meta">{recording ? <span className="meeting-live"><Circle size={6} fill="currentColor" />{c.paused ? t('Paused') : t('Recording')}</span> : <>{processing && <ProcessingChip status={processing} />}<time>{loading ? <span className="loading-bar" style={{ width: 45 }} /> : when ?? timeOf(c.startedAt)}</time>{minutes != null && <small data-testid="past-note-duration">{loading ? <span className="loading-bar" style={{ width: 26 }} /> : t('{count} min', { count: minutes })}</small>}</>}</span>
     </button>
     {more}
     {showFolders && <div className="meeting-folders" data-testid={loading ? undefined : "past-note-folders"}>

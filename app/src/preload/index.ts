@@ -261,6 +261,11 @@ const api: YogurtApi = {
     onChange: (cb) => { ipcRenderer.on('ai:changed', cb); return () => { ipcRenderer.off('ai:changed', cb) } },
     onError: (cb) => { const f = (_e: unknown, x: { task: 'transcription' | 'summary'; kind: string; meetingId: string }) => cb(x); ipcRenderer.on('ai:error', f); return () => { ipcRenderer.off('ai:error', f) } },
   },
+  processing: {
+    get: (id) => ipcRenderer.invoke('processing:get', id),
+    all: () => ipcRenderer.invoke('processing:all'),
+    onChange: (cb) => { const f = (_e: unknown, x: Parameters<typeof cb>[0]) => cb(x); ipcRenderer.on('processing:changed', f); return () => { ipcRenderer.off('processing:changed', f) } },
+  },
   account: {
     status: () => ipcRenderer.invoke('account:status'),
     signIn: () => ipcRenderer.invoke('account:sign-in'),
