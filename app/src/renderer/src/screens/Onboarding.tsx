@@ -13,6 +13,8 @@ import { permissionCopy, screenCopy } from '../permissionCopy'
 import { usePermissionFlow } from '../permissionFlow'
 import { t } from '../../../shared/i18n'
 import { shellLabels } from '../shellLabels'
+import { TestRecording } from '../components/TestRecording'
+import { recordingCheckLabels } from '../recordingCheckLabels'
 
 /**
  * First run: one welcome screen, then one screen per idea still to ask (the mic and the call audio share one), each
@@ -21,12 +23,17 @@ import { shellLabels } from '../shellLabels'
  */
 export function Onboarding({ state, plan, onDone }: { state: SetupState; plan: OnboardingPlan; onDone(): void }) {
   const screens = useMemo(() => screensOf(plan.steps), [plan])
-  const [stage, setStage] = useState<'intro' | 'ai' | 'steps' | 'progress'>(plan.intro ? 'intro' : screens.length ? 'steps' : 'progress')
+  const [stage, setStage] = useState<'intro' | 'ai' | 'steps' | 'test' | 'progress'>(plan.intro ? 'intro' : screens.length ? 'steps' : 'progress')
   // Goma: a new install chooses where the AI runs before any model downloads
   const [askAi, setAskAi] = useState(false)
   useEffect(() => { void window.yogurt.ai?.get?.().then(v => setAskAi(v.firstRun)).catch(() => {}) }, [])
   const [i, setI] = useState(0)
-  const finish = () => { setStage('progress'); void window.yogurt.onboarding.done().finally(onDone) }
+  // Goma: the very first run ends with an optional 10 s test recording (Testar agora / Pular), offered once
+  const offerTest = useRef(plan.intro)
+  const finish = () => {
+    if (offerTest.current) { offerTest.current = false; setStage('test'); return }
+    setStage('progress'); void window.yogurt.onboarding.done().finally(onDone)
+  }
   const afterAi = () => { if (screens.length) setStage('steps'); else finish() }
   const introDone = () => {
     if (askAi) { setStage('ai'); return }
@@ -45,6 +52,7 @@ export function Onboarding({ state, plan, onDone }: { state: SetupState; plan: O
         : stage === 'steps' && screen ? (screen.id === 'calendar' && window.yogurt.capabilities.calendarLink
           ? <CalendarLinkScreen key={screen.id} state={state} progress={progress} onNext={next} />
           : <PermissionScreen key={screen.id} screen={screen} state={state} progress={progress} onNext={next} />)
+          : stage === 'test' ? <TestScreen state={state} onDone={finish} />
           : <Ready state={state} />}
     </div>
   )
@@ -218,6 +226,18 @@ function GuideNote({ kind }: { kind: PermissionKind }) {
       </details>
       {failed && <p role="alert" className="ob-note-line ob-note-error">{t("Goma couldn't reopen. Quit it from the menu bar and open it again.")}</p>}
     </div>
+  )
+}
+
+/** Goma: the last first-run screen, optional: a 10 s test of the mic and the call audio before the first meeting */
+function TestScreen({ state, onDone }: { state: SetupState; onDone(): void }) {
+  const l = recordingCheckLabels()
+  return (
+    <Layout
+      testId="onboarding-test" step="test" kind="test" motionKey="test" art={<ScreenArt kind="mic" />} state={state}
+      title={l.onboardingTitle} text={l.onboardingText}
+      actions={<div className="ob-test"><TestRecording onboarding={{ onDone }} /></div>}
+    />
   )
 }
 

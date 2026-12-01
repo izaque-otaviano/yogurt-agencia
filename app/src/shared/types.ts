@@ -268,6 +268,11 @@ export type YogurtApi = {
     tracks(meetingId: string): Promise<Array<'me' | 'them'>>
     /** Goma: measures each saved track (length, level, how much of it has sound) so a bad transcript can be told from a bad recording */
     check(meetingId: string): Promise<import('./audioCheck').TrackStats[]>
+    /** Goma: how loud each track is right now (the meeting being recorded, or the test recording), about 7 a second; never audio */
+    onLevels(fn: (p: import('./liveLevels').LiveLevelsPacket) => void): () => void
+    /** Goma: records 10 s with the current mic and call settings into a temp folder (not a meeting), measures it, deletes it */
+    test(): Promise<import('../main/testRecording').TestRecordingResult>
+    cancelTest(): Promise<void>
     /** every microphone, the one chosen (null: Auto) and the one in use; while recording, what the recorder uses */
     mics(): Promise<MicsView>
     /** records with this mic from now on (null: Auto), the meeting being recorded too; remembered for the next one */

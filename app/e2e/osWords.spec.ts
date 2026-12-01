@@ -25,6 +25,8 @@ for (const platform of ['win32', 'linux', 'darwin'] as const) {
       await page.getByTestId('intro-next').click()
       // Windows and Linux ask for a calendar link in the first run (the Mac asks for its own calendar, granted here)
       if (!mac) await page.locator('[data-testid="onboarding-step"][data-step="calendar"]').getByTestId('step-later').click({ timeout: 15_000 })
+      // Goma: the first run ends with an optional test recording
+      await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
       await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
       await openFromCorner(page, 'settings-open')
       const settings = page.getByTestId('settings')

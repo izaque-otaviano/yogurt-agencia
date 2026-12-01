@@ -595,6 +595,8 @@ scene('09', 'German warning before replacing edits', async s => {
 }, { settings: { language: 'de' } })
 
 scene('10', 'opening Ask when its conversation cannot load', async ({ app, page }) => {
+  // Goma: the first run ends with an optional test recording
+  await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
   await expect(page.getByTestId('home')).toBeVisible()
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('conversations:current')

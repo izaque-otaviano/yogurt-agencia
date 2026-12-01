@@ -182,6 +182,13 @@ const api: YogurtApi = {
   audioUpload,
   audio: {
     check: (id) => ipcRenderer.invoke('audio:check', id),
+    onLevels: (cb) => {
+      const on = (_e: Electron.IpcRendererEvent, p: Parameters<typeof cb>[0]) => cb(p)
+      ipcRenderer.on('audio:levels', on)
+      return () => { ipcRenderer.removeListener('audio:levels', on) }
+    },
+    test: () => ipcRenderer.invoke('audio:test'),
+    cancelTest: () => ipcRenderer.invoke('audio:test-cancel'),
     delete: (id) => ipcRenderer.invoke('audio:delete', id),
     onDeleted: (cb) => {
       const on = (_e: Electron.IpcRendererEvent, id: string) => cb(id)

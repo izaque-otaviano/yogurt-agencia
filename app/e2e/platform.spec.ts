@@ -69,6 +69,8 @@ for (const platform of ['win32', 'linux']) {
       const calendar = page.locator('[data-testid="onboarding-step"][data-step="calendar"]')
       await expect(calendar).toBeVisible({ timeout: 15_000 })
       await calendar.getByTestId('step-later').click()
+      // Goma: the first run ends with an optional test recording
+      await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
       await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
       await expect(page.getByTestId('onboarding-step')).toHaveCount(0)
     } finally { await app.close() }

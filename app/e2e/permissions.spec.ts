@@ -36,6 +36,8 @@ test('first run asks one thing at a time, then home; the next launch asks nothin
     // noticed by itself, then Continue
     await expect(page.getByTestId('step-allow')).toHaveText('Continue', { timeout: 5000 })
     await page.getByTestId('step-allow').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     const st = await fake(app, 'permissions') as Record<string, string>
     expect(st).toEqual({ mic: 'granted', systemAudio: 'granted', calendar: 'granted', notifications: 'granted', accessibility: 'granted' })
@@ -56,6 +58,8 @@ test('"Not now" on every step still reaches home, with open at login left off', 
     const page = await app.firstWindow()
     await page.getByTestId('intro-next').click()
     for (let i = 0; i < 4; i++) await page.getByTestId('step-later').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect(settingsOf(dir)).toMatchObject({ welcomed: true })
     expect(settingsOf(dir).openAtLogin).toBeFalsy()
@@ -236,6 +240,8 @@ test('the first run never asks about music, even with a player running', async (
       await expect(page.getByTestId('step-allow')).toBeFocused()
       await page.getByTestId(kind === 'accessibility' ? 'step-later' : 'step-allow').click()
     }
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect((await fake(app, 'main') as { mediaCalls: string[][] }).mediaCalls).toEqual([])
   } finally { await app.close() }
@@ -264,6 +270,8 @@ test('managed Macs and notifications already asked read plainly in Settings', as
     for (let i = 0; i < 2; i++) await page.getByTestId('step-allow').click()
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'accessibility')
     await page.getByTestId('step-later').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     await openFromCorner(page, 'settings-open')
     await page.getByTestId('settings-nav-recording').click()
@@ -286,6 +294,8 @@ test('names from calls: optional, asked with the Mac\'s own prompt once, then on
     await page.getByTestId('step-allow').click()
     await expect(page.getByTestId('settings-guide')).toBeVisible()
     await page.getByTestId('step-later').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect(settingsOf(dir).axAsked).toBe(true)
     await openFromCorner(page, 'settings-open')
@@ -308,6 +318,8 @@ test('notifications asked once are not asked again', async () => {
     await page.getByTestId('intro-next').click()
     await expect(page.getByTestId('onboarding-step')).toHaveAttribute('data-step', 'notifications')
     await page.getByTestId('step-allow').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible({ timeout: 15_000 })
     expect((await page.evaluate(() => window.yogurt.permissions.status())).notifications).toBe('granted')
   } finally { await app.close() }
@@ -327,6 +339,8 @@ test('Accessibility is rechecked on return from Settings before continuing', asy
     await expect(page.getByTestId('step-allow')).toHaveText('Continue')
     await expect(page.getByTestId('step-title')).toHaveText('All set')
     await page.getByTestId('step-allow').click()
+    // Goma: the first run ends with an optional test recording
+    await page.getByTestId('test-recording-skip').click({ timeout: 15_000 })
     await expect(page.getByTestId('home')).toBeVisible()
     await openFromCorner(page, 'settings-open')
     await page.getByTestId('settings-nav-recording').click()

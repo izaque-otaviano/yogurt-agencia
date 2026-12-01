@@ -77,7 +77,9 @@ import { deleteMeeting } from './deleteMeeting'
 import { emptyTrash, moveToTrash, purgeTrash } from './trash'
 import { isId, text, rewriteNote } from './ipcArgs'
 import { hookMics } from './mics'
-import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart, onRecordingEvent, prepareAppend, recordingFinished, recordingPaused, recordingSettled, rejoinInterrupted, setMicMuted, setRecordingPaused, settleRecording, tell, type WarnCode } from './capture'
+import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart, onRecordingEvent, prepareAppend, recordingBusy, recordingFinished, recordingPaused, recordingSettled, rejoinInterrupted, setMicMuted, setRecordingPaused, settleRecording, startCapture, tell, type WarnCode } from './capture'
+import { hookLiveLevels } from './liveLevels'
+import { createTestRecording } from './testRecording'
 import { createWidget } from './widget'
 import { liveSilentMs, hookTranscription, transcribeRecorded, onWhisperGpuOff, meetingLanguage, settleTranscription, speechLocaleFor, spokenChanged, transcriptionBacklogMs, stopTranscriptionServer, releaseIdleSpeech, transcriptFinished, transcriptOpen, transcriptPartials } from './asr'
 import { hookCallNames, type Watch } from './callNames'
@@ -1235,6 +1237,17 @@ app.whenReady().then(() => {
   }
   const logAudio = (id: string) => void checkAudio(id).then((r) => console.info(`AUDIO ${id}: ${r.map((s) => `${s.track} ${s.file ?? 'no file'} ${s.seconds.toFixed(0)}s peak ${s.peakDb} dB, sound in ${s.activePct}% (${s.activeDb} dB), clipped ${s.clippedPct}% → ${verdictOf(s)}`).join(' | ')}`)).catch((e) => console.error('AUDIO check failed', e))
   ipcMain.handle('audio:check', async (_e, id: unknown) => (isId(id) && finishedMeeting(id) ? checkAudio(id) : []))
+  // Goma: live levels of each track while recording (only numbers, never audio), and Ajustes → Gravação → Testar gravação
+  hookLiveLevels((p) => win?.webContents.send('audio:levels', p))
+  const testRecording = createTestRecording({
+    busy: recordingBusy, start: startCapture, tempRoot: os.tmpdir(), mic: () => loadSettings(settingsFile).mic ?? null,
+    level: (lv) => win?.webContents.send('audio:levels', { source: 'test', ...lv }),
+  })
+  // a meeting that starts takes the recorder: the test gives way
+  onCaptureStart(() => testRecording.cancel())
+  app.on('will-quit', () => testRecording.cancel())
+  ipcMain.handle('audio:test', (e) => (e.sender === win?.webContents ? testRecording.run() : { ok: false, reason: 'failed' }))
+  ipcMain.handle('audio:test-cancel', (e) => { if (e.sender === win?.webContents) testRecording.cancel() })
   ipcMain.handle('audio:tracks', async (_e, id: unknown) => {
     if (!isId(id) || !finishedMeeting(id)) return []
     // a join (after the meeting, or left over from a crash and redone at launch) rewrites the files: wait for it, 30 s at most
