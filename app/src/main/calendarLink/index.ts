@@ -3,6 +3,7 @@ export { normalize }
 import { randomUUID } from 'node:crypto'
 import { loadSettings, updateSettings } from '../settings'
 import { CalendarTooBig } from './get'
+import { SecretStorageUnavailable } from '../secretStorage'
 import { icsFeed, type IcsFeed, type RawEvent } from './ics'
 
 /**
@@ -12,7 +13,8 @@ import { icsFeed, type IcsFeed, type RawEvent } from './ics'
  * come out in the Mac helper's shape, so the agenda, call detection and attendees work as on a Mac (calendar.ts).
  */
 
-export type LinkError = 'bad-url' | 'unreachable' | 'not-calendar' | 'public-address' | 'too-big'
+/** no-keychain: the address is a secret, and this computer can't keep it encrypted (secretStorage.ts): not saved */
+export type LinkError = 'bad-url' | 'unreachable' | 'not-calendar' | 'public-address' | 'too-big' | 'no-keychain'
 export type AddResult = { ok: true; id: string; name: string } | { ok: false; error: LinkError }
 type Stored = { id: string; name: string; host: string; url: string }
 
@@ -78,7 +80,9 @@ export function createCalendarLinks(d: {
       try { f = icsFeed(t, ref) } catch { return { ok: false, error: publicGoogle ? 'public-address' : 'not-calendar' } }
       const host = url.hostname
       const label = ref.name = f.name ?? host
-      updateSettings(d.file, { calendarLinks: [...stored(), { id, name: label, host, url: d.seal(url.toString()) }] })
+      let sealed: string
+      try { sealed = d.seal(url.toString()) } catch (e) { if (e instanceof SecretStorageUnavailable) return { ok: false, error: 'no-keychain' }; throw e }
+      updateSettings(d.file, { calendarLinks: [...stored(), { id, name: label, host, url: sealed }] })
       cache.set(id, { text: t, at: now(), feed: f })
       return { ok: true, id, name: label }
     },

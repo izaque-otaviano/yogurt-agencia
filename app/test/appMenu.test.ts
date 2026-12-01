@@ -4,9 +4,10 @@ import type { BrowserWindow, MenuItemConstructorOptions } from 'electron'
 const state = vi.hoisted(() => ({
   templates: [] as MenuItemConstructorOptions[][],
   handlers: new Map<string, (...args: any[]) => void>(),
+  app: { name: 'Goma', isPackaged: false },
 }))
 vi.mock('electron', () => ({
-  app: { name: 'Goma' },
+  app: state.app,
   Menu: {
     buildFromTemplate: (template: MenuItemConstructorOptions[]) => { state.templates.push(template); return template },
     setApplicationMenu: vi.fn(),
@@ -22,7 +23,19 @@ const sidebarItem = (template = state.templates.at(-1)!) => template
   .flatMap(item => Array.isArray(item.submenu) ? item.submenu : [])
   .find(item => item.id === 'toggle-sidebar')!
 
-beforeEach(() => { state.templates.length = 0; state.handlers.clear() })
+beforeEach(() => { state.templates.length = 0; state.handlers.clear(); state.app.isPackaged = false })
+
+it('Toggle Developer Tools is in the View menu only in development, on every computer', () => {
+  const roles = (template: MenuItemConstructorOptions[]) => template.flatMap(item => Array.isArray(item.submenu) ? item.submenu : []).map(item => item.role)
+  for (const os of ['darwin', 'win32', 'linux']) {
+    state.app.isPackaged = false
+    expect(roles(appMenuTemplate('Goma', undefined, undefined, os))).toContain('toggleDevTools')
+    state.app.isPackaged = true
+    const packaged = roles(appMenuTemplate('Goma', undefined, undefined, os))
+    expect(packaged).not.toContain('toggleDevTools')
+    expect(packaged).toContain('reload')
+  }
+})
 
 it('documents the native sidebar shortcut and names the action for the current state', () => {
   const toggle = vi.fn()

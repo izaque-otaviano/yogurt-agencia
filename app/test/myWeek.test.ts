@@ -4,7 +4,7 @@ import type { ProjectTaskInFolder } from '../src/shared/projectTasks'
 import { isAppRoute } from '../src/shared/routes'
 
 function task(id: string, due: string, fields: Partial<ProjectTaskInFolder> = {}): ProjectTaskInFolder {
-  return { id, title: id, due, owner: 'Izaque', status: 'open', folderId: 'morifarma', folderName: 'Morifarma', meetingId: null, atMs: null, ...fields }
+  return { id, title: id, due, owner: 'Ana', status: 'open', folderId: 'padaria-aurora', folderName: 'Padaria Aurora', meetingId: null, atMs: null, ...fields }
 }
 
 it('classifies open, due today, waiting and completed tasks without putting one task in two date groups', () => {
@@ -30,11 +30,11 @@ it('classifies open, due today, waiting and completed tasks without putting one 
 it('applies project and owner filters to both counts and visible tasks', () => {
   const day = new Date(2026, 10, 27, 12)
   const list = [
-    task('banner', '2026-11-27', { owner: '  Izaque  Otaviano  ' }),
-    task('app', '2026-11-27', { owner: 'Izaque Otaviano', folderId: 'app', folderName: 'App' }),
+    task('banner', '2026-11-27', { owner: '  Ana  Prado  ' }),
+    task('app', '2026-11-27', { owner: 'Ana Prado', folderId: 'app', folderName: 'App' }),
     task('photos', '2026-11-27', { owner: '   ' }),
   ]
-  const result = weekTasks(list, { folder: 'morifarma', owner: taskOwnerKey('IZAQUE OTAVIANO'), view: 'today' }, day)
+  const result = weekTasks(list, { folder: 'padaria-aurora', owner: taskOwnerKey('ANA PRADO'), view: 'today' }, day)
   expect(result.counts.today).toBe(1)
   expect(result.groups.today).toEqual([list[0]])
   expect(weekTasks(list, { ...defaultWeekFilters, owner: unassignedOwner }, day).groups.today).toEqual([list[2]])

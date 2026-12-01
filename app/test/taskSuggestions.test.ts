@@ -23,7 +23,7 @@ function seed() {
   const meeting = store.createMeeting({ title: 'Figma', startedAt: meetingAt, endedAt: meetingAt + 5000,
     eventId: null, attendees: [], app: null, state: 'done' })
   store.addSegments([
-    { meetingId: meeting.id, track: 'them', startMs: 300, endMs: 2000, text: 'Izaque troca o banner até sexta.', speaker: 'Ana' },
+    { meetingId: meeting.id, track: 'them', startMs: 300, endMs: 2000, text: 'Ana troca o banner até sexta.', speaker: 'Ana' },
     { meetingId: meeting.id, track: 'them', startMs: 2100, endMs: 4000, text: 'Vou enviar as fotos amanhã.', speaker: 'Ana' },
   ])
   return { store, meeting, lines: store.segments(meeting.id) }
@@ -32,12 +32,12 @@ function seed() {
 it('only accepts cited transcript text and keeps ungrounded owner or date out of proposals', () => {
   const { lines } = seed()
   const raw = JSON.stringify([
-    { line: lines[0].id, quote: 'troca o banner até sexta', title: 'Trocar o banner', owner: 'Izaque', deadline: 'até sexta' },
+    { line: lines[0].id, quote: 'troca o banner até sexta', title: 'Trocar o banner', owner: 'Ana', deadline: 'até sexta' },
     { line: lines[1].id, quote: 'Vou enviar as fotos', title: 'Enviar fotos', owner: 'Ricardo', deadline: 'segunda' },
     { line: lines[1].id, quote: 'aprovar o orçamento', title: 'Aprovar o orçamento' },
   ])
   expect(parseTaskSuggestions(raw, lines, meetingAt)).toMatchObject([
-    { title: 'Trocar o banner', owner: 'Izaque', atMs: 300, due: '2026-11-27', excerpt: lines[0].text },
+    { title: 'Trocar o banner', owner: 'Ana', atMs: 300, due: '2026-11-27', excerpt: lines[0].text },
     { title: 'Enviar fotos', owner: '', due: '', atMs: 2100 },
   ])
   expect(spokenDueDate('amanhã', meetingAt)).toBe('2026-11-26')
@@ -49,9 +49,9 @@ it('only accepts cited transcript text and keeps ungrounded owner or date out of
 
 it('extracts in the local queue without saving tasks, then saves only the checked edits once', async () => {
   const { store, meeting, lines } = seed()
-  const folder = store.createFolder('Morifarma')
+  const folder = store.createFolder('Padaria Aurora')
   const response = JSON.stringify([
-    { line: lines[0].id, quote: lines[0].text, title: 'Trocar o banner', owner: 'Izaque', deadline: 'sexta' },
+    { line: lines[0].id, quote: lines[0].text, title: 'Trocar o banner', owner: 'Ana', deadline: 'sexta' },
     { line: lines[1].id, quote: lines[1].text, title: 'Enviar fotos', owner: 'Ana', deadline: 'amanhã' },
   ])
   const llm: Llm = { contextSize: 8192, count: async texts => texts.map(value => value.length / 3), chat: vi.fn(async () => response) }
@@ -71,7 +71,7 @@ it('extracts in the local queue without saving tasks, then saves only the checke
   expect(store.foldersOf(meeting.id)).toEqual([])
   expect(store.approveTaskSuggestions(meeting.id, folder.id, [edit])).toBe(true)
   expect(store.approveTaskSuggestions(meeting.id, folder.id, [edit])).toBe(false)
-  expect(store.projectTasks(folder.id)).toMatchObject([{ title: edit.title, owner: 'Izaque', due: '2026-11-27',
+  expect(store.projectTasks(folder.id)).toMatchObject([{ title: edit.title, owner: 'Ana', due: '2026-11-27',
     source: { meetingId: meeting.id, atMs: 300 } }])
   expect(service.view(meeting.id).items).toEqual([second])
 

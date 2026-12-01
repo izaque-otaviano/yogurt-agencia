@@ -4,7 +4,7 @@ import { formatProjectUpdate } from '../src/shared/projectUpdate'
 
 it('formats project records into WhatsApp sections with explicit deadlines', () => {
   const text = formatProjectUpdate({
-    name: 'Morifarma',
+    name: 'Padaria Aurora',
     approvals: [{ title: 'Home', version: 'V2' }],
     tasks: [
       { title: 'Publicar a vitrine', status: 'done', due: '2026-11-30' },
@@ -14,7 +14,7 @@ it('formats project records into WhatsApp sections with explicit deadlines', () 
     ],
   }, 'pt-BR')
   expect(text).toBe([
-    'Olá! Segue a atualização do projeto Morifarma.',
+    'Olá! Segue a atualização do projeto Padaria Aurora.',
     '*Aprovado*\n• Home · V2',
     '*Concluído*\n• Publicar a vitrine',
     '*Em andamento*\n• Ajustar os cards — prazo em 27/11/2026',
@@ -30,7 +30,7 @@ it('formats project records into WhatsApp sections with explicit deadlines', () 
 it('combines tasks and current approvals across meetings from one project, returning only shareable fields', () => {
   const store = openStore(':memory:')
   try {
-    const project = store.createFolder('Morifarma'), other = store.createFolder('Outro cliente')
+    const project = store.createFolder('Padaria Aurora'), other = store.createFolder('Outro cliente')
     const meeting = (title: string, at: number) => store.createMeeting({
       title, startedAt: at, endedAt: at + 100, state: 'done', app: null, eventId: null, attendees: [],
     })
@@ -48,7 +48,7 @@ it('combines tasks and current approvals across meetings from one project, retur
     }
     store.setProjectTaskStatus(project.id, store.projectTasks(project.id)[0].id, 'doing')
     expect(store.projectUpdate(project.id)).toEqual({
-      name: 'Morifarma',
+      name: 'Padaria Aurora',
       approvals: [{ title: 'Home', version: 'V2' }],
       tasks: [
         { title: 'Subir banner', status: 'doing', due: '2026-11-27' },

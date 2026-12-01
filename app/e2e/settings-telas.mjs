@@ -8,7 +8,7 @@ import { join } from 'node:path'
 const out = process.argv[2] ?? join(tmpdir(), 'settings-telas'); mkdirSync(out, { recursive: true })
 for (const scheme of ['light', 'dark']) {
   const profile = mkdtempSync(join(tmpdir(), 'yg-set-'))
-  writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: scheme, myName: 'Izaque', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true, myContext: 'Sou sócio de uma agência.' }))
+  writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: scheme, myName: 'Ana', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true, myContext: 'Sou sócio de uma agência.' }))
   const app = await electron.launch({ args: [join(import.meta.dirname, '../out/main/index.js'), '--no-sandbox'], env: { ...process.env, YOGURT_FAKE: '1', YOGURT_USER_DATA: profile, YOGURT_SYSTEM_LANGUAGES: 'pt-BR', YOGURT_BACKGROUND: '1' } })
   const page = await app.firstWindow()
   page.on('pageerror', e => console.log('  pageerror', e.message))

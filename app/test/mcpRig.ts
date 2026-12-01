@@ -56,6 +56,7 @@ export function setup(o: { enabled?: boolean; changes?: boolean; platform?: stri
     setSummary: rec('setSummary', (id: string, md: string) => { store.setNotes(id, { enhanced: md, edited: true }); return 'saved' as const }),
     rewriteSummary: rec('rewriteSummary', () => 'queued' as const),
     notesReady: () => true,
+    confirmRecording: rec('confirmRecording', async () => true),
     startRecording: rec('startRecording', async (s: { title?: string }) => {
       recording = store.createMeeting({ ...base, state: 'recording', title: s.title ?? 'Meeting', startedAt: Date.now(), attendees: [] })
       return { id: recording.id }

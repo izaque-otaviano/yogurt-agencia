@@ -5,6 +5,7 @@ vi.mock('electron', () => ({
   BrowserWindow: class {
     options: any; dead = false; listeners = new Map<string, Array<() => void>>()
     setBackgroundColor = vi.fn()
+    webContents = { setWindowOpenHandler: vi.fn(), on: vi.fn() }
     constructor(options: any) { this.options = options; state.windows.push(this) }
     on(event: string, fn: () => void) { this.listeners.set(event, [...this.listeners.get(event) ?? [], fn]) }
     once(event: string, fn: () => void) { this.on(event, fn) }
@@ -12,6 +13,7 @@ vi.mock('electron', () => ({
     isDestroyed() { return this.dead }
     loadFile() { return Promise.resolve() }
   },
+  app: { isPackaged: false, on: vi.fn() },
   ipcMain: { handle: (name: string, fn: Function) => state.handlers.set(name, fn) },
   Notification: class {
     static isSupported() { return true }
@@ -40,6 +42,16 @@ it('gives both prompts the same compact frame and top-right placement', () => {
   expect(state.windows[0].options).toMatchObject({width:381,height:60,x:803,y:12,focusable:false,backgroundColor:'#FFFFFF'})
   prompts.askStop({id:'meeting',title:'Design review'} as any)
   expect(state.windows[1].options).toMatchObject({width:381,height:60,x:803,y:12,focusable:true})
+})
+it('the cards are sandboxed and only ever show their own page', () => {
+  prompts.offer({key:'call',app:'Zoom',title:'Design review'} as any)
+  const w = state.windows[0]
+  expect(w.options.webPreferences).toMatchObject({ sandbox: true, contextIsolation: true, nodeIntegration: false, additionalArguments: [expect.stringMatching(/^--goma-preload-env=/)] })
+  expect(w.webContents.setWindowOpenHandler.mock.calls[0][0]()).toEqual({ action: 'deny' })
+  const navigate = w.webContents.on.mock.calls.find((c: unknown[]) => c[0] === 'will-navigate')![1]
+  const e = { preventDefault: vi.fn() }
+  navigate(e, 'https://example.com')
+  expect(e.preventDefault).toHaveBeenCalled()
 })
 it("a Mac's Take notes card is a non-activating panel, so its X never brings Goma forward; Windows makes it a clickable tool window", async () => {
   prompts.offer({key:'call',app:'Zoom',title:''} as any)

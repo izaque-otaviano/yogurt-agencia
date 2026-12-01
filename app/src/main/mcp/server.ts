@@ -40,6 +40,8 @@ export type McpApp = {
   /** "Write again", with the person's instruction if any */
   rewriteSummary(id: string, instruction: string): 'queued' | 'busy'
   notesReady(): boolean
+  /** asks the person in Goma whether an AI app may start recording: false when they refuse or don't answer in 30 s */
+  confirmRecording(): Promise<boolean>
   startRecording(o: { title?: string; eventId?: string }): Promise<StartResult>
   pauseRecording(id: string, paused: boolean): boolean
   stopRecording(id: string): boolean

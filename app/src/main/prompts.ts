@@ -5,6 +5,7 @@ import type { Meeting } from './store'
 import type { PromptAction, PromptView } from '../shared/types'
 import { t } from '../shared/i18n'
 import { floatingType, floatOverFullScreen } from './float'
+import { lockNavigation, windowPreferences } from './windowSecurity'
 import { activeMeeting, onMeetingStop } from './meeting'
 
 const BACKGROUND = process.env.YOGURT_BACKGROUND === '1'
@@ -28,8 +29,9 @@ function createCard(kind: PromptView['kind'], os = 'darwin'): BrowserWindow {
     frame: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
     skipTaskbar: true, focusable, acceptFirstMouse: true, show: false, hasShadow: true, roundedCorners: true,
     backgroundColor: background(),
-    webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: false, backgroundThrottling: false },
+    webPreferences: windowPreferences({ backgroundThrottling: false }),
   })
+  lockNavigation(w.webContents)
   const appearance = () => { if (!w.isDestroyed()) w.setBackgroundColor(background()) }
   nativeTheme.on('updated', appearance)
   w.once('closed', () => nativeTheme.removeListener('updated', appearance))

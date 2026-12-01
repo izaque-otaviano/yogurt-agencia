@@ -37,11 +37,32 @@ describe('google sign-in', () => {
       { access_token: 'a', expires_in: 3600, refresh_token: 'r', id_token: idToken('eu@gmail.com'), scope: SCOPES.join(' ') })
     expect(tokens).toMatchObject({ access: 'a', refresh: 'r', email: 'eu@gmail.com', expiresAt: 1000 + 3600_000 })
   })
-  it('refuses an answer for another request (state)', async () => {
-    await expect(run(() => '/?code=c1&state=other', {})).rejects.toBeInstanceOf(SignInError)
+  it('refuses an answer for another request (state) with 400 and keeps waiting for the real one', async () => {
+    const statuses: number[] = []
+    const tokens = await signIn({
+      client, timeoutMs: 5000, now: () => 1000,
+      openExternal: async (url) => {
+        const u = new URL(url), base = u.searchParams.get('redirect_uri')!
+        for (const bad of ['/?code=evil&state=other', '/?code=evil', '/?error=access_denied']) statuses.push((await fetch(base + bad)).status)
+        void fetch(`${base}/?code=c1&state=${u.searchParams.get('state')}`)
+      },
+      fetcher: (async (input: string | URL | Request, init?: RequestInit) => {
+        if (String(input).includes('oauth2.googleapis.com/token')) {
+          expect(new URLSearchParams(String(init?.body)).get('code')).toBe('c1')
+          return new Response(JSON.stringify({ access_token: 'a', expires_in: 3600, refresh_token: 'r', id_token: idToken('eu@gmail.com'), scope: SCOPES.join(' ') }), { status: 200 })
+        }
+        return fetch(input, init)
+      }) as typeof fetch,
+    })
+    expect(statuses).toEqual([400, 400, 400])
+    expect(tokens).toMatchObject({ access: 'a', refresh: 'r' })
+  })
+  it('a wrong state alone never ends the sign-in: it times out', async () => {
+    await expect(signIn({ client, timeoutMs: 300, openExternal: async (url) => { void fetch(new URL(url).searchParams.get('redirect_uri') + '/?code=c1&state=other') } }))
+      .rejects.toMatchObject({ reason: 'timeout' })
   })
   it('says cancelled when the person declines', async () => {
-    await expect(run(() => '/?error=access_denied', {})).rejects.toMatchObject({ reason: 'cancelled' })
+    await expect(run(u => `/?error=access_denied&state=${u.searchParams.get('state')}`, {})).rejects.toMatchObject({ reason: 'cancelled' })
   })
   it('needs calendar and Drive both', async () => {
     await expect(run(u => `/?code=c1&state=${u.searchParams.get('state')}`,

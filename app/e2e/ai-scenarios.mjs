@@ -56,7 +56,7 @@ function wav(seconds, freq) {
 }
 async function launch() {
   const profile = mkdtempSync(join(tmpdir(), 'yg-ai-'))
-  writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: 'light', myName: 'Izaque', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR' }))
+  writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: 'light', myName: 'Ana', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR' }))
   const app = await electron.launch({ args: [join(import.meta.dirname, '../out/main/index.js'), '--no-sandbox'],
     env: { ...process.env, YOGURT_FAKE: '1', YOGURT_USER_DATA: profile, YOGURT_SYSTEM_LANGUAGES: 'pt-BR', YOGURT_FAKE_GROQ_URL: BASE } })
   const page = await app.firstWindow()

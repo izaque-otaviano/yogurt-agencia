@@ -228,8 +228,9 @@ function ProviderPicker({ id, providers, value, onChange, onSaved }: { id: strin
       e.preventDefault(); setError('')
       const got = await window.yogurt.ai.saveProvider(form)
       if (!got.ok) { setError(got.error === 'bad-url' ? ERRORS['bad-url'] : 'Dê um nome ao provedor.'); return }
-      if (key.trim()) await window.yogurt.ai.saveKey(got.id, key)
+      const keyError = key.trim() ? (await window.yogurt.ai.saveKey(got.id, key)).keyError : undefined
       setKey(''); setForm({ name: '', baseUrl: '' }); await onSaved(got.id)
+      if (keyError) setError(keyError)
     }}>
       <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-name-${id}`}>Nome do provedor</label>
         <input id={`ai-new-name-${id}`} data-testid={`ai-new-name-${id}`} className="settings-name-field ai-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex.: OpenAI, Together, servidor próprio" /></div>
@@ -238,8 +239,8 @@ function ProviderPicker({ id, providers, value, onChange, onSaved }: { id: strin
       <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-key-${id}`}>Chave de API</label>
         <input id={`ai-new-key-${id}`} data-testid={`ai-new-key-${id}`} type="password" autoComplete="off" className="settings-name-field ai-input" value={key} onChange={e => setKey(e.target.value)} /></div>
       <button type="submit" className="workspace-button primary" data-testid={`ai-new-save-${id}`}>Salvar provedor</button>
-      {error && <p role="alert" className="settings-description text-danger">{error}</p>}
     </form>}
+    {error && <p role="alert" className="settings-description text-danger">{error}</p>}
   </>
 }
 
@@ -308,6 +309,7 @@ function LocalModels({ kind, rows, setup, onboarding }: { kind: 'asr' | 'llm'; r
 function KeyField({ provider, view, setView, typed, setTyped, label = 'Chave de API' }: { provider: string; view: AiView; setView: (v: AiView) => void; typed: string; setTyped: (k: string) => void; label?: string }) {
   const hint = view.keys[provider]
   const [editing, setEditing] = useState(false)
+  const [keyError, setKeyError] = useState('')
   if (hint && !editing) return <div className="ai-key-saved">
     <span className="settings-description" data-testid={`ai-key-hint-${provider}`}>Chave salva: {hint}</span>
     <button className="workspace-button" onClick={() => setEditing(true)}>Trocar chave</button>
@@ -319,8 +321,15 @@ function KeyField({ provider, view, setView, typed, setTyped, label = 'Chave de 
       <input id={`ai-key-${provider}`} data-testid={`ai-key-${provider}`} type="password" autoComplete="off" spellCheck={false} className="settings-name-field ai-input"
         value={typed} onChange={e => setTyped(e.target.value)} placeholder={provider === GROQ.id ? 'gsk_…' : provider === XAI.id ? 'xai-…' : 'sk-…'} />
       <button className="workspace-button primary" data-testid={`ai-key-save-${provider}`} disabled={!typed.trim()}
-        onClick={async () => { setView(await window.yogurt.ai.saveKey(provider, typed)); setTyped(''); setEditing(false) }}>Salvar chave</button>
+        onClick={async () => {
+          const next = await window.yogurt.ai.saveKey(provider, typed)
+          setView(next)
+          // no system keychain: nothing was saved, so the typed key stays for another try
+          if (next.keyError) { setKeyError(next.keyError); return }
+          setKeyError(''); setTyped(''); setEditing(false)
+        }}>Salvar chave</button>
     </div>
+    {keyError && <p role="alert" data-testid={`ai-key-error-${provider}`} className="settings-description text-danger">{keyError}</p>}
     <p className="settings-description">Fica guardada no cofre do sistema, neste computador. Não vai para backups, exportações nem sincronização.</p>
   </div>
 }
@@ -417,8 +426,9 @@ function CustomSetup({ task, view, setView, choice, choose }: { task: AiTask; vi
       e.preventDefault(); setError('')
       const got = await window.yogurt.ai.saveProvider(form)
       if (!got.ok) { setError(got.error === 'bad-url' ? ERRORS['bad-url'] : 'Dê um nome ao provedor.'); return }
-      if (typed.trim()) await window.yogurt.ai.saveKey(got.id, typed)
+      const keyError = typed.trim() ? (await window.yogurt.ai.saveKey(got.id, typed)).keyError : undefined
       setTyped(''); setView(await window.yogurt.ai.get()); setProviderId(got.id)
+      if (keyError) setError(keyError)
     }}>
       <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-name-${task}`}>Nome do provedor</label>
         <input id={`ai-new-name-${task}`} data-testid={`ai-new-name-${task}`} className="settings-name-field ai-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex.: OpenAI, Together, servidor próprio" /></div>

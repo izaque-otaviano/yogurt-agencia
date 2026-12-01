@@ -32,11 +32,11 @@ describe('Google Calendar', () => {
       ? json({ items: [{ id: 'eu@gmail.com', summary: 'Pessoal' }, { id: 'h', summary: 'Feriados', selected: false }] })
       : json({ items: [
         { id: 'e1', summary: 'Apresentação do cardápio', hangoutLink: 'https://meet.google.com/abc', start: { dateTime: '2026-11-27T18:00:00Z' }, end: { dateTime: '2026-11-27T19:00:00Z' },
-          attendees: [{ email: 'marina@trigobom.com.br', displayName: 'Marina' }, { email: 'x@y', responseStatus: 'declined' }, { email: 'sala@r', resource: true }] },
+          attendees: [{ email: 'marina@estudionorte.com.br', displayName: 'Marina' }, { email: 'x@y', responseStatus: 'declined' }, { email: 'sala@r', resource: true }] },
         { id: 'e2', status: 'cancelled', start: { dateTime: '2026-11-27T20:00:00Z' }, end: { dateTime: '2026-11-27T21:00:00Z' } },
       ] })) as unknown as typeof fetch
     const events = await googleEvents(async () => 'tk', 0, 1, fetcher)
     expect(events).toHaveLength(1)
-    expect(events[0]).toMatchObject({ title: 'Apresentação do cardápio', calendarName: 'Pessoal', meetUrl: 'https://meet.google.com/abc', attendees: [{ name: 'Marina', email: 'marina@trigobom.com.br' }] })
+    expect(events[0]).toMatchObject({ title: 'Apresentação do cardápio', calendarName: 'Pessoal', meetUrl: 'https://meet.google.com/abc', attendees: [{ name: 'Marina', email: 'marina@estudionorte.com.br' }] })
   })
 })

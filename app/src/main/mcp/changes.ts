@@ -41,7 +41,7 @@ export const changeTools: Tool[] = [
     { id, markdown: { type: 'string' } }, ['id', 'markdown'], true),
   tool('rewrite_summary', "Has Goma write a meeting's summary again from its transcript and notes, like its Write again button, optionally with an instruction (\"shorter\", \"focus on decisions\"). It replaces the summary there is, and takes a while: get_meeting shows it once done.",
     { id, instruction: { type: 'string', description: `At most ${REWRITE_NOTE_MAX} characters` } }, ['id'], true),
-  tool('start_recording', "Starts taking notes of a call now: Goma records the microphone and the call's sound on this computer and transcribes it. Optional title, or event_id (from upcoming_meetings) to take notes for that calendar event. Only one recording at a time. The person should have asked for it: everyone in the call should know they are recorded.",
+  tool('start_recording', "Starts taking notes of a call now: Goma records the microphone and the call's sound on this computer and transcribes it. Optional title, or event_id (from upcoming_meetings) to take notes for that calendar event. Only one recording at a time. Goma first asks the person to allow it (they have 30 seconds); if they refuse or don't answer, nothing is recorded. The person should have asked for it: everyone in the call should know they are recorded.",
     { title: { type: 'string', description: 'At most 200 characters' }, event_id: { type: 'string' } }),
   tool('pause_recording', 'Pauses the recording (id: the meeting recording now, the one recording when left out).', { id }),
   tool('resume_recording', 'Carries on a paused recording.', { id }),
@@ -182,6 +182,13 @@ export function changeHandlers({ d, meetingOf, folderOf, summary, log }: Ctx): R
       const eventId = str(a, 'event_id', { max: 1024 })
       const cur = d.app.recording()
       if (cur) throw new Refusal(`Goma is already recording ${JSON.stringify(cur.title)} (${cur.id}). Stop it first (stop_recording).`)
+      // the person allows it in Goma first: an AI app never starts a recording on its own
+      if (!(await d.app.confirmRecording())) {
+        log('start_recording refused by the person')
+        throw new Refusal('The person did not allow the recording in Goma (they refused, or did not answer within 30 seconds). Goma is not recording. Ask them before trying again.')
+      }
+      const again = d.app.recording()
+      if (again) throw new Refusal(`Goma is already recording ${JSON.stringify(again.title)} (${again.id}). Stop it first (stop_recording).`)
       const r = await d.app.startRecording({ ...(title ? { title } : {}), ...(eventId ? { eventId } : {}) })
       if ('error' in r) throw new Refusal(r.error === 'gone' ? 'That event is not coming up on the calendar any more. upcoming_meetings gives the events.' : "Goma couldn't start recording. Try again.")
       log(`start_recording made ${r.id}`)

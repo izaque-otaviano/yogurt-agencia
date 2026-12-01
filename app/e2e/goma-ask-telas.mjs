@@ -9,7 +9,7 @@ import { join } from 'node:path'
 
 const out = process.argv[2] ?? join(tmpdir(), 'agencia-telas'); mkdirSync(out, { recursive: true })
 const profile = mkdtempSync(join(tmpdir(), 'yg-telas-'))
-writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: process.env.THEME === 'dark' ? 'dark' : 'light', myName: 'Izaque', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true,
+writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: process.env.THEME === 'dark' ? 'dark' : 'light', myName: 'Ana', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true,
   myContext: 'Sou sócio de uma agência de design e marketing. Clientes: restaurantes e clínicas. Gosto de notas curtas com tarefas e prazos.' }))
 
 // the database is created by the app: launch once, close, seed, launch again
@@ -27,11 +27,11 @@ let { app, page } = await launch(); await app.close()
 
 const db = new DatabaseSync(join(profile, 'yogurt.db'), { timeout: 5000 })
 const people = [
-  [{ name: 'Marina Souza', email: 'marina@bistrolume.com.br' }, { name: 'Carlos Lima', email: 'carlos@bistrolume.com.br' }],
-  [{ name: 'Dra. Paula Lima', email: 'paula@clinicavita.com.br' }],
-  [{ name: 'Marina Souza', email: 'marina@bistrolume.com.br' }, { name: 'Rafa Dias', email: 'rafa.dias@gmail.com' }],
+  [{ name: 'Marina Souza', email: 'marina@estudionorte.com.br' }, { name: 'Carlos Lima', email: 'carlos@estudionorte.com.br' }],
+  [{ name: 'Dra. Paula Lima', email: 'paula@atelieriris.com.br' }],
+  [{ name: 'Marina Souza', email: 'marina@estudionorte.com.br' }, { name: 'Rafa Dias', email: 'rafa.dias@gmail.com' }],
 ]
-const titles = ['Revisão da home — Bistrô Lume', 'Kickoff site Clínica Vita', 'Ajustes do cardápio digital']
+const titles = ['Revisão da home — Estúdio Norte', 'Kickoff site Ateliê Íris', 'Ajustes do cardápio digital']
 const ids = titles.map((title, i) => {
   const id = randomUUID(), at = Date.now() - (i + 1) * 86400_000
   db.prepare("INSERT INTO meetings (id,title,started_at,ended_at,attendees,state,starred) VALUES (?,?,?,?,?,'done',?)").run(id, title, at, at + 45 * 60_000, JSON.stringify(people[i]), i === 0 ? 1 : 0)

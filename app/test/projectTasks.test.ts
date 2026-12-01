@@ -31,7 +31,7 @@ it('keeps task sources within their project and preserves the linked time and st
   const design = store.createFolder('Design'), sales = store.createFolder('Sales')
   const meetingId = makeMeeting(store, design.id, 'Layout review', 10_000)
   store.addSegments([{ meetingId, track: 'me', startMs: 1200, endMs: 2500, speaker: null, text: 'Trocar o banner na sexta.' }])
-  const input = { meetingId, atMs: 1200, title: 'Trocar o banner', owner: 'Izaque', due: '2026-12-04' }
+  const input = { meetingId, atMs: 1200, title: 'Trocar o banner', owner: 'Ana', due: '2026-12-04' }
   expect(store.saveProjectTask(sales.id, input)).toBe(false)
   expect(store.saveProjectTask(design.id, { ...input, atMs: 1900 })).toBe(false)
   expect(store.saveProjectTask(design.id, input)).toBe(true)
@@ -42,7 +42,7 @@ it('keeps task sources within their project and preserves the linked time and st
   const reopened = openStore(path)
   open.push(reopened)
   expect(reopened.projectTasks(design.id)).toMatchObject([{
-    title: 'Trocar o banner da home', owner: 'Izaque', due: '2026-12-04', status: 'waiting',
+    title: 'Trocar o banner da home', owner: 'Ana', due: '2026-12-04', status: 'waiting',
     source: { meetingId, atMs: 1200, title: 'Layout review' },
   }])
   expect(reopened.projectTasks(sales.id)).toEqual([])
@@ -98,10 +98,10 @@ it('lists tasks across projects with their current project names and evidence, u
   const snapshot = store.addSnapshot(meetingId, 35, 'Figma', Uint8Array.of(1, 2))
   store.saveProjectTask(client.id, { title: 'Ajustar banner', owner: '', due: '2026-11-27', meetingId, atMs: null, snapshotId: snapshot.id })
   store.saveProjectTask(other.id, { title: 'Enviar fotos', owner: '', due: '', meetingId: null, atMs: null })
-  store.renameFolder(client.id, 'Morifarma')
+  store.renameFolder(client.id, 'Padaria Aurora')
   const all = store.projectTasks()
   expect(all).toMatchObject([
-    { folderId: client.id, folderName: 'Morifarma', source: { meetingId, atMs: 35 }, snapshot },
+    { folderId: client.id, folderName: 'Padaria Aurora', source: { meetingId, atMs: 35 }, snapshot },
     { folderId: other.id, folderName: 'Loja', title: 'Enviar fotos' },
   ])
   expect(store.setProjectTaskStatus(client.id, all[0].id, 'done')).toBe(true)
