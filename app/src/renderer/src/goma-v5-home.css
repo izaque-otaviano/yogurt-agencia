@@ -1,0 +1,224 @@
+/*
+ * Goma 0.5, front "Início + shell" (docs/design/goma-v5.md). Loaded after goma-v5.css.
+ * Início is the day line: one vertical tape for today (recorded meetings, the "agora" marker, what is still to come), then the
+ * earlier days as a compact history of rows with a fine divider. Same grammar as the meeting's tape: a thin track, rounded
+ * pieces, the marker in --fita-agora. The shell around it gets fewer boxes: border or background, never both.
+ * Classes of this file: .day-* (the line), .line-* (inside a meeting row), .home-title, .home-day-*.
+ */
+.native-home {
+  --line-time: 44px;      /* the hour, right aligned, tabular */
+  --line-rail: 16px;      /* the tape's column */
+  --line-gap: 12px;
+  --line-seg: 6px;        /* the width of a piece of tape */
+  --line-divider: color-mix(in srgb, var(--md-sys-color-outline-variant) 55%, transparent);
+  --line-quiet: var(--md-sys-color-on-surface-variant);
+}
+
+/* ---- Page: title, the day's sentence ---- */
+.native-home > .native-library { padding-top: 36px; padding-inline: clamp(20px, 4cqw, 48px); }
+.native-home > .native-library > * { --meeting-list-max-width: 860px; }
+.native-home > .native-library > .library-page-heading { height: auto; min-height: 0; align-items: flex-start; flex-wrap: nowrap; gap: 16px; margin-bottom: 24px; }
+.home-title { min-width: 0; display: grid; gap: 4px; }
+.native-home .library-page-heading h1 { margin: 0; font: 700 30px/38px var(--font-title); letter-spacing: -.02em; color: var(--md-sys-color-on-surface); }
+.home-day-summary { margin: 0; display: flex; flex-wrap: wrap; column-gap: 8px; font: 400 14px/20px var(--font-ui); color: var(--line-quiet); }
+.home-day-date { color: var(--md-sys-color-on-surface); font-weight: 600; }
+.home-day-date::first-letter { text-transform: uppercase; }
+.native-home .home-search { flex: none; height: 32px; padding-inline: 12px; border-radius: 999px; font-size: 13px; }
+
+/* ---- Day groups: a heading in normal case, its date beside it ---- */
+.native-home .native-meeting-day { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 8px; margin-top: 24px; }
+.native-home .native-meeting-day > ul { grid-column: 1 / -1; position: relative; min-width: 0; }
+.native-home .native-meeting-day > h2 { margin: 0 0 4px; font: 600 14px/20px var(--font-ui); letter-spacing: 0; color: var(--md-sys-color-on-surface); }
+.native-home .native-meeting-day > h2::first-letter { text-transform: uppercase; }
+.native-home .day-date { font: 400 13px/20px var(--font-ui); color: var(--line-quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.native-home .native-meeting-day.day-line { margin-top: 0; }
+.native-home .day-line > h2 { margin-bottom: 8px; font-size: 16px; line-height: 24px; }
+
+/* ---- Rows that lead with their time (the whole of Início) ---- */
+.native-home .native-meeting-row { border-radius: 8px; }
+.native-home .native-meeting-link { min-height: 44px; padding-block: 6px; }
+.native-home .meeting-content { gap: var(--line-gap); }
+.line-time, .day-time {
+  flex: none; width: var(--line-time); text-align: end; font: 500 13px/20px var(--font-ui); font-variant-numeric: tabular-nums;
+  color: var(--line-quiet); white-space: nowrap;
+}
+/* the avatar tile gives way to the tape's column: a small stub in the history, the check of a selected row */
+.native-home .meeting-identity { width: var(--line-rail); height: 20px; border: 0; border-radius: 0; background: transparent; font-size: 0; color: var(--md-sys-color-on-primary); position: relative; }
+.native-home .meeting-identity > :is(.meeting-faces, svg) { display: none; }
+.native-home .meeting-identity:is(.recording, :has(> [data-testid=meeting-selected])) > svg { display: block; position: relative; z-index: 1; width: 16px; height: 16px; padding: 3px; border-radius: 999px; background: var(--md-sys-color-primary); }
+.native-home .meeting-identity.recording > svg { background: var(--fita-agora); }
+.native-home .meeting-identity::before { content: ""; position: absolute; inset-inline-start: calc((var(--line-rail) - var(--line-seg)) / 2); top: 7px; width: var(--line-seg); height: var(--line-seg); border-radius: 999px; background: var(--md-sys-color-outline-variant); }
+.native-home .meeting-identity:is(.recording, :has(> [data-testid=meeting-selected]))::before { content: none; }
+.native-home .meeting-description { flex: 1 1 auto; }
+.native-home .meeting-description strong { font-size: 14px; line-height: 20px; font-weight: 500; letter-spacing: 0; color: var(--md-sys-color-on-surface); }
+.native-home .meeting-description > span { margin-top: 0; font-size: 12.5px; line-height: 18px; color: var(--line-quiet); }
+.native-home .meeting-meta { flex-direction: row; align-items: center; gap: 8px; min-width: 0; font-size: 12px; line-height: 16px; color: var(--line-quiet); }
+.native-home .meeting-meta > time { display: none; }  /* the row leads with its time */
+.native-home .meeting-meta small { font-size: 12px; line-height: 16px; white-space: nowrap; }
+.native-home .meeting-live { font-size: 12px; font-weight: 600; color: var(--fita-agora); }
+.native-home .meeting-folder-pill { border-radius: 999px; }
+
+/* history: one line when there is room, a fine divider between rows, no boxes */
+.native-home .native-meeting-day:not(.day-line) .native-meeting-row + .native-meeting-row::after {
+  content: ""; position: absolute; inset-inline: calc(8px + var(--line-time) + var(--line-gap) * 2 + var(--line-rail)) 8px; top: 0; height: 1px; background: var(--line-divider); pointer-events: none;
+}
+.native-home .native-meeting-row:is(:hover, [data-selected=true], [data-focus-ring], :has([data-focus-ring]))::after,
+.native-home .native-meeting-row:is(:hover, [data-selected=true], [data-focus-ring], :has([data-focus-ring])) + .native-meeting-row::after { opacity: 0; }
+@container meeting-library (min-width: 640px) {
+  .native-home .native-meeting-day:not(.day-line) .meeting-description { display: flex; align-items: baseline; gap: 12px; }
+  .native-home .native-meeting-day:not(.day-line) .meeting-description strong { flex: 0 1 auto; min-width: 0; }
+  .native-home .native-meeting-day:not(.day-line) .meeting-description > span { flex: 1 1 0; min-width: 0; }
+}
+
+/* ---- The day line ---- */
+.day-line > ul::before {  /* the track */
+  content: ""; position: absolute; z-index: 0; inset-block: 10px; inset-inline-start: calc(var(--line-time) + var(--line-gap) + var(--line-rail) / 2 - 1px);
+  width: 2px; border-radius: 2px; background: var(--fita-trilho); pointer-events: none;
+}
+.day-line .native-meeting-row { border-radius: 12px; }
+.day-line .native-meeting-link { min-height: 52px; padding-block: 10px; align-items: start; }
+.day-line .meeting-content { align-items: stretch; }
+.day-line .meeting-description strong { font-weight: 600; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.day-line .meeting-identity { height: auto; align-self: stretch; }
+/* a recorded meeting is a piece of tape: it starts at its hour and runs as long as the meeting did, within its row */
+.day-line .meeting-identity::before, .day-seg {
+  content: ""; position: absolute; inset-inline-start: calc((var(--line-rail) - var(--line-seg)) / 2); top: 3px; width: var(--line-seg);
+  height: max(14px, calc((100% - 6px) * var(--len, 1))); border-radius: 999px; background: var(--voz-eu);
+}
+.day-line .meeting-identity:is(.recording, :has(> [data-testid=meeting-selected]))::before { content: ""; opacity: .28; }
+.day-line .meeting-identity > svg { position: absolute; top: 2px; inset-inline-start: 0; }
+.day-line .native-meeting-card[data-state=recording] .meeting-identity::before { background: var(--fita-agora); opacity: 1; }
+.day-line .native-meeting-card[data-state=prepared] .meeting-identity::before { background: var(--md-sys-color-surface-container-lowest); box-shadow: inset 0 0 0 1.5px var(--md-sys-color-outline); }
+.day-line .meeting-meta, .day-line .meeting-folders { align-self: start; margin-top: 12px; }
+.day-line .native-meeting-card > .row-swap-actions { align-self: start; margin-top: 6px; }
+.day-line .meeting-meta { flex-wrap: wrap; justify-content: flex-end; }
+/* who was there and what it left to do, then what came out of it */
+.line-people { display: flex !important; align-items: baseline; gap: 12px; }
+.line-people > [data-testid=past-note-attendees] { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.line-tasks { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--md-sys-color-primary); white-space: nowrap; }
+.line-tasks svg { flex: none; translate: 0 2px; }
+.native-home .meeting-description > .line-outcome {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; max-width: 640px; margin-top: 4px;
+  font-size: 13px; line-height: 19px; color: var(--written, var(--md-sys-color-on-surface));
+}
+
+/* "agora" */
+.day-now, .day-event, .day-note, .day-break {
+  position: relative; display: grid; grid-template-columns: var(--line-time) var(--line-rail) minmax(0, 1fr) auto; column-gap: var(--line-gap); align-items: start;
+  margin-inline: -8px; padding-inline: 8px;
+}
+.day-rail { position: relative; align-self: stretch; min-height: 20px; }
+.day-now { align-items: center; padding-block: 6px; }
+.day-now .day-time { color: var(--fita-agora); font-weight: 700; }
+.day-now-dot { position: absolute; top: 50%; inset-inline-start: 50%; width: 10px; height: 10px; translate: -50% -50%; border-radius: 999px; background: var(--fita-agora); box-shadow: 0 0 0 3px var(--md-sys-color-surface-container-lowest); }
+:dir(rtl) .day-now-dot { translate: 50% -50%; }
+.day-now-label { grid-column: 3 / -1; display: flex; align-items: center; gap: 12px; font: 700 12px/20px var(--font-ui); color: var(--fita-agora); }
+.day-now-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(to right, color-mix(in srgb, var(--fita-agora) 45%, transparent), transparent); }
+:dir(rtl) .day-now-label::after { background: linear-gradient(to left, color-mix(in srgb, var(--fita-agora) 45%, transparent), transparent); }
+.day-now[data-recording=true] .day-now-dot { animation: day-now-pulse 1.6s ease-in-out infinite; }
+@keyframes day-now-pulse { 50% { box-shadow: 0 0 0 3px var(--md-sys-color-surface-container-lowest), 0 0 0 7px color-mix(in srgb, var(--fita-agora) 22%, transparent); } }
+
+/* what is still to come: the tape not yet recorded is an outline */
+.day-event { padding-block: 10px; border-radius: 12px; }
+.day-event .day-seg { background: var(--md-sys-color-surface-container-lowest); box-shadow: inset 0 0 0 1.5px var(--md-sys-color-outline); }
+.day-event[data-first=true] .day-seg { box-shadow: inset 0 0 0 1.5px var(--md-sys-color-primary); }
+.day-event:is([data-live=true], [data-recording=true]) .day-seg { background: var(--fita-agora); box-shadow: none; }
+.day-event-body { min-width: 0; display: grid; gap: 2px; }
+.day-event-title { margin: 0; font: 600 14px/20px var(--font-ui); color: var(--md-sys-color-on-surface); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.day-event-meta { margin: 0; display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; font: 400 12.5px/18px var(--font-ui); color: var(--line-quiet); }
+.day-event-people { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-faces { display: inline-flex; flex: none; }
+.day-faces img { width: 20px; height: 20px; border-radius: 999px; background: var(--md-sys-color-surface-container-high); box-shadow: 0 0 0 1.5px var(--md-sys-color-surface-container-lowest); }
+.day-faces img + img { margin-inline-start: -6px; }
+.day-badge { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font: 600 12px/1 var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day-badge.live { background: color-mix(in srgb, var(--fita-agora) 14%, transparent); color: var(--fita-agora); }
+.day-event-actions { display: flex; align-items: center; gap: 4px; align-self: start; }
+.day-event-actions:empty { display: none; }
+.day-event-actions .shell-btn { height: 32px; }
+.day-event-actions .shell-btn.primary { padding-inline: 14px 16px; }
+/* the others keep "Gravar" a click away without a second filled button in sight */
+.day-event-record.quiet { color: var(--line-quiet); opacity: 0; }
+.day-event:is(:hover, :focus-within) .day-event-record.quiet, .day-event-record.quiet:focus-visible { opacity: 1; }
+@media (hover: none) { .day-event-record.quiet { opacity: 1; } }
+/* the first one is the object of the page: the only card on it (background, no border) */
+.day-event[data-first=true] { margin-block: 4px; padding-block: 14px; background: var(--md-sys-color-surface-container-low); }
+.day-event[data-first=true] .day-event-title { font-size: 16px; line-height: 22px; }
+.day-event[data-first=true] .day-time { color: var(--md-sys-color-on-surface); font-weight: 700; line-height: 22px; }
+
+/* a calendar state, or "nothing more today": one quiet line on the tape */
+.day-note { align-items: center; padding-block: 8px; }
+.day-note-icon { position: absolute; top: 50%; inset-inline-start: 50%; translate: -50% -50%; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; background: var(--md-sys-color-surface-container-lowest); color: var(--line-quiet); }
+:dir(rtl) .day-note-icon { translate: 50% -50%; }
+.day-note-text { margin: 0; min-width: 0; font: 400 13px/19px var(--font-ui); color: var(--line-quiet); }
+.day-note[data-tone=warn] .day-note-icon { color: var(--md-sys-color-on-warning-container, #6E4500); }
+.day-note[data-tone=error] .day-note-icon, .day-note[data-tone=error] .day-note-text { color: var(--md-sys-color-error); }
+.day-note .shell-btn { height: 30px; }
+.day-break { align-items: center; padding-block: 14px 2px; }
+.day-break-label { grid-column: 3 / -1; display: flex; align-items: baseline; gap: 8px; min-width: 0; font: 600 14px/20px var(--font-ui); color: var(--md-sys-color-on-surface); }
+.day-skeleton .day-seg { background: var(--fita-trilho); box-shadow: none; height: 26px; }
+.day-skeleton .day-event-body { gap: 8px; padding-block: 3px; }
+
+/* narrow: the actions go under the text, nothing is cut */
+@container meeting-library (max-width: 560px) {
+  .native-home { --line-time: 38px; --line-gap: 10px; }
+  .day-event, .day-note { grid-template-columns: var(--line-time) var(--line-rail) minmax(0, 1fr); }
+  .day-event-actions, .day-note .shell-btn { grid-column: 3; justify-self: start; margin-top: 8px; }
+  .day-event-record.quiet { opacity: 1; }
+  .native-home .library-page-heading h1 { font-size: 22px; line-height: 28px; }
+  .native-home .day-date { display: none; }
+  .native-home .day-break-label .day-date { display: none; }
+  .day-line .meeting-meta:has(.processing-chip) small { display: none; }
+}
+
+/* the selection bar takes the foot of the page while rows are selected */
+.native-library:has([data-selecting=true]) .home-ask-dock { visibility: hidden; }
+
+/* ---- First day and read errors ---- */
+.native-home .library-empty { flex: none; margin-top: 32px; padding-block: 24px 40px; }
+.native-home .library-empty .empty-tile { width: 48px; height: 48px; border-radius: 12px; background: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-primary); }
+.native-home .library-empty h2 { font: 600 16px/22px var(--font-ui); letter-spacing: 0; }
+.native-home .library-empty p { font: 400 13px/19px var(--font-ui); color: var(--line-quiet); }
+
+/* ---- The field at the foot: one family with the note's dock (surface, hairline, elevation 2, pill) ---- */
+.home-ask-dock { padding: 32px 0 20px; margin-top: 24px; background: linear-gradient(to bottom, transparent, var(--md-sys-color-surface-container-lowest) 58%); }
+.home-ask {
+  width: min(100%, 620px); height: 52px; padding: 0 10px 0 20px; gap: 12px; border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-extra-large);
+  background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2); color: var(--line-quiet); font: 400 14px/1 var(--font-ui);
+}
+.home-ask:hover { border-color: color-mix(in srgb, var(--md-sys-color-primary) 45%, var(--md-sys-color-outline-variant)); }
+.home-ask > svg { color: var(--line-quiet); }
+.home-ask kbd { padding: 2px 6px; border-radius: 6px; background: transparent; color: var(--line-quiet); font: 500 12px/16px var(--font-ui); }
+.home-ask-send { width: 36px; height: 36px; background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); }
+.home-ask:hover .home-ask-send { background: color-mix(in srgb, var(--md-sys-color-primary) 90%, var(--md-sys-color-on-surface)); }
+@media (prefers-color-scheme: dark) { .home-ask { background: var(--md-sys-color-surface-container-high); } }
+
+/* ---- Shell: a calmer sidebar and top bar ---- */
+/* search: a filled field, no outline on top of it */
+.workspace-sidebar-body .workspace-search { height: 32px; margin-bottom: 12px; padding-inline: 10px 8px; border: 0; border-radius: 8px; background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); font-weight: 400; }
+.workspace-sidebar-body .workspace-search:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, transparent); }
+.workspace-search kbd { padding: 0 4px; background: transparent; font: 500 11px/16px var(--font-ui); }
+.workspace-sidebar-body > nav { display: grid; gap: 2px; }
+.workspace-sidebar-body .workspace-nav { height: 32px; gap: 10px; border-radius: 8px; font-weight: 500; }
+.workspace-sidebar-body .workspace-nav[aria-current=page] { background: color-mix(in srgb, var(--md-sys-color-primary) 12%, transparent); color: var(--md-sys-color-on-surface); font-weight: 600; }
+.workspace-sidebar-body > nav:first-of-type + .workspace-folders { margin-block-start: 24px; }
+.workspace-folder-header h2 { font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.workspace-folder-list .workspace-nav { height: 30px; }
+/* the footer: no rule, no card; the AI in use is a quiet pair of lines */
+.workspace-sidebar-footer { border-top: 0; margin-top: 0; padding-top: 8px; gap: 2px; }
+.ai-status { margin-bottom: 0; padding: 8px 11px; border-radius: 8px; background: transparent; }
+.ai-status:hover { background: var(--row-hover); }
+.ai-status-missing { background: var(--accent-soft); }
+/* top bar: the page's own title says where you are; the bar keeps a hairline only once the page scrolls under it */
+.workspace-window-bar { border-bottom-color: transparent; }
+.workspace-content:has(> .native-home) .workspace-toolbar { border-bottom-color: transparent; }
+.workspace-toolbar .workspace-history { gap: 2px; }
+.workspace-breadcrumb [data-testid=workspace-heading] { font-weight: 500; color: var(--line-quiet, var(--muted)); }
+.native-home .native-agenda { background: transparent; }
+
+/* ---- Search palette: same radii and quieter rows ---- */
+.search-panel { border-radius: 20px; }
+.search-row { border-radius: 8px; }
+.command-section { font-size: 12px; font-weight: 600; letter-spacing: 0; }
+.search-footer { background: transparent; }
+
+@media (prefers-reduced-motion: reduce) { .day-now[data-recording=true] .day-now-dot { animation: none; } }
