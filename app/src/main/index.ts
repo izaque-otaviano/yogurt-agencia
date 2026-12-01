@@ -56,7 +56,9 @@ import { createAccount, googleClient } from './cloud/account'
 import { createSync, type SyncPrefs } from './cloud/sync'
 import { createKeyStore } from './cloudAi/keys'
 import { resolve as resolveAi } from './cloudAi/providers'
-import { cloudTranscribe } from './cloudAi/cloudTranscribe'
+import { cloudTranscribe, pieceSamples } from './cloudAi/cloudTranscribe'
+import { createProcessing } from './processing'
+import { reasonOf } from '../shared/processingStatus'
 import { createXaiBudget } from './cloudAi/budget'
 import { chooseNotesModel } from './cloudAi/cloudNotes'
 import { hookAiSettings } from './cloudAi/ipc'
@@ -885,7 +887,27 @@ app.whenReady().then(() => {
   })
   // Goma: "Meu contexto", read fresh for every summary and question
   const aboutMe = () => cleanMyContext(loadSettings(settingsFile).myContext)
+  // Goma: one processing status per meeting (recording → audio → transcript → summary → ready, or failed and why)
+  const processing = createProcessing({
+    send: status => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('processing:changed', status) },
+    notesModelMissing: () => !notesReady(),
+  })
+  ipcMain.handle('processing:get', (_e, id: unknown) => (isId(id) ? processing.get(id) : null))
+  ipcMain.handle('processing:all', () => processing.all())
+  setup.onNotesModel(() => processing.notesModelChanged())
+  onMeetingStart(m => processing.apply(m.id, { type: 'recording' }))
+  // after a recording: the live transcript is finished first (the audio is "prepared"), then the summary
+  onMeetingStopSaved(m => {
+    processing.apply(m.id, { type: 'preparing' })
+    void transcriptFinished(m.id).catch(() => {}).then(() => {
+      // a saved-recording transcription (the cloud's, or one in line) reports for itself
+      const x = store.meeting(m.id)
+      if (savedTranscriptions.owns(m.id) || transcriptionBusy(x?.transcriptionState) || (cloudTranscription() && x?.transcriptionPending)) return
+      processing.transcriptSettled(m.id)
+    })
+  })
   const notes = hookNotes({
+    failedWith: (id, e) => processing.apply(id, { type: 'failed', stage: 'summary', reason: reasonOf(e) }),
     summarized: id => { folderSuggestions.schedule(id); taskSuggestions.schedule(id); if (aiSettings(loadSettings(settingsFile).ai).transcription.kind !== 'xai') void removeRecording(id, true) },
     // Windows and Linux: a note waiting while the model loads says so (a Mac shows what it always did)
     showLoading: platform !== 'darwin',
@@ -895,7 +917,7 @@ app.whenReady().then(() => {
     waitsForTranscript: id => cloudTranscription() && !!store.meeting(id)?.transcriptionPending,
     store, queue, model, language: meetingLanguage, onStop: onMeetingStopSaved, named: (id) => callNames.finished(id), earlier: (id) => readAhead.parts(id), me,
     transcribed: async (id) => { await recordingFinished(id); logAudio(id); await transcriptFinished(id) },
-    send: (v) => win?.webContents.send('notes:changed', v),
+    send: (v) => { win?.webContents.send('notes:changed', v); processing.note(v) },
     // the notes are written: the meeting goes into the library for chat across meetings
     changed: () => { win?.webContents.send('meetings:changed'); void indexer.schedule() },
   })
@@ -915,14 +937,35 @@ app.whenReady().then(() => {
       if(!Object.keys(tracks).length){console.warn(`no saved audio for ${id} in ${meetingDir(id)}`);for(const w of BrowserWindow.getAllWindows())w.webContents.send('ai:error',{task:'transcription',kind:'no-audio',meetingId:id})}
       return tracks
     },
+    observe: (id, e) => {
+      processing.apply(id, e)
+      // a transcript stopped by the person: notes that waited for it stop too, rather than wait for ever
+      if (e.type === 'clear' && store.meeting(id)?.transcriptionState === 'stopped') notes.transcriptionStopped(id)
+    },
     transcribe: async (id,tracks,options) => {
       const ai = aiFor('transcription')
-      if (ai.kind === 'local') return transcribeRecorded(id,tracks,undefined,options)
+      // the processing status: how much audio there is to hear, and how far along it is (the queue itself is unchanged)
+      const m = store.meeting(id), duration = m?.durationMs ?? (m?.endedAt && m.startedAt ? m.endedAt - m.startedAt : 0)
+      const present = Object.keys(tracks) as Array<'me'|'them'>
+      if (ai.kind === 'local') {
+        // the local engine says where it is in the recording (both tracks are read side by side)
+        const from = present.length ? Math.min(...present.map(t => options?.fromMs?.[t] ?? 0)) : 0
+        processing.apply(id, { type: 'transcribing', engine: { kind: 'local' }, totalMs: duration || null, fromMs: from })
+        let at = 0
+        return transcribeRecorded(id,tracks,undefined,{...options,progress:ms=>{options?.progress?.(ms);if(ms>at){at=ms;processing.apply(id,{type:'transcribe-progress',doneMs:ms})}}})
+      }
+      // the cloud: one track after the other, piece by piece
+      const left = present.map(t => Math.max(0, duration - (options?.fromMs?.[t] ?? 0)))
+      const pieceMs = ai.kind === 'cloud' ? pieceSamples(ai.maxUploadBytes) / 16 : 0
+      processing.apply(id, { type: 'transcribing', engine: { kind: 'cloud', name: ai.kind === 'cloud' ? ai.endpoint.name : ai.providerName },
+        totalMs: duration ? left.reduce((a, b) => a + b, 0) : null, pieces: duration && pieceMs ? left.reduce((n, ms) => n + Math.max(ms ? 1 : 0, Math.ceil(ms / pieceMs)), 0) : null })
+      let piecesDone = 0
+      const progress = (ms: number) => { options?.progress?.(ms); processing.apply(id, { type: 'transcribe-progress', doneMs: ms, piecesDone: ++piecesDone }) }
       // the cloud: the saved recording, in pieces under the provider's limit; each piece's lines saved as it comes back
       try {
         if (ai.kind === 'no-key') throw new AiError('invalid-key', null, `no key for ${ai.providerName}`)
         return await cloudTranscribe(id, tracks, options?.fromMs ?? {}, {
-          provider: ai, budget: xaiBudget, signal: options?.signal, progress: options?.progress,
+          provider: ai, budget: xaiBudget, signal: options?.signal, progress,
           language: options?.language ?? whisperLanguage(spokenSetting(loadSettings(settingsFile))),
           save: lines => { if (options?.save) options.save(lines); else { store.addSegments(lines); win?.webContents.send('meetings:changed') } },
           saved: () => (options?.save ? store.transcriptionDraft(id) : store.segments(id, { hidden: true })),

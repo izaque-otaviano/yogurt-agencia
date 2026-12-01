@@ -1,7 +1,7 @@
 import { ProgressBar } from '../components/ProgressBar'
 import { InlineError, ReadError } from '../components/InlineError'
 import { TranscriptionControl, transcriptionNotice } from '../components/Transcription'
-import { transcriptionBusy, transcriptionLabel } from '../../../shared/transcription'
+import { transcriptionBusy } from '../../../shared/transcription'
 import { citationTargetIndex } from '../../../shared/citations'
 import { NoteReadingPane } from '../components/NoteReadingPane'
 import type { LibrarySource } from '../../../shared/types'
@@ -54,6 +54,9 @@ import { RecordingHint } from '../components/RecordingHint'
 import { FolderChip, FolderPicker, type FolderSuggestion } from '../components/FolderPicker'
 import { FolderName } from '../components/FolderDialogs'
 import { Swap, SwapText } from '../components/Swap'
+import { ProcessingCard } from '../components/ProcessingStatus'
+import { useProcessing } from '../useProcessing'
+import { fallbackStatus, type FailureAction } from '../../../shared/processingStatus'
 
 const RECORDING_CONTROL_TREATMENT: 'neutral-icons' | 'accent-icons' | 'word' = 'neutral-icons'
 
@@ -135,6 +138,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const [viewState, setView] = useState<'mine' | 'enhanced'>(() => readingViews.get(id)?.view ?? 'mine')
   const [finishRequested, requestFinish] = useState(false)
   const reducedMotion = useReducedMotion()
+  const liveProcessing = useProcessing(id)
   const summaryState = useSummaryPresentation(notes, reducedMotion)
   const hasEnhanced = m?.id === id && m.state !== 'prepared' && m.state !== 'recording' && !!notes && notes.status !== 'idle'
   const finishing = stopRequested && !hasEnhanced
@@ -384,6 +388,17 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   }
   const hasSummary = !!notes.enhanced?.trim()
   const transcribing=transcriptionBusy(m.transcriptionState)
+  // Goma: one status for the whole way from the recording to the summary (live from the main process; else what the saved meeting tells)
+  const processingStatus = liveProcessing ?? fallbackStatus(id, { transcriptionState: m.transcriptionState, notes: notes.status, part: notes.part })
+  const showProcessing = !!processingStatus && !trashed && !recording && processingStatus.stage !== 'done' && processingStatus.stage !== 'recording'
+    // a stopped summary already says so in its pane, with its own button
+    && !(processingStatus.stage === 'failed' && processingStatus.failure?.stage === 'summary' && notes.status !== 'failed')
+  const processingAction = (a: FailureAction) => {
+    if (a === 'retry-transcription') void runTranscript()
+    else if (a === 'retry-summary') { pickPrimary('notes'); pick('enhanced'); void writeAgain() }
+    else if (a === 'open-ai-models') window.yogurt.nav.go('/settings/ai-models')
+    else setAudioCheckOpen(true)
+  }
   const runTranscript=async(again=false)=>{if(!await saveAll())return;try{const started=await window.yogurt.transcript.run(id,again);if(started)setPrimary('transcript')}catch{toasts.add({title:t("Goma couldn't transcribe this file.")})}}
   const transcriptReason=recording||m.stopSavePending?t('Available after recording'):transcribing?t('Transcribing…'):summarizing?t('Summarizing…'):!hasAudio?t('Audio is unavailable.'):undefined
   const generation = summaryAction({ hasSummary, hasContent: hasTranscript || !!notes.mine.trim(), recording, busy: summarizing, downloading: !!(setup?.notesDownloading || setup?.notesError), trashed })
@@ -443,10 +458,9 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               </div>
             )}
 
-          {(transcribing || summarizing || starting) && <div className="note-task-progress">
-            {transcribing && <ProgressBar label={transcriptionLabel(m.transcriptionState) ?? t('Transcribing…')} showLabel />}
-            {summarizing && <ProgressBar label={finishing ? t('Stopping…') : notes.status === 'waiting' ? t('Preparing…') : t('Writing the summary')} showLabel />}
-            {starting && <ProgressBar label={t('Preparing…')} showLabel />}
+          {showProcessing && <ProcessingCard status={processingStatus!} onAction={processingAction} />}
+          {(starting || (finishing && !showProcessing)) && <div className="note-task-progress">
+            <ProgressBar label={finishing ? t('Stopping…') : t('Preparing…')} showLabel />
           </div>}
           {!trashed && <MeetingSnapshots key={`snapshots-${id}`} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}
             capturing={recording && (window.yogurt.platform === 'darwin' || window.yogurt.fake)} canCapture={!m.paused && !finishing} />}

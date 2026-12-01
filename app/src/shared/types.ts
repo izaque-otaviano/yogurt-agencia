@@ -324,6 +324,12 @@ export type YogurtApi = {
     /** a cloud job stopped (no key, offline, limit…); the meeting keeps what it had */
     onError(cb: (e: { task: 'transcription' | 'summary'; kind: string; meetingId: string }) => void): () => void
   }
+  /** Goma: each meeting's processing status (recording → audio → transcript → summary → ready, or failed and why) */
+  processing?: {
+    get(id: string): Promise<import('./processingStatus').ProcessingStatus | null>
+    all(): Promise<import('./processingStatus').ProcessingStatus[]>
+    onChange(cb: (s: import('./processingStatus').ProcessingStatus | { meetingId: string; cleared: true }) => void): () => void
+  }
   /** Goma: the Google account behind Google Calendar and sync between computers */
   account: {
     status(): Promise<import('../main/cloud/account').AccountStatus>
