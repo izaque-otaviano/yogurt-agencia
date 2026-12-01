@@ -335,6 +335,13 @@ export type YogurtApi = {
     signOut(): Promise<boolean>
     onChange(cb: () => void): () => void
   }
+  /** Goma: sync between computers (Settings → Account): its state, "Sync now" and its two switches */
+  sync: {
+    status(): Promise<import('../main/cloud/sync').SyncStatus>
+    now(): Promise<import('../main/cloud/sync').SyncStatus>
+    set(p: Partial<import('../main/cloud/sync').SyncPrefs>): Promise<import('../main/cloud/sync').SyncStatus>
+    onChange(cb: (s: import('../main/cloud/sync').SyncStatus) => void): () => void
+  }
   calendar: {
     /** status: any calendar at all; systemStatus: the Mac's own calendars, apart from calendar links. link: a calendar link (removable) */
     list(): Promise<{ status: CalendarStatus; systemStatus?: CalendarStatus; calendars: (CalendarSource & { enabled: boolean; link?: boolean })[]; hideEventsWithoutCallLink: boolean

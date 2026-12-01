@@ -53,6 +53,7 @@ import { calendars, eventIds, matchesEvent, setCalendarSelection, setCalendarOwn
 import { createCalendarLinks } from './calendarLink'
 import { calendarEnabled, chooseCalendar } from './calendarChoice'
 import { createAccount, googleClient } from './cloud/account'
+import { createSync, type SyncPrefs } from './cloud/sync'
 import { createKeyStore } from './cloudAi/keys'
 import { resolve as resolveAi } from './cloudAi/providers'
 import { cloudTranscribe } from './cloudAi/cloudTranscribe'
@@ -1579,12 +1580,47 @@ app.whenReady().then(() => {
   ipcMain.handle('account:status', () => account.status())
   ipcMain.handle('account:sign-in', async () => {
     const got = await account.signIn()
-    if (got.ok) await calendarMoved()
+    if (got.ok) { await calendarMoved(); sync.soon() }
     return got
   })
-  ipcMain.handle('account:enter-key', async (_e, typed: unknown) => (typeof typed === 'string' && typed.length < 200 ? account.enterKey(typed) : { ok: false, error: 'length' }))
+  ipcMain.handle('account:enter-key', async (_e, typed: unknown) => {
+    const got = typeof typed === 'string' && typed.length < 200 ? await account.enterKey(typed) : { ok: false, error: 'length' } as const
+    if (got.ok) sync.soon()
+    return got
+  })
   ipcMain.handle('account:recovery-key', () => account.recoveryKey())
   ipcMain.handle('account:sign-out', async () => { await account.signOut(); await calendarMoved(); return true })
+  // Goma: sync between computers through the account's Drive folder, sealed with its data key (cloud/sync.ts).
+  // Its two switches live in sync.json (never a key or token there); it pauses by itself without the key here.
+  const syncPrefsFile = join(userDataDir(), 'sync.json')
+  const syncPrefs = {
+    get: (): SyncPrefs => {
+      try { const p = JSON.parse(readFileSync(syncPrefsFile, 'utf8')) as Partial<SyncPrefs>; return { enabled: p.enabled !== false, audio: p.audio !== false } } catch { return { enabled: true, audio: true } }
+    },
+    set: (p: SyncPrefs) => writeFileSync(syncPrefsFile, JSON.stringify({ enabled: !!p.enabled, audio: !!p.audio })),
+  }
+  const sync = createSync({
+    db: store.db,
+    account: () => { const s = account.status(); return s.status === 'signed-out' ? { status: 'signed-out' } : { status: s.status, email: s.email } },
+    drive: () => account.drive(), dataKey: () => account.dataKey(), meetingDir,
+    // never over the meeting recording, one being resumed or saved, or a note being typed in or written
+    busy: id => activeMeeting()?.id === id || resumingId === id || stopSavePending(id) || notes.syncBusy(id),
+    recording: () => !!activeMeeting() || !!resumingId,
+    prefs: syncPrefs,
+    changed: ({ meetings }) => { meetingsChanged(); foldersChanged(); for (const id of meetings) notes.refresh(id); void indexer.refresh() },
+    statusChanged: s => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('sync:changed', s) },
+  })
+  if (!isFake()) sync.start()
+  app.on('will-quit', () => sync.stop())
+  onMeetingStopSaved(() => sync.soon())
+  powerMonitor.on('resume', () => sync.soon())
+  ipcMain.handle('sync:status', () => sync.status())
+  ipcMain.handle('sync:now', async () => { sync.soon(); return sync.status() })
+  ipcMain.handle('sync:set', (_e, p: unknown) => {
+    const o = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>
+    sync.setPrefs({ ...(typeof o.enabled === 'boolean' ? { enabled: o.enabled } : {}), ...(typeof o.audio === 'boolean' ? { audio: o.audio } : {}) })
+    return sync.status()
+  })
   ipcMain.handle('calendar:connect', async () => {
     // a calendar link is pasted in Settings' calendars: the same form as the first run's
     if (calendarLinks && caps.calendarLink) { goTo('/settings/calendar'); return refreshCalendarStatus() }

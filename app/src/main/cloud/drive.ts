@@ -3,6 +3,8 @@
 type Fetch = typeof fetch
 const API = 'https://www.googleapis.com/drive/v3'
 const UPLOAD = 'https://www.googleapis.com/upload/drive/v3'
+/** Google's limit for one multipart upload */
+const MULTIPART_MAX = 5 * 1024 * 1024
 
 export type DriveFile = { id: string; name: string; size: number; modifiedTime: string }
 
@@ -39,13 +41,31 @@ export class Drive {
 
   /** Creates the file, or replaces its content when id is given */
   async upload(name: string, bytes: Uint8Array, id?: string): Promise<string> {
-    const boundary = `yogurt${Math.random().toString(36).slice(2)}`
+    return (await this.save(name, bytes, id)).id
+  }
+
+  /**
+   * upload, answering with the file's id and Drive's modifiedTime (sync remembers it to tell its own uploads apart).
+   * Up to 5 MB in one multipart request; bigger files (audio) in a resumable session, as Google asks.
+   */
+  async save(name: string, bytes: Uint8Array, id?: string): Promise<{ id: string; modifiedTime: string }> {
     const meta = JSON.stringify(id ? {} : { name, parents: ['appDataFolder'] })
+    const target = id ? `/files/${encodeURIComponent(id)}` : '/files'
+    const method = id ? 'PATCH' : 'POST'
+    if (bytes.length > MULTIPART_MAX) {
+      const start = await this.call(`${UPLOAD}${target}?uploadType=resumable&fields=id,modifiedTime`, { method,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'x-upload-content-type': 'application/octet-stream', 'x-upload-content-length': String(bytes.length) }, body: meta })
+      const session = start.headers.get('location')
+      // the session address Google gives back is on its own upload host; anything else is not followed
+      if (!session || !session.startsWith(`${UPLOAD}/`)) throw new Error('drive: no upload session')
+      const res = await this.call(session, { method: 'PUT', headers: { 'content-type': 'application/octet-stream' }, body: new Blob([new Uint8Array(bytes)]) })
+      return await res.json() as { id: string; modifiedTime: string }
+    }
+    const boundary = `yogurt${Math.random().toString(36).slice(2)}`
     const body = new Blob([`--${boundary}\r\ncontent-type: application/json; charset=utf-8\r\n\r\n${meta}\r\n--${boundary}\r\ncontent-type: application/octet-stream\r\n\r\n`,
       new Uint8Array(bytes), `\r\n--${boundary}--`])
-    const url = id ? `${UPLOAD}/files/${encodeURIComponent(id)}?uploadType=multipart&fields=id` : `${UPLOAD}/files?uploadType=multipart&fields=id`
-    const res = await this.call(url, { method: id ? 'PATCH' : 'POST', headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body })
-    return (await res.json() as { id: string }).id
+    const res = await this.call(`${UPLOAD}${target}?uploadType=multipart&fields=id,modifiedTime`, { method, headers: { 'content-type': `multipart/related; boundary=${boundary}` }, body })
+    return await res.json() as { id: string; modifiedTime: string }
   }
 
   async remove(id: string): Promise<void> {

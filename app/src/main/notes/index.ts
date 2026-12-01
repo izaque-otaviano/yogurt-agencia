@@ -88,7 +88,10 @@ export function hookNotes(p: {
   }
   const set = (id: string, status: NoteStatus, draft = '', part?: { part: number; of: number }, step?: 'loading') => { live.set(id, { status, draft, part, step }); p.send(view(id)) }
 
+  /** when the person last typed in each note: sync between computers leaves a note being written in alone */
+  const lastEdit = new Map<string, number>()
   const saveEdit = (id: string, side: NoteSide, md: string, revision?: number, extra?: Pick<NoteView, 'mineFrom'>): NoteSaveResult => {
+    lastEdit.set(id, Date.now())
     const sides = edits.get(id) ?? {}, previous = sides[side]
     const rev = revision ?? (previous?.revision ?? 0) + 1
     // A delayed request/acknowledgement cannot replace a newer edit.
@@ -360,6 +363,16 @@ export function hookNotes(p: {
       return 'restored'
     },
     versions: (id: string) => p.store.noteVersions(id),
+    /**
+     * Sync from another computer must not write over this note now: an edit not saved yet, typing in the last
+     * quietMs (the editor saves a moment after the keys), or a summary being written.
+     */
+    syncBusy(id: string, quietMs = 15_000): boolean {
+      const status = live.get(id)?.status
+      const pending = Object.values(edits.get(id) ?? {}).some(v => v?.text !== undefined)
+      return pending || status === 'waiting' || status === 'writing' || rewriting.has(id) || rewriteTimers.has(id) || resuming.has(id)
+        || Date.now() - (lastEdit.get(id) ?? 0) < quietMs
+    },
     setMine: (id: string, md: string, revision?: number) => saveEdit(id, 'mine', md, revision),
     /** My notes from the iPhone: a new revision, and an open editor hears what they replaced so it can take them */
     phoneMine: (id: string, md: string) => saveEdit(id, 'mine', md, undefined, { mineFrom: currentNotes(id).mine }),

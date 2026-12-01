@@ -269,6 +269,12 @@ const api: YogurtApi = {
     signOut: () => ipcRenderer.invoke('account:sign-out'),
     onChange: (cb) => { ipcRenderer.on('account:changed', cb); return () => { ipcRenderer.off('account:changed', cb) } },
   },
+  sync: {
+    status: () => ipcRenderer.invoke('sync:status'),
+    now: () => ipcRenderer.invoke('sync:now'),
+    set: (p) => ipcRenderer.invoke('sync:set', p),
+    onChange: (cb) => { const f = (_e: unknown, s: import('../main/cloud/sync').SyncStatus) => cb(s); ipcRenderer.on('sync:changed', f); return () => { ipcRenderer.off('sync:changed', f) } },
+  },
   permissions: {
     status: () => ipcRenderer.invoke('permissions:status'),
     request: (k) => ipcRenderer.invoke('permissions:request', k),

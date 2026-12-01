@@ -7,6 +7,8 @@ import { CalendarDays, Code, FileAudio, Globe, Info, Plus, X } from '../componen
 import { LoadingContent } from '../components/LoadingContent'
 import { Modal, ModalClose } from '../components/Modal'
 import { accountLabels } from '../accountLabels'
+import { useSyncStatus } from '../components/SyncSettings'
+import { syncLabels, syncLine } from '../syncLabels'
 import { calendarLabels } from '../calendarLabels'
 import { settingsLabels } from '../settingsLabels'
 import { t } from '../../../shared/i18n'
@@ -38,6 +40,7 @@ function GoogleCard({ view, onRefresh }: { view?: CalendarView; onRefresh(): voi
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
+  const sync = useSyncStatus()
   const load = useCallback(() => {
     setFailed(false)
     void window.yogurt.account.status().then(setStatus, () => setFailed(true))
@@ -71,6 +74,10 @@ function GoogleCard({ view, onRefresh }: { view?: CalendarView; onRefresh(): voi
         {ready && <div className="gc-row">
           <p className="gc-note" data-testid="connection-google-email">{a.signedInAs.replace('{email}', status.email)}</p>
           <button data-testid="connection-google-sign-out" className="workspace-button" disabled={busy} onClick={() => setConfirm(true)}>{a.signOut}</button>
+        </div>}
+        {ready && sync && <div className="gc-row">
+          <p data-testid="connection-google-sync" className={`gc-note${syncLine(sync).tone === 'warn' ? ' text-danger' : ''}`}>{syncLabels().heading}: {syncLine(sync).text}</p>
+          <button className="workspace-button" onClick={() => window.yogurt.nav.go('/settings/account')}>{l.openSettings}</button>
         </div>}
         {busy && <p role="status" className="gc-note">{a.waiting}</p>}
         {calendarError && <p role="alert" data-testid="connection-google-error" className="gc-note text-danger">{calendarError}</p>}

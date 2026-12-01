@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import type { AccountStatus } from '../../../main/cloud/account'
 import { accountLabels } from '../accountLabels'
 import { Modal, ModalClose } from './Modal'
+import { SyncSettings } from './SyncSettings'
+import { syncLabels } from '../syncLabels'
 
 /** Settings → Google account: sign in, the recovery key (shown once, or typed on another computer), sign out */
 export function AccountSettings() {
@@ -75,6 +77,11 @@ export function AccountSettings() {
 
       {error && <p role="alert" data-testid="account-error" className="settings-description text-danger">{error}</p>}
     </div>
+
+    {status?.status === 'ready' && <>
+      <h2 className="settings-section-heading">{syncLabels().heading}</h2>
+      <SyncSettings />
+    </>}
 
     {shown && <RecoveryKeyDialog keyText={shown.key} first={shown.first} onClose={() => setShown(null)} />}
     {confirmOut && <Modal title={label.signOut} description={label.signOutConfirm} role="alertdialog" testId="account-sign-out-confirm" onCancel={() => setConfirmOut(false)}>
