@@ -31,10 +31,10 @@ describe('recipe results opened as drafts', () => {
 
   it('sends to the other attendees only, once each, with no address that could add a field', () => {
     const to = draftRecipients([
-      { email: 'Marina@BistroLume.com.br' }, { email: 'eu@agencia.com' }, { email: 'marina@bistrolume.com.br' },
-      { email: null }, { email: 'carlos@bistrolume.com.br?cc=x@evil.com' }, { email: 'a b@c.com' }, { email: 'rafa.dias+obra@gmail.com' },
+      { email: 'Marina@EstudioNorte.com.br' }, { email: 'eu@agencia.com' }, { email: 'marina@estudionorte.com.br' },
+      { email: null }, { email: 'carlos@estudionorte.com.br?cc=x@evil.com' }, { email: 'a b@c.com' }, { email: 'rafa.dias+obra@gmail.com' },
     ], ['EU@agencia.com', null])
-    expect(to).toEqual(['marina@bistrolume.com.br', 'rafa.dias+obra@gmail.com'])
+    expect(to).toEqual(['marina@estudionorte.com.br', 'rafa.dias+obra@gmail.com'])
   })
 
   it('takes the subject from an "Assunto:" line and leaves the rest as the body', () => {
@@ -49,15 +49,15 @@ describe('recipe results opened as drafts', () => {
   })
 
   it('encodes every field into the exact Gmail, mailto and wa.me links', () => {
-    const d = { to: ['marina@bistrolume.com.br', 'carlos@bistrolume.com.br'], subject: 'Versão 2 & próximos passos', body: 'Olá!\nTudo certo? #1 100%' }
+    const d = { to: ['marina@estudionorte.com.br', 'carlos@estudionorte.com.br'], subject: 'Versão 2 & próximos passos', body: 'Olá!\nTudo certo? #1 100%' }
     const gmail = buildDraftUrl('gmail', d)
     expect(gmail.truncated).toBe(false)
-    expect(gmail.url).toBe('https://mail.google.com/mail/?view=cm&fs=1&to=marina@bistrolume.com.br,carlos@bistrolume.com.br'
+    expect(gmail.url).toBe('https://mail.google.com/mail/?view=cm&fs=1&to=marina@estudionorte.com.br,carlos@estudionorte.com.br'
       + '&su=Vers%C3%A3o%202%20%26%20pr%C3%B3ximos%20passos&body=Ol%C3%A1!%0ATudo%20certo%3F%20%231%20100%25')
     const parsed = new URL(gmail.url)
     expect(parsed.searchParams.get('su')).toBe(d.subject)
     expect(parsed.searchParams.get('body')).toBe(d.body)
-    expect(buildDraftUrl('mailto', d).url).toBe('mailto:marina@bistrolume.com.br,carlos@bistrolume.com.br'
+    expect(buildDraftUrl('mailto', d).url).toBe('mailto:marina@estudionorte.com.br,carlos@estudionorte.com.br'
       + '?subject=Vers%C3%A3o%202%20%26%20pr%C3%B3ximos%20passos&body=Ol%C3%A1!%0D%0ATudo%20certo%3F%20%231%20100%25')
     const wa = buildDraftUrl('whatsapp', d)
     expect(wa.url).toBe('https://wa.me/?text=Ol%C3%A1!%0ATudo%20certo%3F%20%231%20100%25')
@@ -67,7 +67,7 @@ describe('recipe results opened as drafts', () => {
   it('cuts a long body on a whole character, with an ellipsis, so the link fits', () => {
     const body = 'Próximos passos 🍝 '.repeat(800)
     for (const kind of ['gmail', 'mailto', 'whatsapp'] as const) {
-      const { url, truncated } = buildDraftUrl(kind, { to: ['marina@bistrolume.com.br'], subject: 'Resumo', body })
+      const { url, truncated } = buildDraftUrl(kind, { to: ['marina@estudionorte.com.br'], subject: 'Resumo', body })
       expect(truncated).toBe(true)
       expect(url.length).toBeLessThanOrEqual(DRAFT_URL_LIMITS[kind])
       expect(url.length).toBeGreaterThan(DRAFT_URL_LIMITS[kind] - 40)
@@ -96,48 +96,48 @@ describe('the brief in a meeting reminder', () => {
 
   it('says how many open tasks there are and what was decided last time', () => {
     const brief: MeetingBrief = { tasks: [task('a'), task('b'), task('c', 'waiting')], recent: [recent([], ['Seguir com a versão 2']), recent(['Antiga'])] }
-    expect(briefLine(brief, 'Bistrô Lume', 'pt-BR')).toBe('3 pendências com Bistrô Lume · última reunião: Seguir com a versão 2')
-    expect(briefLine({ tasks: [task('a')], recent: [] }, 'Bistrô Lume', 'pt-BR')).toBe('1 pendência com Bistrô Lume')
-    expect(briefLine({ tasks: [], recent: [recent(['Home aprovada'], ['Outra'])] }, 'Clínica Vita', 'pt-BR')).toBe('Clínica Vita · última reunião: Home aprovada')
+    expect(briefLine(brief, 'Estúdio Norte', 'pt-BR')).toBe('3 pendências com Estúdio Norte · última reunião: Seguir com a versão 2')
+    expect(briefLine({ tasks: [task('a')], recent: [] }, 'Estúdio Norte', 'pt-BR')).toBe('1 pendência com Estúdio Norte')
+    expect(briefLine({ tasks: [], recent: [recent(['Home aprovada'], ['Outra'])] }, 'Ateliê Íris', 'pt-BR')).toBe('Ateliê Íris · última reunião: Home aprovada')
     expect(briefLine({ tasks: [task('a'), task('b')], recent: [] }, 'Vita', 'en')).toBe('2 open tasks with Vita')
   })
 
   it('has nothing to say without tasks or decisions, and stays short', () => {
-    expect(briefLine({ tasks: [], recent: [recent([])] }, 'Bistrô Lume', 'pt-BR')).toBeNull()
-    expect(briefLine({ tasks: [task('x', 'done')], recent: [] }, 'Bistrô Lume', 'pt-BR')).toBeNull()
-    const line = briefLine({ tasks: [task('a')], recent: [recent(['decidido '.repeat(40)])] }, 'Bistrô Lume', 'pt-BR')!
+    expect(briefLine({ tasks: [], recent: [recent([])] }, 'Estúdio Norte', 'pt-BR')).toBeNull()
+    expect(briefLine({ tasks: [task('x', 'done')], recent: [] }, 'Estúdio Norte', 'pt-BR')).toBeNull()
+    const line = briefLine({ tasks: [task('a')], recent: [recent(['decidido '.repeat(40)])] }, 'Estúdio Norte', 'pt-BR')!
     expect(Array.from(line).length).toBeLessThanOrEqual(120)
     expect(line.endsWith('…')).toBe(true)
   })
 
   it('finds the client folder by people, then company, then the title; a tie is no answer', () => {
     const folders = [
-      { id: 'lume', name: 'Bistrô Lume', emails: ['marina@bistrolume.com.br', 'eu@agencia.com'] },
-      { id: 'vita', name: 'Clínica Vita', emails: ['paula@clinicavita.com.br', 'rafa@gmail.com'] },
+      { id: 'lume', name: 'Estúdio Norte', emails: ['marina@estudionorte.com.br', 'eu@agencia.com'] },
+      { id: 'iris', name: 'Ateliê Íris', emails: ['paula@atelieriris.com.br', 'rafa@gmail.com'] },
     ]
     const own = ['eu@agencia.com']
-    expect(matchEventFolder({ title: 'Alinhamento', attendees: [{ email: 'Marina@bistrolume.com.br' }, { email: 'eu@agencia.com' }] }, folders, own)).toBe('lume')
-    expect(matchEventFolder({ title: 'Alinhamento', attendees: [{ email: 'novo@clinicavita.com.br' }] }, folders, own)).toBe('vita')
+    expect(matchEventFolder({ title: 'Alinhamento', attendees: [{ email: 'Marina@estudionorte.com.br' }, { email: 'eu@agencia.com' }] }, folders, own)).toBe('lume')
+    expect(matchEventFolder({ title: 'Alinhamento', attendees: [{ email: 'novo@atelieriris.com.br' }] }, folders, own)).toBe('iris')
     // a personal address says nothing about the company
     expect(matchEventFolder({ title: 'Café', attendees: [{ email: 'outro@gmail.com' }] }, folders, own)).toBeNull()
-    expect(matchEventFolder({ title: 'Revisão do site — clinica vita', attendees: [] }, folders, own)).toBe('vita')
+    expect(matchEventFolder({ title: 'Revisão do site — atelie iris', attendees: [] }, folders, own)).toBe('iris')
     // the person themself in both folders points to neither
     expect(matchEventFolder({ title: 'Interna', attendees: [{ email: 'eu@agencia.com' }] }, folders, own)).toBeNull()
-    expect(matchEventFolder({ title: 'Lume e Vita', attendees: [{ email: 'marina@bistrolume.com.br' }, { email: 'paula@clinicavita.com.br' }] }, folders, own)).toBeNull()
+    expect(matchEventFolder({ title: 'Lume e Vita', attendees: [{ email: 'marina@estudionorte.com.br' }, { email: 'paula@atelieriris.com.br' }] }, folders, own)).toBeNull()
   })
 
   it('reads the brief of the matched folder from the store, before the meeting starts', () => {
     const store = profile()
-    const folder = store.createFolder('Bistrô Lume')
+    const folder = store.createFolder('Estúdio Norte')
     const past = store.createMeeting({ title: 'Revisão da home', startedAt: 1000, endedAt: 2000, eventId: null, app: null, state: 'done',
-      attendees: [{ name: 'Marina', email: 'marina@bistrolume.com.br' }] })
+      attendees: [{ name: 'Marina', email: 'marina@estudionorte.com.br' }] })
     store.addToFolder(folder.id, past.id)
     store.setNotes(past.id, { enhanced: '## Decisões\n- Seguir com a versão 2\n## Próximos passos\n- Fotos' })
     store.saveProjectTask(folder.id, { title: 'Enviar fotos', owner: 'Marina', due: '', meetingId: past.id, atMs: null })
     store.saveProjectTask(folder.id, { title: 'Ajustar menu', owner: '', due: '', meetingId: past.id, atMs: null })
-    const event = { title: 'Alinhamento semanal', start: 5000, attendees: [{ name: 'Marina', email: 'marina@bistrolume.com.br' }], ownEmail: null }
+    const event = { title: 'Alinhamento semanal', start: 5000, attendees: [{ name: 'Marina', email: 'marina@estudionorte.com.br' }], ownEmail: null }
     const d = { folders: () => store.folderEvidence(), brief: (id: string, before: number) => store.meetingBrief(id, before), ownEmails: () => [], language: 'pt-BR' }
-    expect(reminderBrief(event, d)).toEqual({ folderId: folder.id, line: '2 pendências com Bistrô Lume · última reunião: Seguir com a versão 2' })
+    expect(reminderBrief(event, d)).toEqual({ folderId: folder.id, line: '2 pendências com Estúdio Norte · última reunião: Seguir com a versão 2' })
     // the prepared note's own folder wins; an event about no one known says nothing
     expect(reminderBrief({ ...event, attendees: [] }, { ...d, noteFolders: () => [folder.id] })?.folderId).toBe(folder.id)
     expect(reminderBrief({ ...event, attendees: [{ name: 'X', email: 'x@outra.com' }] }, d)).toBeNull()
@@ -150,10 +150,10 @@ describe('tasks after a meeting, in one click', () => {
     ({ key, title, owner: '', due: '', deadline: '', atMs: 0, excerpt: '', ...extra })
 
   it('turns the checked suggestions into reviewed tasks, showing owner and deadline only when stated', () => {
-    const items = [item('k1', ' Trocar o banner ', { owner: 'Izaque', due: '2026-11-27', deadline: 'até sexta' }), item('k2', 'Enviar fotos'), item('k3', '  ')]
-    expect(quickTaskEdits(items, new Set(['k1', 'k3']))).toEqual([{ key: 'k1', title: 'Trocar o banner', owner: 'Izaque', due: '2026-11-27' }])
+    const items = [item('k1', ' Trocar o banner ', { owner: 'Ana', due: '2026-11-27', deadline: 'até sexta' }), item('k2', 'Enviar fotos'), item('k3', '  ')]
+    expect(quickTaskEdits(items, new Set(['k1', 'k3']))).toEqual([{ key: 'k1', title: 'Trocar o banner', owner: 'Ana', due: '2026-11-27' }])
     expect(quickTaskEdits(items, new Set())).toEqual([])
-    expect(quickTaskMeta(items[0])).toEqual({ owner: 'Izaque', deadline: 'até sexta' })
+    expect(quickTaskMeta(items[0])).toEqual({ owner: 'Ana', deadline: 'até sexta' })
     expect(quickTaskMeta(items[1])).toEqual({})
     expect(quickTaskMeta(item('k', 't', { due: '2026-12-02' }))).toEqual({ deadline: '2026-12-02' })
     expect(quickTaskFolder([{ id: 'a' }])).toBe('a')
@@ -163,19 +163,19 @@ describe('tasks after a meeting, in one click', () => {
 
   it('saves the selection as the folder\'s project tasks through the existing approval', () => {
     const store = profile()
-    const folder = store.createFolder('Bistrô Lume')
+    const folder = store.createFolder('Estúdio Norte')
     const meeting = store.createMeeting({ title: 'Revisão', startedAt: 1000, endedAt: 9000, eventId: null, app: null, state: 'done', attendees: [] })
     store.addSegments([
-      { meetingId: meeting.id, track: 'them', startMs: 300, endMs: 2000, text: 'Izaque troca o banner até sexta.', speaker: 'Ana' },
+      { meetingId: meeting.id, track: 'them', startMs: 300, endMs: 2000, text: 'Ana troca o banner até sexta.', speaker: 'Ana' },
       { meetingId: meeting.id, track: 'them', startMs: 2100, endMs: 4000, text: 'Vou enviar as fotos amanhã.', speaker: 'Ana' },
     ])
     const items = [
-      item('k1', 'Trocar o banner', { owner: 'Izaque', atMs: 300, excerpt: 'Izaque troca o banner até sexta.' }),
+      item('k1', 'Trocar o banner', { owner: 'Ana', atMs: 300, excerpt: 'Ana troca o banner até sexta.' }),
       item('k2', 'Enviar fotos', { atMs: 2100, excerpt: 'Vou enviar as fotos amanhã.' }),
     ]
     store.setTaskSuggestions(meeting.id, 'v1', items)
     expect(store.approveTaskSuggestions(meeting.id, folder.id, quickTaskEdits(items, new Set(['k1'])))).toBe(true)
-    expect(store.projectTasks(folder.id)).toMatchObject([{ title: 'Trocar o banner', owner: 'Izaque', meetingId: meeting.id, atMs: 300 }])
+    expect(store.projectTasks(folder.id)).toMatchObject([{ title: 'Trocar o banner', owner: 'Ana', meetingId: meeting.id, atMs: 300 }])
     expect(store.foldersOf(meeting.id).map(f => f.id)).toEqual([folder.id])
     // what was added leaves the card; the rest stays to choose later
     expect(store.taskSuggestionBatch(meeting.id)?.items.map(i => i.key)).toEqual(['k2'])
@@ -192,7 +192,7 @@ describe('transcript search with an audio jump', () => {
 
   it('finds lines across meetings, accents and case folded, newest first, without hidden or trashed lines', () => {
     const store = profile()
-    const folder = store.createFolder('Bistrô Lume')
+    const folder = store.createFolder('Estúdio Norte')
     const older = store.createMeeting({ title: 'Kickoff', startedAt: 1000, endedAt: 2000, eventId: null, app: null, state: 'done', attendees: [] })
     const newer = store.createMeeting({ title: 'Revisão da home', startedAt: 5000, endedAt: 9000, eventId: null, app: null, state: 'done', attendees: [] })
     const gone = store.createMeeting({ title: 'Apagada', startedAt: 7000, endedAt: 8000, eventId: null, app: null, state: 'done', attendees: [] })

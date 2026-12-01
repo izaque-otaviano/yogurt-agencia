@@ -8,7 +8,7 @@ import { join } from 'node:path'
 const out = process.argv[2] ?? join(tmpdir(), 'live-levels'); mkdirSync(out, { recursive: true })
 const main = join(import.meta.dirname, '../out/main/index.js')
 const profile = (settings) => { const dir = mkdtempSync(join(tmpdir(), 'yg-ll-')); writeFileSync(join(dir, 'settings.json'), JSON.stringify(settings)); return dir }
-const base = { myName: 'Izaque', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true }
+const base = { myName: 'Ana', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true }
 const launch = async (dir, env = {}, scheme = 'light') => {
   const app = await electron.launch({ args: [main, '--no-sandbox'], env: { ...process.env, YOGURT_FAKE: '1', YOGURT_USER_DATA: dir, YOGURT_SYSTEM_LANGUAGES: 'pt-BR', YOGURT_FAKE_PERMISSIONS: 'granted', ...env } })
   const page = await app.firstWindow()

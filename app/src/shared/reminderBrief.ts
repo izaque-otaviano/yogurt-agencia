@@ -1,4 +1,4 @@
-// Goma: the one line of the pre-meeting brief that goes in the reminder ("3 pendências com Bistrô Lume · última
+// Goma: the one line of the pre-meeting brief that goes in the reminder ("3 pendências com Estúdio Norte · última
 // reunião: seguir com a versão 2"), and which client folder a calendar event belongs to.
 import type { MeetingBrief } from './projectTasks'
 import type { Person } from './types'

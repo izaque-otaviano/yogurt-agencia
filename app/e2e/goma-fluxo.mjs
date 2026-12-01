@@ -10,7 +10,7 @@ import { join } from 'node:path'
 
 const out = process.argv[2] ?? join(tmpdir(), 'goma-fluxo'); mkdirSync(out, { recursive: true })
 const profile = mkdtempSync(join(tmpdir(), 'yg-fluxo-'))
-writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: process.env.THEME ?? 'light', myName: 'Izaque', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true, meetingReminderMinutes: 5 }))
+writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: process.env.THEME ?? 'light', myName: 'Ana', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true, meetingReminderMinutes: 5 }))
 const env = { ...process.env, YOGURT_FAKE: '1', YOGURT_USER_DATA: profile, YOGURT_SYSTEM_LANGUAGES: 'pt-BR', YOGURT_FAKE_PLATFORM: 'darwin' }
 const launch = async () => {
   const app = await electron.launch({ args: [join(import.meta.dirname, '../out/main/index.js'), '--no-sandbox'], env })
@@ -31,10 +31,10 @@ const wav = (seconds, rate = 4000) => {
 }
 const db = new DatabaseSync(join(profile, 'yogurt.db'), { timeout: 5000 })
 const folder = randomUUID()
-db.prepare("INSERT INTO folders (id,name,created_at,icon,color,position) VALUES (?,?,?,?,?,1)").run(folder, 'Bistrô Lume', Date.now(), 'folder', 'violet')
-const people = [{ name: 'Marina Souza', email: 'marina@bistrolume.com.br' }, { name: 'Carlos Lima', email: 'carlos@bistrolume.com.br' }]
+db.prepare("INSERT INTO folders (id,name,created_at,icon,color,position) VALUES (?,?,?,?,?,1)").run(folder, 'Estúdio Norte', Date.now(), 'folder', 'violet')
+const people = [{ name: 'Marina Souza', email: 'marina@estudionorte.com.br' }, { name: 'Carlos Lima', email: 'carlos@estudionorte.com.br' }]
 const meeting = randomUUID(), at = Date.now() - 86400_000
-db.prepare("INSERT INTO meetings (id,title,started_at,ended_at,attendees,state) VALUES (?,?,?,?,?,'done')").run(meeting, 'Revisão da home — Bistrô Lume', at, at + 45 * 60_000, JSON.stringify(people))
+db.prepare("INSERT INTO meetings (id,title,started_at,ended_at,attendees,state) VALUES (?,?,?,?,?,'done')").run(meeting, 'Revisão da home — Estúdio Norte', at, at + 45 * 60_000, JSON.stringify(people))
 db.prepare('INSERT INTO folder_meetings (folder_id,meeting_id,added_at) VALUES (?,?,?)').run(folder, meeting, at)
 db.prepare('INSERT INTO notes (meeting_id,mine,enhanced) VALUES (?,?,?)').run(meeting, '', '## Decisões\n- Seguir com a versão 2 da home\n## Próximos passos\n- **Marina:** enviar fotos dos pratos, até sexta\n- **Você:** ajustar o menu do topo')
 const lines = [
@@ -128,7 +128,7 @@ await step('10-lembrete-brief', async () => {
   const start = Date.now() + 3 * 60_000
   await fake('permission', ['calendar', 'granted'])
   await fake('calendarEvents', [{ id: 'ev-lume', title: 'Alinhamento semanal', start: new Date(start).toISOString(), end: new Date(start + 30 * 60_000).toISOString(),
-    calendar: 'Work', calendarId: 'work', calendarSource: 'Example account', url: 'https://meet.google.com/abc-defg-hij', attendees: [{ name: 'Marina Souza', email: 'marina@bistrolume.com.br' }] }])
+    calendar: 'Work', calendarId: 'work', calendarSource: 'Example account', url: 'https://meet.google.com/abc-defg-hij', attendees: [{ name: 'Marina Souza', email: 'marina@estudionorte.com.br' }] }])
   console.log('  due:', await fake('meetingReminderTick'))
   const shown = await fake('meetingReminders')
   console.log('  reminder:', JSON.stringify(shown))
