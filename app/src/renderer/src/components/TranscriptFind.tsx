@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { ChevronDown, ChevronUp, Search, X } from './Icons'
+import { ChevronDown, ChevronUp, Play, Search, X } from './Icons'
+import { flowLabels } from '../flowLabels'
 import { t } from '../../../shared/i18n'
 import { stepTranscriptMatch, transcriptMatchIndex, transcriptFindScrollTop, type TranscriptMatch } from '../../../shared/transcriptFind'
 import { useLanguage } from '../i18n'
@@ -18,10 +19,12 @@ type Props = {
   onFinding: (finding: boolean) => void
   toolbar?: HTMLElement | null
   onClose?: () => void
+  /** Goma: play the recording from the current match's line (only when there is a recording) */
+  onPlay?: (ms: number) => void
 }
 
 /** Search owns its state and paints native text ranges; keystrokes never redraw the transcript. */
-export function TranscriptFind({ lines, list, active, playbackInset, beforeScroll, onFinding, toolbar, onClose }: Props) {
+export function TranscriptFind({ lines, list, active, playbackInset, beforeScroll, onFinding, toolbar, onClose, onPlay }: Props) {
   useLanguage()
   const countId = useId(), fieldId = useId()
   const [open, setOpen] = useState(false), [query, setQuery] = useState('')
@@ -34,6 +37,11 @@ export function TranscriptFind({ lines, list, active, playbackInset, beforeScrol
   const controlRef = useRef<HTMLDivElement>(null)
   const reveal = useRef(false)
   const searching = !!query.trim()
+  /** the line of the current match, played from its start */
+  const playCurrent = () => {
+    const line = current && lines.find(l => `${l.track}:${l.startMs}` === current.key)
+    if (line && onPlay) onPlay(line.startMs)
+  }
   const show = () => {
     setOpen(true); onFinding(true)
     if (open) { input.current?.focus({ preventScroll: true }); input.current?.select() }
@@ -127,6 +135,7 @@ export function TranscriptFind({ lines, list, active, playbackInset, beforeScrol
         <Search size={14} aria-hidden="true" className="shrink-0 text-muted" />
         <input ref={input} data-testid="transcript-search" value={query} onChange={event => { reveal.current = true; setSelected(null); setQuery(event.target.value) }} onKeyDown={event => {
           if (event.nativeEvent.isComposing) return
+          if (event.key === 'Enter' && event.altKey) { event.preventDefault(); playCurrent(); return }
           if (event.key === 'Enter') { event.preventDefault(); move(event.shiftKey ? -1 : 1) }
         }} placeholder={t('Search')} aria-label={t('Search the transcript')} aria-describedby={countId} spellCheck={false} />
         <span className="transcript-find-controls">
@@ -139,6 +148,8 @@ export function TranscriptFind({ lines, list, active, playbackInset, beforeScrol
         <span className="transcript-find-arrows">
           <button type="button" data-testid="transcript-find-previous" className="ghost-btn workspace-icon" disabled={!matches.length} aria-label={t('Previous match')} title={`${t('Previous match')} (⇧Enter · ${keys('⇧⌘G')})`} aria-keyshortcuts={`Shift+Enter ${onMac() ? 'Meta' : 'Control'}+Shift+G`} onClick={() => move(-1)}><ChevronUp size={14} aria-hidden="true" /></button>
           <button type="button" data-testid="transcript-find-next" className="ghost-btn workspace-icon" disabled={!matches.length} aria-label={t('Next match')} title={`${t('Next match')} (Enter · ${keys('⌘G')})`} aria-keyshortcuts={`Enter ${onMac() ? 'Meta' : 'Control'}+G`} onClick={() => move(1)}><ChevronDown size={14} aria-hidden="true" /></button>
+          {onPlay && <button type="button" data-testid="transcript-find-play" className="ghost-btn workspace-icon" disabled={!current} aria-label={flowLabels().playMatch}
+            title={`${flowLabels().playMatch} (Alt+Enter)`} aria-keyshortcuts="Alt+Enter" onClick={playCurrent}><Play size={13} aria-hidden="true" /></button>}
         </span>
         </span>
         <button type="button" data-testid="transcript-find-close" className="ghost-btn workspace-icon transcript-find-close" aria-label={t('Close')} title={`${t('Close')} (Esc)`} aria-keyshortcuts="Escape" onClick={close}><X size={14} aria-hidden="true" /></button>

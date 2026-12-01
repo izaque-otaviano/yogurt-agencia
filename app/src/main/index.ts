@@ -67,7 +67,7 @@ import { createSignals } from './detectSignals'
 import { createMicWatch, spawnMicWatch } from './micWatch'
 import { Watcher } from './watch'
 import { createPrompts } from './prompts'
-import { createMeetingReminders, reminderMinutes } from './meetingReminders'
+import { createMeetingReminders, reminderBrief, reminderMinutes } from './meetingReminders'
 import { reminderLabels, reminderWhen } from '../shared/reminderLabels'
 import { activeMeeting, bindMeetingApp, changeAttendee, getMeeting, initMeetings, onMeetingBound, onMeetingChange, onMeetingStart, onMeetingStop, onMeetingStopSaved, createFolderNote, publishMeetingChange, refreshEventSnapshots, linkEvent, unlinkEvent, prepareMeeting, startPreparedMeeting, resumeMeeting, pauseMeetingClock, renameMeeting, retryStopSave, setAttendees, startMeeting, stopMeeting, stopSavePending, withStopState } from './meeting'
 import { deleteMeeting } from './deleteMeeting'
@@ -97,6 +97,7 @@ import { createIndexer } from './library/indexer'
 import { hookConversations } from './library/conversations'
 import { agencyDraft } from './chat'
 import type { AgencyDraftResult } from '../shared/agencyDraft'
+import { buildDraftUrl, draftRecipients, draftText, isAllowedDraftUrl, isDraftSendKind, MAX_DRAFT_TEXT, splitEmailDraft, type DraftSendResult } from '../shared/draftSend'
 import { recipeInstruction, recipeQuestion, workflowInput } from '../shared/meetingWorkflows'
 import { cleanMyContext } from '../shared/myContext'
 import type { RecipeTestResult } from '../shared/types'
@@ -172,6 +173,8 @@ app.on('second-instance', (_e, argv) => {
   else showMain()
 })
 
+/** fake mode: the draft links Goma would have opened (Gmail, mail app, WhatsApp), for tests */
+const draftLinks: string[] = []
 /** Links open in the user's browser, never inside the app window. */
 function openExternally(url: string) {
   // fake mode opens nothing (tests), unless a person trying it by hand asks for links (YOGURT_FAKE_OPEN_LINKS=1)
@@ -556,6 +559,22 @@ function startDetection() {
   // Goma: a notification N minutes before a call (Settings → General). Clicking it prepares the meeting's
   // note without recording; on a Mac its button joins the call and records, the same as the menu bar's Join
   const reminderNotices = new Set<Notification>()
+  /** Goma: a brief a clicked reminder asked its note to show, taken once by that note */
+  const pendingBriefs = new Map<string, { folderId: string; before: number }>()
+  const fakeReminders: Array<{ title: string; body: string; click: () => void }> = []
+  if (isFake()) {
+    const g = globalThis as Record<string, unknown>
+    g.__fake__ = { ...(g.__fake__ as object | undefined),
+      meetingReminders: () => fakeReminders.map(({ title, body }) => ({ title, body })),
+      meetingReminderClick: (i: number) => fakeReminders[i]?.click(),
+      meetingReminderTick: () => reminders.tick().then((due) => due.length) }
+  }
+  ipcMain.handle('notes:take-brief', (e, id: unknown) => {
+    if (e.sender !== win?.webContents || !isId(id)) return null
+    const brief = pendingBriefs.get(id) ?? null
+    pendingBriefs.delete(id)
+    return brief
+  })
   const reminders = createMeetingReminders({
     minutes: () => reminderMinutes(loadSettings(join(userDataDir(), 'settings.json'))),
     events: (from, to) => readCalendar(from, to),
@@ -565,20 +584,34 @@ function startDetection() {
     notify: (event, leadMs) => {
       const l = reminderLabels()
       console.info(`REMINDERS ${event.id} in ${Math.round(leadMs / 1000)}s`)
-      if (BACKGROUND || !Notification.isSupported()) return
+      if (!isFake() && (BACKGROUND || !Notification.isSupported())) return
       const canJoin = process.platform === 'darwin' && !!event.url?.trim()
-      const n = new Notification({ title: event.title || t('Meeting'), body: reminderWhen(leadMs), silent: false,
+      // Goma: the brief's most useful line under the time, when the event is about a client folder
+      const store = storeRef
+      const brief = store ? reminderBrief(event, {
+        folders: () => store.folderEvidence(),
+        noteFolders: () => { const note = eventIds(event).map((id) => store.meetingForEvent(id)).find(Boolean); return note ? store.foldersOf(note.id).map((f) => f.id) : [] },
+        brief: (id, before) => store.meetingBrief(id, before),
+        ownEmails: () => store.ownEmails(),
+        language: uiLanguage(),
+      }) : null
+      if (brief) console.info(`REMINDERS ${event.id} brief folder=${brief.folderId}`)
+      const body = brief ? `${reminderWhen(leadMs)}\n${brief.line}` : reminderWhen(leadMs)
+      // fake mode: what would show, and its click, for tests (globalThis.__fake__.meetingReminders / meetingReminderClick)
+      if (isFake()) fakeReminders.push({ title: event.title, body, click: () => void openReminder(event, false, brief?.folderId) })
+      if (BACKGROUND || !Notification.isSupported()) return
+      const n = new Notification({ title: event.title || t('Meeting'), body, silent: false,
         ...(canJoin ? { actions: [{ type: 'button' as const, text: l.join }] } : {}) })
       reminderNotices.add(n)
       const done = () => { reminderNotices.delete(n) }
       n.on('close', done)
-      n.on('click', () => { done(); void openReminder(event, false) })
+      n.on('click', () => { done(); void openReminder(event, false, brief?.folderId) })
       n.on('action', () => { done(); void openReminder(event, true) })
       n.show()
     },
   })
   /** the event as the calendar has it now (never the one in the notification); join: the call opens and recording starts */
-  async function openReminder(seen: CalEvent, join: boolean) {
+  async function openReminder(seen: CalEvent, join: boolean, briefFolder?: string) {
     try {
       const cur = activeMeeting()
       if (cur) { goTo(`/note/${cur.id}`); return }
@@ -589,7 +622,11 @@ function startDetection() {
         if (event.url) openExternally(event.url.trim())
         return
       }
-      goTo(`/note/${prepareMeeting(event).id}`)
+      const note = prepareMeeting(event)
+      // Goma: the prepared note opens with the full brief (MeetingPreparation) of the client the reminder named
+      if (briefFolder && storeRef?.folder(briefFolder)) pendingBriefs.set(note.id, { folderId: briefFolder, before: event.start })
+      goTo(`/note/${note.id}`)
+      if (pendingBriefs.has(note.id)) win?.webContents.send('notes:brief', note.id)
     } catch (e) { console.error('REMINDERS open failed', e); showMain() }
   }
   reminders.start()
@@ -612,7 +649,7 @@ function startDetection() {
       signals: async (r) => { signals.override(r); await watcher.tick() },
       advance: () => watcher.tick(),
       widget: () => widget.snapshot(),
-      main: () => ({ presented, visible: !!win?.isVisible(), route, settingsOpened, systemSettings, mediaCalls, relaunched, updateRestarts }),
+      main: () => ({ presented, visible: !!win?.isVisible(), route, settingsOpened, systemSettings, mediaCalls, relaunched, updateRestarts, draftLinks }),
       go: (r) => goTo(r),
       warn: (code) => tell({ t: 'warn', code: code as WarnCode }),
       // a long finished meeting: n lines half a second apart, voices taking turns, with quiet low-rate audio to play
@@ -1020,6 +1057,24 @@ app.whenReady().then(() => {
       console.error('Generating a meeting draft failed', error)
       return { error: 'failed' }
     }
+  })
+  // Goma: a recipe's result opened (never sent) in Gmail, the mail app or WhatsApp. The renderer names only the kind,
+  // the meeting and the text it shows; the link, its recipients and its subject are built here from the meeting
+  ipcMain.handle('notes:open-draft', async (e, raw: unknown): Promise<DraftSendResult> => {
+    if (e.sender !== win?.webContents || !raw || typeof raw !== 'object') return { ok: false }
+    const { kind, meetingId, text } = raw as Record<string, unknown>
+    if (!isDraftSendKind(kind) || !isId(meetingId) || typeof text !== 'string' || !text.trim() || text.length > MAX_DRAFT_TEXT) return { ok: false }
+    const meeting = store.meeting(meetingId)
+    if (!meeting || meeting.trashedAt != null) return { ok: false }
+    const to = kind === 'whatsapp' ? [] : draftRecipients(meeting.attendees, [...store.ownEmails(), meeting.ownEmail])
+    const { subject, body } = kind === 'whatsapp' ? { subject: '', body: draftText(kind, text) } : splitEmailDraft(text, meeting.title)
+    const content = kind === 'whatsapp' ? body : draftText(kind, body)
+    const { url, truncated } = buildDraftUrl(kind, { to, subject, body: content })
+    if (!isAllowedDraftUrl(url)) return { ok: false }
+    console.info(`DRAFT open kind=${kind} recipients=${to.length} truncated=${truncated}`)
+    if (isFake()) { draftLinks.push(url); return { ok: true, truncated } }
+    try { await shell.openExternal(url) } catch (error) { console.warn('DRAFT could not open', error); return { ok: false } }
+    return { ok: true, truncated }
   })
   // "Testar receita": a recipe that isn't saved, run once; on one meeting like a draft, or across meetings like Ask
   // (askOnce removes its conversation afterwards), so nothing of it is kept
@@ -1623,6 +1678,11 @@ app.whenReady().then(() => {
       return [{ meetingId: card.id, title: card.title, startedAt: card.startedAt, attendees: card.attendees,
         folder, preview: card.preview, parts: hit.parts, confident: hit.confident }]
     })
+  })
+  // Goma: transcript lines for Ctrl+K and Ask's picker (each opens its note at that line, playing)
+  ipcMain.handle('search:lines', (e, q: unknown, folder: unknown) => {
+    if (e.sender !== win?.webContents || typeof q !== 'string') return []
+    return store.transcriptLines(q.slice(0, 200), undefined, isId(folder) ? folder : undefined)
   })
   // the window's own moves (home, a note from the list): remembered here so a reload stays where it was
   ipcMain.on('nav:go', (_e, r: unknown) => {

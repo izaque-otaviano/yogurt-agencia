@@ -6,7 +6,10 @@ import { motion } from '../motion'
 import { FolderGlyph } from './FolderAppearance'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { AudioLines, CalendarDays, FileText, Folder as FolderIcon, Keyboard, LogIn, MessageCircle, Monitor, Moon, PanelLeft, Settings, Sun, Trash2, UserRound, X } from './Icons'
-import type { SearchResult, SnippetPart, Folder, Person } from '../../../shared/types'
+import type { SearchResult, SnippetPart, Folder, Person, LibrarySource } from '../../../shared/types'
+import { transcriptJump, type TranscriptHit } from '../../../shared/transcriptSearch'
+import { clock } from '../../../shared/transcript'
+import { flowLabels } from '../flowLabels'
 import { t, language } from '../../../shared/i18n'
 import { command, keys, osWords } from '../keys'
 import { markWords } from '../../../shared/highlight'
@@ -31,8 +34,11 @@ function Marked({ parts }: { parts: SnippetPart[] }) {
 /**
  * ⌘K searches meetings and the app's destinations and actions. A folder scopes meeting results and new questions.
  */
-export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, onShortcuts, onClose, sidebarCollapsed, onToggleSidebar }: {
-  folder?: Folder; folders?: Folder[]; onOpen: (id: string) => void; onNavigate: (route: string, agendaDate?: number) => void; onSettingsChange: () => void; onShortcuts: () => void; onClose: () => void
+export function Search({ folder, folders, onOpen, onOpenLine, onNavigate, onSettingsChange, onShortcuts, onClose, sidebarCollapsed, onToggleSidebar }: {
+  folder?: Folder; folders?: Folder[]; onOpen: (id: string) => void
+  /** Goma: a transcript line found: its note on the Transcript tab at that line, playing */
+  onOpenLine?: (source: LibrarySource) => void
+  onNavigate: (route: string, agendaDate?: number) => void; onSettingsChange: () => void; onShortcuts: () => void; onClose: () => void
   sidebarCollapsed: boolean; onToggleSidebar: () => void
 }) {
   const [open, setOpen] = useState(true)
@@ -54,6 +60,9 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
   const parsed = parseSearchQuery(personQuery.text, searchOptions)
   const request = { q, scope, peopleKey, people: selectedPeople, date: parsed.date, jumpAt: parsed.jumpAt, suggestions: personQuery.suggestions.slice(0, 5) }
   const [results, setResults] = useState<typeof request & { list: SearchResult[] }>()
+  // Goma: transcript lines too, for words typed without a person or date filter; they join the list when they come
+  const [lineResults, setLineResults] = useState<{ q: string; scope?: string; hits: TranscriptHit[] }>()
+  const linesWanted = !!onOpenLine && q.trim().length >= 2 && !selectedPeople.length && !parsed.date
   const [active, setActive] = useState<number | null>(null)
   const [prefs, setPrefs] = useState<Awaited<ReturnType<typeof window.yogurt.settings.get>>>()
   const [error, setError] = useState(false)
@@ -94,6 +103,15 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
     const timer = setTimeout(() => run(scheduled), DEBOUNCE_MS)
     return () => clearTimeout(timer)
   }, [q, scope, peopleKey, people, searchOptions.language, searchOptions.locale])
+  // (right after the meetings' search: the transcript lines are an addition, never in its way)
+  useEffect(() => {
+    if (!linesWanted) { setLineResults(undefined); return }
+    let live = true
+    const timer = setTimeout(() => void window.yogurt.search.lines(q, scope?.id).then(hits => {
+      if (live) setLineResults({ q, scope: scope?.id, hits })
+    }, () => { if (live) setLineResults(undefined) }), DEBOUNCE_MS)
+    return () => { live = false; clearTimeout(timer) }
+  }, [q, scope, linesWanted])
 
   const { popupRef } = useDialogFocus()
   useEffect(() => () => { seq.current++ }, [])
@@ -133,13 +151,18 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
     const commands = date ? [{ ...date, Icon: CalendarDays, run: () => onNavigate('', date.at) }, ...allCommands] : allCommands
     return searchPalette(commands, list, search.q, search.q, search.suggestions, defaultSelection.current, !!search.date || search.people.length > 0)
   }
-  const palette = results ? rank(results, results.list) : { rows: [], active: 0 }
-  const rows = palette.rows
+  const ranked = results ? rank(results, results.list) : { rows: [], active: 0 }
+  // transcript lines right after the meetings (and the Ask row), before people and commands
+  const lineRows = (results?.q.trim() && lineResults?.q === results.q && lineResults.scope === results.scope?.id ? lineResults.hits : []).map(hit => ({ kind: 'line' as const, hit }))
+  const linesAt = ranked.rows.filter(row => row.kind === 'ask' || row.kind === 'meeting').length
+  const rows: Array<typeof ranked.rows[number] | typeof lineRows[number]> = [...ranked.rows.slice(0, linesAt), ...lineRows, ...ranked.rows.slice(linesAt)]
+  const palette = { rows, active: ranked.active >= linesAt ? ranked.active + lineRows.length : ranked.active }
   const count = rows.length
   const activeIndex = active !== null && rows[active] ? active : palette.active
   const selected = rows[activeIndex]
   useEffect(() => {
-    if (settled) defaultSelection.current = typed && rows[palette.active] ? searchSelectionKey(rows[palette.active]) : undefined
+    const row = rows[palette.active]
+    if (settled) defaultSelection.current = typed && row && row.kind !== 'line' ? searchSelectionKey(row) : undefined
   })
   const dateLabel = shown.date && searchDateLabel(shown.date)
   const clearDate = () => { if (parsed.dateSpan) setQ(removeSearchSpan(q, parsed.dateSpan)); input.current?.focus() }
@@ -196,8 +219,10 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
       controls[(at + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus()
     }
   }
+  const openLine = (hit: TranscriptHit) => { onOpenLine?.(transcriptJump(hit).source); setOpen(false) }
   const activate = (row: typeof rows[number] | undefined) => {
     if (row?.kind === 'meeting') onOpen(row.meeting.meetingId)
+    else if (row?.kind === 'line') openLine(row.hit)
     else if (row?.kind === 'command') void runCommand(row.command)
     else if (row?.kind === 'person') pickPerson(row)
     else if (q.trim()) void ask(q.trim())
@@ -219,6 +244,7 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
   const enterAsks = queryFailed ? !!q.trim() : !!typed && !selected
   const primaryHint = enterAsks || selected?.kind === 'ask' ? t('Ask')
     : selected?.kind === 'meeting' ? t('Open note')
+    : selected?.kind === 'line' ? flowLabels().playFrom(clock(selected.hit.startMs))
     : selected?.kind === 'command' && (selected.command.group === t('Go to') || 'folder' in selected.command) && selected.command.id !== 'sidebar' ? t('Go to')
     : selected ? t('Select') : undefined
 
@@ -239,7 +265,7 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
             <input
               data-testid="search-input" ref={input} autoFocus value={q} onChange={(e) => { scrollSelection.current = true; setQ(e.target.value); setError(false) }} onScroll={syncHighlight}
               placeholder={t('Ask, search, or open a meeting…')} aria-label={t('Search')} spellCheck={false}
-              role="combobox" aria-expanded="true" aria-controls="search-results" aria-activedescendant={selected?.kind === 'meeting' ? `search-${selected.meeting.meetingId}` : selected?.kind === 'command' ? `command-${selected.command.id}` : selected?.kind === 'person' ? `search-person-${encodeURIComponent(searchPersonKey(selected.person))}` : selected ? 'search-ask' : undefined}
+              role="combobox" aria-expanded="true" aria-controls="search-results" aria-activedescendant={selected?.kind === 'meeting' ? `search-${selected.meeting.meetingId}` : selected?.kind === 'line' ? `search-line-${selected.hit.meetingId}-${selected.hit.startMs}` : selected?.kind === 'command' ? `command-${selected.command.id}` : selected?.kind === 'person' ? `search-person-${encodeURIComponent(searchPersonKey(selected.person))}` : selected ? 'search-ask' : undefined}
             />
           </div>
           {(shown.scope || filtered) && <div className="search-filters">
@@ -277,6 +303,22 @@ export function Search({ folder, folders, onOpen, onNavigate, onSettingsChange, 
                 {returnKey}
               </li>
             </Fragment>
+            if (row.kind === 'line') {
+              const h = row.hit
+              return <Fragment key={`line-${h.meetingId}-${h.startMs}`}>
+                {previous?.kind !== 'line' && <li role="presentation" className="command-section">{flowLabels().inTranscripts}</li>}
+                <li id={`search-line-${h.meetingId}-${h.startMs}`} data-testid="search-line" role="option" aria-selected={i === activeIndex}
+                  onMouseMove={(e) => hover(e, i)} onClick={() => openLine(h)} className="search-row search-meeting search-line">
+                  <AudioLines size={16} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="search-line-text"><Marked parts={h.parts} /></span>
+                    <span className="search-attendees">{h.title}{h.speaker ? ` · ${h.speaker}` : ''}</span>
+                  </span>
+                  <time className="search-metadata search-line-time tabular-nums" data-testid="search-line-time">{clock(h.startMs)}</time>
+                  {returnKey}
+                </li>
+              </Fragment>
+            }
             if (row.kind === 'person') return <Fragment key={searchPersonKey(row.person)}>
               {previous?.kind !== 'person' && <li role="presentation" className="command-section">{t('People')}</li>}
               <li id={`search-person-${encodeURIComponent(searchPersonKey(row.person))}`} data-testid="search-person" role="option" aria-selected={activeIndex === i}

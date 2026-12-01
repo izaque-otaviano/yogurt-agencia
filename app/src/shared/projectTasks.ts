@@ -23,13 +23,20 @@ export type ProjectTaskInFolder = ProjectTask & { folderId: string; folderName: 
 
 export type MeetingBrief = {
   tasks: ProjectTask[]
-  recent: Array<{ source: LibrarySource; approvals: string[] }>
+  recent: Array<{ source: LibrarySource; approvals: string[]; /** Goma: what the summary lists as decided */ decisions?: string[] }>
 }
 
 /** Only bullet points already recorded under an approvals heading. */
 export function recordedApprovals(markdown: string): string[] {
+  return bulletsUnder(markdown, /^#{1,6}\s+\**(?:aprovações|aprovados|approvals)\**\s*[:#]*\s*$/i)
+}
+/** Goma: bullet points under a decisions heading (the summary's "## Decisões") */
+export function recordedDecisions(markdown: string): string[] {
+  return bulletsUnder(markdown, /^#{1,6}\s+\**(?:decisões|decisoes|decididos?|decisions)\**\s*[:#]*\s*$/i)
+}
+function bulletsUnder(markdown: string, heading: RegExp): string[] {
   const lines = markdown.split(/\r?\n/)
-  const start = lines.findIndex(line => /^#{1,6}\s+\**(?:aprovações|aprovados|approvals)\**\s*[:#]*\s*$/i.test(line))
+  const start = lines.findIndex(line => heading.test(line))
   if (start < 0) return []
   const end = lines.findIndex((line, i) => i > start && /^#{1,6}\s/.test(line))
   return lines.slice(start + 1, end < 0 ? undefined : end).flatMap(line => {

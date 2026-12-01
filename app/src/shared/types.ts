@@ -14,6 +14,8 @@ import type { ExportFormat } from './exportMeeting'
 export type CalendarLinkInfo = { id: string; name: string; host: string }
 import type { Access, PermissionKind, PermissionStatus } from '../main/permissions'
 import type { AgencyDraftResult } from './agencyDraft'
+import type { DraftSendRequest, DraftSendResult } from './draftSend'
+import type { TranscriptHit } from './transcriptSearch'
 import type { MeetingWorkflow, WorkflowInput } from './meetingWorkflows'
 /** a recipe tried out: its text (and, across meetings, its sources), or why it couldn't run */
 export type RecipeTestResult =
@@ -176,6 +178,12 @@ export type YogurtApi = {
     /** writes the enhanced notes again */
     writeAgain(meetingId: string, note?: string, templateId?: string): Promise<boolean>
     agencyDraft(meetingId: string, actionId: string): Promise<AgencyDraftResult>
+    /** opens a recipe's text as a draft in Gmail, the mail app or WhatsApp; main builds the link, nothing is sent */
+    openDraft(request: DraftSendRequest): Promise<DraftSendResult>
+    /** the pre-meeting brief a reminder asked this note to show (once), or null */
+    takeBrief(meetingId: string): Promise<{ folderId: string; before: number } | null>
+    /** a reminder was clicked for this note while it is open: take its brief */
+    onBrief(cb: (meetingId: string) => void): () => void
     stop(meetingId: string): Promise<void>
     /** the summaries written over (by Write again, an AI app, a restore or the first edit), newest first */
     versions(meetingId: string): Promise<NoteVersion[]>
@@ -416,7 +424,9 @@ export type YogurtApi = {
     get(domain: string): Promise<{ company: DirectoryCompany; people: DirectoryPerson[]; meetings: MeetingCard[] } | null>
   }
   /** finds meetings by date, title, attendees, folders, transcript and notes; nothing typed: the latest. folder: only the meetings in it */
-  search: { query(q: string, folder?: string, people?: Person[]): Promise<SearchResult[]>; people(): Promise<Person[]> }
+  search: { query(q: string, folder?: string, people?: Person[]): Promise<SearchResult[]>; people(): Promise<Person[]>
+    /** transcript lines that match, with their time, newest meetings first */
+    lines(q: string, folder?: string): Promise<TranscriptHit[]> }
   /** named folders of meetings; a meeting can be in several, and deleting a folder keeps its meetings */
   folders: {
     projectTasks(id: string): Promise<ProjectTask[]>

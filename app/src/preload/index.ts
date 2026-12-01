@@ -142,6 +142,13 @@ const api: YogurtApi = {
     dismissPeopleChange: (id, membership) => ipcRenderer.invoke('notes:dismiss-people-change', id, membership),
     writeAgain: (id, note, templateId) => ipcRenderer.invoke('notes:write-again', id, note, templateId),
     agencyDraft: (id, kind) => ipcRenderer.invoke('notes:agency-draft', id, kind),
+    openDraft: (request) => ipcRenderer.invoke('notes:open-draft', request),
+    takeBrief: (id) => ipcRenderer.invoke('notes:take-brief', id),
+    onBrief: (cb) => {
+      const on = (_e: unknown, id: string) => cb(id)
+      ipcRenderer.on('notes:brief', on)
+      return () => { ipcRenderer.removeListener('notes:brief', on) }
+    },
     stop: (id) => ipcRenderer.invoke('notes:stop', id),
     versions: (id) => ipcRenderer.invoke('notes:versions', id),
     restoreVersion: (id, versionId) => ipcRenderer.invoke('notes:restore-version', id, versionId),
@@ -335,7 +342,7 @@ const api: YogurtApi = {
   },
   people: { list: () => ipcRenderer.invoke('people:list'), get: (key) => ipcRenderer.invoke('people:get', key) },
   companies: { list: () => ipcRenderer.invoke('companies:list'), get: (domain) => ipcRenderer.invoke('companies:get', domain) },
-  search: { query: (q, folder, people) => ipcRenderer.invoke('search:query', q, folder, people), people: () => ipcRenderer.invoke('search:people') },
+  search: { query: (q, folder, people) => ipcRenderer.invoke('search:query', q, folder, people), people: () => ipcRenderer.invoke('search:people'), lines: (q, folder) => ipcRenderer.invoke('search:lines', q, folder) },
   folders: {
     projectTasks: (id) => ipcRenderer.invoke('folders:project-tasks', id),
     allProjectTasks: () => ipcRenderer.invoke('folders:all-project-tasks'),
