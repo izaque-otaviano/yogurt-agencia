@@ -11,6 +11,7 @@ import { Drive } from './drive'
 import { KEYRING, newDataKey, ready as cryptoReady, unwrapDataKey, wrapDataKey } from './envelope'
 import { GoogleCalendarError, googleCalendarList, googleEvents, type GoogleCalendar, type GoogleEvent, type GoogleListError } from './googleCalendar'
 import { refresh, revoke, signIn, SignInError, type GoogleClient, type Tokens } from './googleAuth'
+import { SecretStorageUnavailable } from '../secretStorage'
 import { formatRecoveryKey, newRecoveryKey, parseRecoveryKey } from './recoveryKey'
 
 export type AccountStatus =
@@ -20,9 +21,10 @@ export type AccountStatus =
 
 export type SignInResult =
   | { ok: true; status: AccountStatus; recoveryKey?: string }
-  | { ok: false; error: 'not-configured' | 'cancelled' | 'scopes' | 'timeout' | 'failed' | 'offline' }
+  /** no-keychain: this computer can't keep the Google tokens encrypted (secretStorage.ts), so nothing was saved */
+  | { ok: false; error: 'not-configured' | 'cancelled' | 'scopes' | 'timeout' | 'failed' | 'offline' | 'no-keychain' }
 
-export type KeyResult = { ok: true } | { ok: false; error: 'length' | 'typo' | 'wrong-key' | 'offline' }
+export type KeyResult = { ok: true } | { ok: false; error: 'length' | 'typo' | 'wrong-key' | 'offline' | 'no-keychain' }
 
 type Stored = { email: string; tokens: string; recovery?: string; dataKey?: string; syncedAt?: number }
 
@@ -58,7 +60,8 @@ export function createAccount(d: {
         throw e
       }
       tokens = t
-      write({ ...read()!, tokens: d.seal(JSON.stringify(t)) })
+      // no system keychain any more: the fresh token is used from memory, never written down unencrypted
+      try { write({ ...read()!, tokens: d.seal(JSON.stringify(t)) }) } catch (e) { if (!(e instanceof SecretStorageUnavailable)) throw e }
     }
     return t.access
   }
@@ -113,8 +116,13 @@ export function createAccount(d: {
       try { t = await signIn({ client: d.client, openExternal: d.openExternal, fetcher, now }) } catch (e) {
         return { ok: false, error: e instanceof SignInError ? e.reason : 'offline' }
       }
+      let sealed: string
+      try { sealed = d.seal(JSON.stringify(t)) } catch (e) {
+        if (e instanceof SecretStorageUnavailable) return { ok: false, error: 'no-keychain' }
+        throw e
+      }
       tokens = t; listCache = null; listError = null; calendarCache = null
-      write({ email: t.email, tokens: d.seal(JSON.stringify(t)) })
+      write({ email: t.email, tokens: sealed })
       try {
         await cryptoReady()
         const keyring = (await drive().list(KEYRING)).find(f => f.name === KEYRING)
@@ -144,7 +152,10 @@ export function createAccount(d: {
       } catch { return { ok: false, error: 'offline' } }
       let dataKey: Uint8Array
       try { dataKey = unwrapDataKey(parsed.secret, s.email, keyring) } catch { return { ok: false, error: 'wrong-key' } }
-      write({ ...s, recovery: d.seal(formatRecoveryKey(parsed.secret)), dataKey: d.seal(Buffer.from(dataKey).toString('base64')) })
+      try { write({ ...s, recovery: d.seal(formatRecoveryKey(parsed.secret)), dataKey: d.seal(Buffer.from(dataKey).toString('base64')) }) } catch (e) {
+        if (e instanceof SecretStorageUnavailable) return { ok: false, error: 'no-keychain' }
+        throw e
+      }
       return { ok: true }
     },
 

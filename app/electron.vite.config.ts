@@ -2,6 +2,7 @@ import { resolve } from 'node:path'
 import { defineConfig } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { contentSecurityPolicy } from './src/shared/csp'
 
 export default defineConfig({
   main: {
@@ -25,11 +26,10 @@ export default defineConfig({
       react(),
       tailwindcss(),
       {
-        // Strict CSP for shipped builds; dev needs inline scripts for hot reload.
+        // Strict CSP for shipped builds (src/shared/csp.ts); dev adds the Vite server's inline refresh script and websocket.
         name: 'yogurt-csp',
-        apply: 'build',
-        transformIndexHtml: (html: string) =>
-          html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; media-src 'self' blob: yogurt-audio:" />`),
+        transformIndexHtml: (html: string, ctx: { server?: unknown }) =>
+          html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy({ dev: !!ctx.server })}" />`),
       },
     ],
   },

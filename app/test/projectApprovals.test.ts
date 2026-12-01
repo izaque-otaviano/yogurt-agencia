@@ -26,7 +26,7 @@ const approval: ApprovalInput = { title: 'Home', version: 'V1', approvedBy: 'Ana
 
 it('records a replacement as a new entry and prevents a stale or cross-project replacement', () => {
   const { store } = profile()
-  const folder = store.createFolder('Morifarma'), other = store.createFolder('Outro')
+  const folder = store.createFolder('Padaria Aurora'), other = store.createFolder('Outro')
   const m = newMeeting(store, 'Revisão')
   const newer = newMeeting(store, 'Revisão final', 2000)
   expect(store.recordProjectApproval('first', folder.id, m.id, approval)).toBe(true)
@@ -66,7 +66,7 @@ it('links only evidence from that meeting and retains the record when the meetin
 
 it('restores an entire approval chain and adds another version for an existing project', async () => {
   const from = profile(), into = profile()
-  const folder = from.store.createFolder('Morifarma')
+  const folder = from.store.createFolder('Padaria Aurora')
   const m = newMeeting(from.store, 'Revisão')
   const shot = from.store.addSnapshot(m.id, 70, 'Figma', Uint8Array.of(1, 2))
   from.store.recordProjectApproval('first', folder.id, m.id, { ...approval, snapshotId: shot.id })

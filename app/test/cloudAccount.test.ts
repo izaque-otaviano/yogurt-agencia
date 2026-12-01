@@ -1,9 +1,10 @@
 import { describe, expect, it, beforeAll } from 'vitest'
-import { mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAccount } from '../src/main/cloud/account'
 import { ready } from '../src/main/cloud/envelope'
+import { SecretStorageUnavailable } from '../src/main/secretStorage'
 
 beforeAll(async () => { await ready() })
 
@@ -72,6 +73,18 @@ describe('Google account and recovery key', () => {
     expect(text).toContain('eu@gmail.com')
     for (const plain of ['"refresh":"r"', key]) expect(text).not.toContain(plain)
     expect(Object.keys(JSON.parse(text)).sort()).toEqual(['dataKey', 'email', 'recovery', 'tokens'])
+  })
+  it('no system keychain: sign-in saves no tokens and says why', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'acct-')), 'account.json')
+    const a = createAccount({
+      file, client: { id: 'id', secret: 's' },
+      seal: () => { throw new SecretStorageUnavailable() }, open: s => s,
+      openExternal: async (u) => { const url = new URL(u); void fetch(`${url.searchParams.get('redirect_uri')}/?code=c&state=${url.searchParams.get('state')}`) },
+      changed: () => {}, fetcher: google(new Map()),
+    })
+    expect(await a.signIn()).toEqual({ ok: false, error: 'no-keychain' })
+    expect(existsSync(file)).toBe(false)
+    expect(a.status().status).toBe('signed-out')
   })
   it('signing out forgets the account here', async () => {
     const a = computer(new Map())

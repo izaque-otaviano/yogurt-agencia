@@ -11,6 +11,7 @@ import { xaiTranscribe } from './xai'
 import { silentWav } from './openaiCompat'
 import type { XaiBudget } from './budget'
 import { endpointOf } from './providers'
+import { SecretStorageUnavailable } from '../secretStorage'
 
 export type AiView = {
   settings: AiSettings
@@ -19,8 +20,12 @@ export type AiView = {
   local: Awaited<ReturnType<SetupController['localModels']>> | null
   firstRun: boolean
   xaiUsage?: ReturnType<XaiBudget['view']>
+  /** ai:save-key only: why the key was not saved (no system keychain), in the person's words */
+  keyError?: string
 }
 
+/** a base URL's host (with its port), lower case; '' when it can't be read */
+const hostOf = (url: string): string => { try { return new URL(url).host.toLowerCase() } catch { return '' } }
 const isTask = (x: unknown): x is AiTask => x === 'transcription' || x === 'summary'
 /** a provider id (groq, xai or a custom one) as a choice, to find its endpoint */
 const choiceFor = (provider: string, model: string): AiChoice =>
@@ -85,10 +90,14 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; budget: XaiBud
     void d.setup().start()
     return view()
   })
-  ipcMain.handle('ai:save-key', (_e, provider: unknown, key: unknown) => {
+  ipcMain.handle('ai:save-key', async (_e, provider: unknown, key: unknown) => {
     if (typeof provider !== 'string' || typeof key !== 'string' || !key.trim() || key.length > 500) return view()
     if (provider !== GROQ.id && provider !== XAI.id && !read().custom.some((p) => p.id === provider)) return view()
-    d.keys.set(provider, key); changed()
+    try { d.keys.set(provider, key) } catch (e) {
+      if (e instanceof SecretStorageUnavailable) return { ...(await view()), keyError: e.message }
+      throw e
+    }
+    changed()
     return view()
   })
   ipcMain.handle('ai:remove-key', (_e, provider: unknown) => { if (typeof provider === 'string') { d.keys.remove(provider); changed() } return view() })
@@ -101,6 +110,10 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; budget: XaiBud
     if (!name) return { ok: false as const, error: 'no-name' as const }
     const ai = read()
     const id = typeof x.id === 'string' && ai.custom.some((c) => c.id === x.id) ? x.id : `custom-${randomUUID().slice(0, 8)}`
+    // a key goes only to the server it was typed for: an edit that points the provider at another host forgets it,
+    // so the person types it again for the new one (never sent somewhere else unnoticed)
+    const before = ai.custom.find((c) => c.id === id)
+    if (before && hostOf(before.baseUrl) !== hostOf(baseUrl)) d.keys.remove(id)
     save({ ...ai, custom: [...ai.custom.filter((c) => c.id !== id), { id, name, baseUrl }] })
     return { ok: true as const, id }
   })

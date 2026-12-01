@@ -42,7 +42,7 @@ export function appMenuTemplate(name = app.name, sidebar?: { open: boolean | nul
       { type: 'separator' },
       { role: 'reload', label: t('Reload') },
       { role: 'forceReload', label: t('Force Reload') },
-      { role: 'toggleDevTools', label: t('Toggle Developer Tools') },
+      ...devTools(),
       { type: 'separator' },
       { role: 'resetZoom', label: t('Actual Size') },
       { role: 'zoomIn', label: t('Zoom In') },
@@ -85,7 +85,7 @@ function pcMenuTemplate(sidebar?: { open: boolean | null; toggle(): void }): Men
       { type: 'separator' },
       { role: 'reload', label: t('Reload') },
       { role: 'forceReload', label: t('Force Reload') },
-      { role: 'toggleDevTools', label: t('Toggle Developer Tools') },
+      ...devTools(),
       { type: 'separator' },
       { role: 'resetZoom', label: t('Actual Size') },
       { role: 'zoomIn', label: t('Zoom In') },
@@ -97,6 +97,11 @@ function pcMenuTemplate(sidebar?: { open: boolean | null; toggle(): void }): Men
       { role: 'minimize', label: t('Minimize'), accelerator: 'Ctrl+M' },
     ] },
   ]
+}
+
+/** Toggle Developer Tools: in development only; a packaged Goma has no DevTools (windowSecurity.ts) */
+function devTools(): MenuItemConstructorOptions[] {
+  return app.isPackaged ? [] : [{ role: 'toggleDevTools', label: t('Toggle Developer Tools') }]
 }
 
 /** Sets the menu, and sets it again when the interface language changes */

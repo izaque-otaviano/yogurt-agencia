@@ -76,8 +76,11 @@ export async function signIn(o: { client: GoogleClient; openExternal: (url: stri
       server = createServer((req, res) => {
         const url = new URL(req.url ?? '/', 'http://127.0.0.1')
         if (url.pathname !== '/') { res.writeHead(404).end(); return }
+        // an answer without this sign-in's state is not Google's answer to it (another page, or someone guessing the
+        // port): refused, and the listener keeps waiting for the real one instead of ending the sign-in
+        if (url.searchParams.get('state') !== state) { res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }).end('Bad request'); return }
         const error = url.searchParams.get('error'), got = url.searchParams.get('code')
-        const good = !error && !!got && url.searchParams.get('state') === state
+        const good = !error && !!got
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }).end(page(good))
         if (good) resolve({ code: got!, redirect })
         else reject(new SignInError(error === 'access_denied' ? 'cancelled' : 'failed', `google sign-in: ${error ?? 'bad answer'}`))

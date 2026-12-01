@@ -7,6 +7,7 @@ import { onRecordingEvent, recordingFinished } from './capture'
 import { onMeetingChange, onMeetingStart, onMeetingStop, stopSavePending } from './meeting'
 import { micIsOff, type WidgetView } from '../shared/types'
 import { floatingType, floatOverFullScreen } from './float'
+import { lockNavigation, windowPreferences } from './windowSecurity'
 import { isFake } from './paths'
 import { t, onLanguage } from '../shared/i18n'
 import { widgetLayout, widgetDragLayout, widgetRestLayout, widgetSizedPill, widgetContains, type WidgetSurface, type WidgetLayout } from '../shared/widgetMorph'
@@ -39,8 +40,9 @@ function createWindow(os = 'darwin'): BrowserWindow {
     // CSS owns the outline; macOS corner clipping cuts through its border.
     frame: false, transparent: true, roundedCorners: false, hasShadow: false, resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
     skipTaskbar: true, focusable: false, acceptFirstMouse: true, show: false,
-    webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: false, backgroundThrottling: false },
+    webPreferences: windowPreferences({ backgroundThrottling: false }),
   })
+  lockNavigation(w.webContents)
   floatOverFullScreen(w)
   w.setIgnoreMouseEvents(true, { forward: true })
   const hash = 'widget'

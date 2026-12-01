@@ -1,6 +1,10 @@
 import { importPhoneRecording } from './companion/phoneImport'
 import { loadWindowState, placeWindow, saveWindowState } from './windowState'
 import { trustSystemCertificates } from './systemCerts'
+import { createSecretSealer } from './secretStorage'
+import { blockDevToolsShortcuts, installPermissionHandlers, windowPreferences } from './windowSecurity'
+import { createRecordingConsent } from './mcp/recordingConsent'
+import { recordingConsentLabels } from '../shared/recordingConsentLabels'
 import { createSavedTranscriptions } from './savedTranscription'
 import { transcriptionBusy } from '../shared/transcription'
 import { hookAudioUploads } from './audioUploadIpc'
@@ -21,7 +25,7 @@ import { isAppRoute } from '../shared/routes'
 import { resumesNote } from '../shared/agendaNote'
 import { relaunchOptions, stripAppImageEnv } from './relaunch'
 import { capabilities, micListHelper, platformOf, supportedKinds } from '../shared/platform'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, powerMonitor, protocol, safeStorage, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, Notification, powerMonitor, protocol, safeStorage, screen, session, shell } from 'electron'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import { basename, join } from 'node:path'
@@ -201,7 +205,7 @@ function createWindow() {
     ...windowChrome(process.platform, nativeTheme.shouldUseDarkColors),
     show: false,
     // hidden pages would otherwise pause timers and animations
-    webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: false, ...(BACKGROUND ? { backgroundThrottling: false } : {}) },
+    webPreferences: windowPreferences(BACKGROUND ? { backgroundThrottling: false } : {}),
   })
   presentMain = keepMainWindow(win, { background: BACKGROUND, canClose: () => allowQuit, activate: () => app.focus({ steal: true }),
     closeTo: () => closeAction(process.platform, menuBar?.shown() ?? true), glass: process.platform === 'darwin', lift: process.platform === 'darwin' })
@@ -685,8 +689,12 @@ function startDetection() {
   }
 }
 
+// packaged builds: DevTools are off in every window (windowSecurity.ts), and their shortcuts do nothing
+blockDevToolsShortcuts()
 app.whenReady().then(() => {
   if (!primary) return
+  // the pages may only write to the clipboard; Chromium permissions (mic, camera, location…) are refused
+  installPermissionHandlers(session.defaultSession)
   console.info('APP', `trusting ${systemCerts} certificates from the system on top of the built-in ones`)
   // #147: which start this was (login, an AI app, an update, the person), so a log says what opened Goma
   const started = startReason({ argv: process.argv, env: process.env, parent: parentName(), openedAtLogin: openedAtLogin() })
@@ -720,10 +728,12 @@ app.whenReady().then(() => {
   if (!isFake()) syncLoginItem(settings.openAtLogin)
   // Windows and Linux: the calendar is a pasted private calendar address, kept sealed with the system keychain
   // a Mac: the same links, next to its own calendars (Settings → Calendars → Add a calendar link)
-  // no keychain (Linux without a secret service): scrambled, not encrypted, so a secret isn't readable at a glance
-  const sealSecret = (plain: string) => (safeStorage.isEncryptionAvailable() ? `k:${safeStorage.encryptString(plain).toString('base64')}` : `b:${Buffer.from(plain).toString('base64')}`)
-  const openSecret = (sealed: string) => (sealed.startsWith('k:') ? safeStorage.decryptString(Buffer.from(sealed.slice(2), 'base64'))
-    : sealed.startsWith('b:') ? Buffer.from(sealed.slice(2), 'base64').toString() : sealed.replace(/^p:/, ''))
+  // no real keychain (Linux without a secret service, or Chromium's fixed 'basic_text' key): API keys, tokens and
+  // calendar addresses are not saved at all (SecretStorageUnavailable says why); fake mode (tests) keeps the old
+  // scrambled fallback. What older versions saved that way is still read.
+  const { seal: sealSecret, open: openSecret } = createSecretSealer(safeStorage, { lenient: isFake() })
+  // the phone companion's own pairing key (not an API key or token, and the companion is off): the old fallback
+  const { seal: sealCompanionSecret } = createSecretSealer(safeStorage, { lenient: true })
   const calendarLinks = caps.calendar ? createCalendarLinks({
     file: join(userDataDir(), 'settings.json'), get: getCalendar, seal: sealSecret, open: openSecret,
   }) : null
@@ -1293,6 +1303,17 @@ app.whenReady().then(() => {
     beforeExport: () => { notes.retryDrafts(); return notes.pendingDraftId() } })
   // AI apps change things only through the functions behind the app's own buttons
   const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => { if (r === 'saved') win?.webContents.send('meetings:changed'); return r }
+  // an AI app's start_recording waits for the person's Allow in Goma; no answer in 30 s is a no.
+  // Fake mode (tests) answers by itself: YOGURT_FAKE_RECORDING_CONSENT=deny refuses
+  const confirmRecording = createRecordingConsent(async (signal) => {
+    if (isFake()) return process.env.YOGURT_FAKE_RECORDING_CONSENT !== 'deny'
+    const words = recordingConsentLabels()
+    const parent = win && !win.isDestroyed() && win.isVisible() ? win : undefined
+    app.focus({ steal: true })
+    const options = { type: 'question' as const, title: 'Goma', message: words.message, detail: words.detail, buttons: [words.allow, words.deny], defaultId: 1, cancelId: 1, noLink: true, signal }
+    const { response } = parent ? await dialog.showMessageBox(parent, options) : await dialog.showMessageBox(options)
+    return response === 0
+  })
   void hookMcp({
     store, profile: userDataDir(), me, version: app.getVersion(),
     enabled: () => !!loadSettings(settingsFile).aiApps, setEnabled: (on) => { updateSettings(settingsFile, { aiApps: on || undefined }) },
@@ -1315,6 +1336,7 @@ app.whenReady().then(() => {
       setSummary: (id, md) => noteSaved(id, notes.replace(id, 'enhanced', md)),
       rewriteSummary: (id, instruction) => (['waiting', 'writing'].includes(notes.view(id).status) || !writeAgain(id, instruction) ? 'busy' : 'queued'),
       notesReady,
+      confirmRecording,
       startRecording: (o) => recordingControls?.start(o) ?? Promise.resolve({ error: 'failed' as const }),
       pauseRecording: (id, paused) => recordingControls?.pause(id, paused) ?? false,
       stopRecording: (id) => { if (activeMeeting()?.id !== id) return false; stopMeeting(id, 'ai-app'); return true },
@@ -1584,7 +1606,7 @@ app.whenReady().then(() => {
   // Linux without a secret service: the key is only scrambled on disk (the file is the person's own, mode 600)
   if (companionOn && !safeStorage.isEncryptionAvailable()) console.warn('COMPANION key not sealed: no system keychain')
   const companionReady = !companionOn ? Promise.resolve(undefined) : createCompanion({
-    store, userDataDir: userDataDir(), seal: sealSecret, open: openSecret, appVersion: app.getVersion(),
+    store, userDataDir: userDataDir(), seal: sealCompanionSecret, open: openSecret, appVersion: app.getVersion(),
     deviceName: () => os.hostname().replace(/\.local$/i, ''), recording: () => !!activeMeeting(),
     log: (...parts) => console.info(...parts),
     // the phone's question asked like one in Ask (it is kept there too), answered once it's written

@@ -10,7 +10,7 @@ import { join } from 'node:path'
 const out = process.argv[2] ?? join(tmpdir(), 'goma-shell'); mkdirSync(out, { recursive: true })
 const theme = process.argv[3] ?? 'light'
 const profile = mkdtempSync(join(tmpdir(), 'goma-shell-'))
-const base = { theme, myName: 'Izaque', summaryLanguage: 'pt-BR' }
+const base = { theme, myName: 'Ana', summaryLanguage: 'pt-BR' }
 writeFileSync(join(profile, 'settings.json'), JSON.stringify({ ...base, introSeen: true, welcomed: true, aiChosen: true }))
 const env = { ...process.env, YOGURT_FAKE: '1', YOGURT_USER_DATA: profile, YOGURT_SYSTEM_LANGUAGES: 'pt-BR', YOGURT_FAKE_PLATFORM: process.env.SHELL_PLATFORM ?? 'darwin' }
 const launch = async (wait = 'home') => {
@@ -25,11 +25,11 @@ const launch = async (wait = 'home') => {
 let { app, page } = await launch(); await app.close()
 const db = new DatabaseSync(join(profile, 'yogurt.db'), { timeout: 5000 })
 const people = [
-  [{ name: 'Marina Souza', email: 'marina@bistrolume.com.br' }, { name: 'Carlos Lima', email: 'carlos@bistrolume.com.br' }],
-  [{ name: 'Dra. Paula Lima', email: 'paula@clinicavita.com.br' }],
-  [{ name: 'Marina Souza', email: 'marina@bistrolume.com.br' }, { name: 'Rafa Dias', email: 'rafa.dias@gmail.com' }],
+  [{ name: 'Marina Souza', email: 'marina@estudionorte.com.br' }, { name: 'Carlos Lima', email: 'carlos@estudionorte.com.br' }],
+  [{ name: 'Dra. Paula Lima', email: 'paula@atelieriris.com.br' }],
+  [{ name: 'Marina Souza', email: 'marina@estudionorte.com.br' }, { name: 'Rafa Dias', email: 'rafa.dias@gmail.com' }],
 ]
-const titles = ['Revisão da home - Bistrô Lume', 'Kickoff site Clínica Vita', 'Ajustes do cardápio digital', 'Alinhamento semanal da equipe']
+const titles = ['Revisão da home - Estúdio Norte', 'Kickoff site Ateliê Íris', 'Ajustes do cardápio digital', 'Alinhamento semanal da equipe']
 titles.forEach((title, i) => {
   const id = randomUUID(), at = i === 0 ? Date.now() - 3600_000 : Date.now() - i * 86400_000 - 3600_000
   db.prepare("INSERT INTO meetings (id,title,started_at,ended_at,attendees,state,starred) VALUES (?,?,?,?,?,'done',?)").run(id, title, at, at + 45 * 60_000, JSON.stringify(people[i % 3]), i === 0 ? 1 : 0)
@@ -39,7 +39,7 @@ db.close()
 ;({ app, page } = await launch())
 const shot = async (name) => { await page.waitForTimeout(600); await page.screenshot({ path: join(out, `${theme}-${name}.png`) }); console.log('  ok', name) }
 const step = async (name, f) => { try { await f(); await shot(name) } catch (e) { console.log('  FAIL', name, e.message.split('\n')[0]) } }
-for (const [name, color] of [['Bistrô Lume', 'orange'], ['Clínica Vita', 'green'], ['Agência interna', 'violet']]) await page.evaluate(([n, c]) => window.yogurt.folders.create(n, { color: c, icon: 'folder' }), [name, color]).catch(e => console.log('  folder', e.message.split('\n')[0]))
+for (const [name, color] of [['Estúdio Norte', 'orange'], ['Ateliê Íris', 'green'], ['Agência interna', 'violet']]) await page.evaluate(([n, c]) => window.yogurt.folders.create(n, { color: c, icon: 'folder' }), [name, color]).catch(e => console.log('  folder', e.message.split('\n')[0]))
 await page.waitForTimeout(600)
 await step('01-inicio', async () => {})
 await step('02-busca', async () => { await page.locator('h1').first().click(); await page.keyboard.press('Meta+k'); await page.getByTestId('search').waitFor({ timeout: 3000 }) })

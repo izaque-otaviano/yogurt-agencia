@@ -21,7 +21,7 @@ vi.mock('electron', () => ({
   BrowserWindow: class {
     static getAllWindows() { return state.windows }
     bounds: any; options: any; dead = false; listeners = new Map<string, () => void>()
-    webContents = Object.assign(new EventEmitter(), { send: vi.fn(), isLoadingMainFrame: vi.fn(() => false), setBackgroundThrottling: vi.fn() })
+    webContents = Object.assign(new EventEmitter(), { send: vi.fn(), isLoadingMainFrame: vi.fn(() => false), setBackgroundThrottling: vi.fn(), setWindowOpenHandler: vi.fn() })
     constructor(options: any) { this.options = options; this.bounds = { x: options.x, y: options.y, width: options.width, height: options.height }; state.windows.push(this) }
     getBounds() { return { ...this.bounds } }
     setBounds(bounds: any) { this.bounds = bounds }
@@ -35,6 +35,7 @@ vi.mock('electron', () => ({
     close() { this.destroy() }
     loadFile() { return Promise.resolve() }
   },
+  app: { isPackaged: false, on: vi.fn() },
   ipcMain: { on: (name: string, fn: (...args: any[]) => unknown) => state.handlers.set(name, fn), handle: vi.fn() },
   Notification: class {
     static isSupported() { return state.supported }

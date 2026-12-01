@@ -4,15 +4,20 @@ import type { WidgetLayout } from '../shared/widgetMorph'
 import { contextBridge, ipcRenderer } from 'electron'
 import { capabilities, platformOf } from '../shared/platform'
 import { phoneCompanionOn, type CompanionStatus } from '../shared/companion'
+import { preloadEnvFrom } from '../shared/preloadEnv'
 import type { ChatView, ConversationSummary, ConversationView, NoteView, PromptAction, SetupState, UpdateStatus, WidgetView, YogurtApi } from '../shared/types'
+
+// The windows are sandboxed: main's environment comes in as an argument (shared/preloadEnv.ts), and this file uses
+// only what a sandboxed preload has (electron's contextBridge and ipcRenderer, process.platform and process.argv)
+const env = preloadEnvFrom(process.argv)
 
 const api: YogurtApi = {
   reportRendererError: report => ipcRenderer.send('renderer:error', report),
   platform: process.platform,
-  os: platformOf(process.platform, process.env),
-  capabilities: capabilities(platformOf(process.platform, process.env)),
-  fake: process.env.YOGURT_FAKE === '1',
-  phone: phoneCompanionOn(process.env),
+  os: platformOf(process.platform, env),
+  capabilities: capabilities(platformOf(process.platform, env)),
+  fake: env.YOGURT_FAKE === '1',
+  phone: phoneCompanionOn(env),
   setup: {
     state: () => ipcRenderer.invoke('setup:state'),
     onState: (cb) => {

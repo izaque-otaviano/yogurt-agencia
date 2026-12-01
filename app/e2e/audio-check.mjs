@@ -8,7 +8,7 @@ import { join } from 'node:path'
 
 const out = process.argv[2] ?? join(tmpdir(), 'audio-check'); mkdirSync(out, { recursive: true })
 const profile = mkdtempSync(join(tmpdir(), 'yg-ac-'))
-writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: 'light', myName: 'Izaque', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true }))
+writeFileSync(join(profile, 'settings.json'), JSON.stringify({ theme: 'light', myName: 'Ana', introSeen: true, welcomed: true, summaryLanguage: 'pt-BR', aiChosen: true }))
 const env = { ...process.env, YOGURT_FAKE: '1', YOGURT_USER_DATA: profile, YOGURT_SYSTEM_LANGUAGES: 'pt-BR' }
 const launch = async () => { const app = await electron.launch({ args: [join(import.meta.dirname, '../out/main/index.js'), '--no-sandbox'], env }); const page = await app.firstWindow(); await page.getByTestId('home').waitFor({ timeout: 60000 }); return { app, page } }
 let { app } = await launch(); await app.close()

@@ -122,7 +122,21 @@ describe('recording, with changes allowed', () => {
     await call(mcp, 'resume_recording', { id: m.id })
     expect(await call(mcp, 'stop_recording', { id: 'other' })).toMatchObject({ isError: true, text: expect.stringContaining('not the one recording') })
     expect((await call(mcp, 'stop_recording')).text).toContain('Stopped recording')
-    expect(calls.filter((c) => /Recording$/.test(c[0]))).toEqual([['startRecording', { title: 'Standup' }], ['pauseRecording', m.id, true], ['pauseRecording', m.id, false], ['stopRecording', m.id]])
+    expect(calls.filter((c) => /Recording$/.test(c[0]))).toEqual([['confirmRecording'], ['startRecording', { title: 'Standup' }], ['pauseRecording', m.id, true], ['pauseRecording', m.id, false], ['stopRecording', m.id]])
+  })
+  it('asks the person first: refused (or no answer) means nothing is recorded, and the AI app is told why', async () => {
+    const { mcp, calls, logs } = setup({ changes: true, app: { confirmRecording: async () => false } })
+    expect(await call(mcp, 'start_recording', { title: 'Standup' })).toMatchObject({ isError: true, text: expect.stringContaining('did not allow the recording') })
+    expect(calls.map((c) => c[0])).not.toContain('startRecording')
+    expect(logs).toContain('start_recording refused by the person')
+    expect(await call(mcp, 'stop_recording')).toMatchObject({ isError: true, text: 'Goma is not recording.' })
+  })
+  it('asks before every start, and only when nothing records already', async () => {
+    const { mcp, calls } = setup({ changes: true })
+    await json(mcp, 'start_recording', { title: 'Standup' })
+    expect(await call(mcp, 'start_recording')).toMatchObject({ isError: true, text: expect.stringContaining('already recording') })
+    expect(calls.filter((c) => c[0] === 'confirmRecording')).toHaveLength(1)
+    expect(calls.map((c) => c[0]).filter((n) => /^(confirm|start)Recording$/.test(n))).toEqual(['confirmRecording', 'startRecording'])
   })
   it('takes notes for a calendar event, and says when the event is gone', async () => {
     const { mcp, calls } = setup({ changes: true })
