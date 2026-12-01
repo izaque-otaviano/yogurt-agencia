@@ -184,7 +184,7 @@ const Row = memo(function Row({ line: l, focused, name, playing, playable, focus
 export function Transcript({ id, notice, processing=false, replacing=false, recording, inline = false, active = true, onClose, focus, toolbar }: {
   id: string; notice?: TranscriptNotice; processing?:boolean; replacing?:boolean; recording: boolean; inline?: boolean; active?: boolean; toolbar?: HTMLElement | null; onClose?: () => void
   /** a line to show and mark (an answer's source): ms into the meeting; seq: each time it is asked for */
-  focus?: { ms: number; match?: string; seq: number }
+  focus?: { ms: number; match?: string; seq: number; /** Goma: also play from that line (a transcript search hit) */ play?: boolean }
 }) {
   const { lines:savedLines, draft, live, loaded, failed, retry } = useLines(id,replacing)
   const allLines=useMemo(()=>replacing?transcriptReplacement(savedLines,draft):savedLines,[savedLines,draft,replacing])
@@ -352,6 +352,16 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
 
   // the line an answer pointed to: in the middle of the panel, marked, and the list's tab stop
   const [focusedKey, setFocusedKey] = useState<string>()
+  // Goma: a search hit plays from its line once the recording is ready (its player mounts after the tracks load)
+  const [playAt, setPlayAt] = useState<{ ms: number; seq: number }>()
+  const played = useRef<number | undefined>(undefined)
+  useEffect(() => {
+    if (!playAt || played.current === playAt.seq || !active || !playable || !player.current) return
+    played.current = playAt.seq
+    follow()
+    player.current.playFrom(playAt.ms)
+  }, [playAt, active, playable])
+  const playLine = useCallback((ms: number) => { if (!playableRef.current) return; follow(); player.current?.playFrom(ms) }, [follow])
   const focusDone = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!active || !focus || focusDone.current === focus.seq || !lines.length) return
@@ -363,6 +373,7 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
     stick.current = false
     setShowAll(true)
     setFocusedKey(focus.match&&!match?undefined:key(l)); setFocusKey(key(l))
+    if (focus.play) setPlayAt({ ms: l.startMs, seq: focus.seq })
     requestAnimationFrame(() => { visibility.current?.programmatic(); rowOf(key(l))?.scrollIntoView({ block: 'center' }) })
   }, [focus?.seq, lines, active])
   useEffect(() => {
@@ -399,7 +410,7 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
   return (
     <Surface style={{ '--playback-inset': `${playbackInset}px` } as CSSProperties} data-testid="transcript-panel" aria-label={t('Transcript')} onKeyDown={(e) => { if (!inline && e.key === 'Escape') { e.stopPropagation(); onClose?.() } }}
       className={inline ? 'transcript-inline' : 'chat-in pointer-events-auto absolute inset-x-0 bottom-1 z-20 mx-auto flex h-[min(44vh,480px)] w-[min(720px,calc(100%-48px))] flex-col rounded-xl border border-line bg-float shadow-[var(--shadow)]'}>
-      <TranscriptFind key={id} lines={lines} list={list} active={active} playbackInset={playbackInset} beforeScroll={() => visibility.current?.programmatic()} onFinding={find} toolbar={toolbar} onClose={!inline ? onClose : undefined} />
+      <TranscriptFind key={id} lines={lines} list={list} active={active} onPlay={playable ? playLine : undefined} playbackInset={playbackInset} beforeScroll={() => visibility.current?.programmatic()} onFinding={find} toolbar={toolbar} onClose={!inline ? onClose : undefined} />
       <div className="transcript-scroll-wrap relative flex min-h-0 flex-1 flex-col">
         <ScrollFade enabled={active && loaded}><ol id="transcript-lines" data-loaded={loaded} data-loading-phase={loadingPhase} data-testid="transcript" data-replacing={replacing&&processing} ref={list} onScroll={onScroll} onWheel={theirs} onTouchStart={theirs} onPointerDown={theirs} onKeyDownCapture={theirs} onKeyDown={onKeyDown} className="loading-content transcript-loading-content flex flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4 pt-2 text-sm leading-[1.55]">
           {!empty && noticeContent && <li className="transcription-notice-slot">{noticeContent}</li>}

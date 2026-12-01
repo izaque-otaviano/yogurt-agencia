@@ -4,6 +4,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { CalEvent } from './calendar'
 import type { Settings } from './settings'
+import type { MeetingBrief } from '../shared/projectTasks'
+import { briefLine, matchEventFolder, type FolderEvidence } from '../shared/reminderBrief'
 
 export const REMINDER_MINUTES = [0, 1, 5, 10] as const
 export type ReminderMinutes = typeof REMINDER_MINUTES[number]
@@ -113,5 +115,33 @@ export function createMeetingReminders(d: {
       void tick()
     },
     stop() { if (timer) clearInterval(timer); timer = undefined },
+  }
+}
+
+/**
+ * Goma: the brief a reminder carries, when the event is about a client folder: the folder of its note when it
+ * already has exactly one, else the one its people, their company or its title point to. null: no folder, or a
+ * brief with nothing to say (the reminder then reads as before).
+ */
+export function reminderBrief(event: Pick<CalEvent, 'title' | 'start' | 'attendees' | 'ownEmail'>, d: {
+  folders: () => FolderEvidence[]
+  /** the folders of the note already prepared for this event, if any */
+  noteFolders?: () => string[]
+  brief: (folderId: string, before: number) => MeetingBrief
+  ownEmails: () => string[]
+  language: string
+}): { folderId: string; line: string } | null {
+  try {
+    const folders = d.folders()
+    if (!folders.length) return null
+    const linked = d.noteFolders?.() ?? []
+    const folderId = linked.length === 1 ? linked[0] : matchEventFolder(event, folders, [...d.ownEmails(), event.ownEmail])
+    const folder = folderId ? folders.find(f => f.id === folderId) : undefined
+    if (!folder) return null
+    const line = briefLine(d.brief(folder.id, event.start), folder.name, d.language)
+    return line ? { folderId: folder.id, line } : null
+  } catch (e) {
+    console.warn('REMINDERS brief failed', e)
+    return null
   }
 }

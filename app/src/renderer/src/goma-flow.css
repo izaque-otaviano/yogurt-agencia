@@ -1,0 +1,53 @@
+/* Goma: the meeting flow — a recipe sent to the person's own app, the tasks card after a meeting, transcript hits */
+
+/* recipe result: open as a draft */
+.draft-send { display: grid; gap: 6px; padding-top: 4px; border-top: 1px solid var(--md-sys-color-outline-variant); }
+.draft-send-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.draft-send-buttons .workspace-button { min-height: 30px; }
+
+/* tasks found after the meeting: compact card above the tabs */
+.quick-tasks {
+  margin-top: 14px; padding: 12px 14px; display: grid; gap: 8px;
+  border: 1px solid var(--md-sys-color-outline-variant); border-radius: var(--md-sys-shape-medium, 12px);
+  background: var(--md-sys-color-surface-container-low); color: var(--md-sys-color-on-surface);
+  font-family: var(--md-sys-font-interface); font-size: 13px;
+}
+.quick-tasks-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.quick-tasks-title { margin: 0; font-size: 14px; font-weight: 600; }
+.quick-tasks-hint { margin: 0; font-size: 12px; color: var(--md-sys-color-on-surface-variant); }
+.quick-tasks-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+.quick-task { display: flex; align-items: flex-start; gap: 8px; padding: 4px 6px; border-radius: 8px; cursor: pointer; }
+.quick-task:hover { background: var(--md-sys-color-surface-container); }
+.quick-task input { margin-top: 2px; width: 15px; height: 15px; flex: none; accent-color: var(--md-sys-color-primary); }
+.quick-task-text { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; }
+.quick-task-title { overflow-wrap: anywhere; line-height: 1.4; }
+.quick-task-meta { display: inline-flex; flex-wrap: wrap; gap: 0 6px; font-size: 12px; color: var(--md-sys-color-on-surface-variant); }
+.quick-task-meta > span + span::before { content: '·'; margin-inline-end: 6px; }
+.quick-tasks-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quick-tasks-spacer { flex: 1; }
+.quick-tasks-folder { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--md-sys-color-on-surface-variant); }
+.quick-tasks-folder select {
+  min-height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); font: inherit; font-size: 13px;
+}
+.quick-tasks .modal-button.primary { width: auto; min-height: 30px; padding-inline: 16px; }
+.quick-task input:focus-visible, .quick-tasks-folder select:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 2px; }
+
+/* Ctrl+K: a transcript line with its time */
+.search-line-text { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 20px; }
+.search-line-time { font-variant-numeric: tabular-nums; }
+.search-meeting.search-line { grid-template-columns: 16px minmax(0, 1fr) fit-content(34%) 22px; }
+
+/* Ask's picker: transcript lines under the meetings and folders */
+.ask-picker-lines { border-top: 1px solid var(--md-sys-color-outline-variant); margin-top: 4px; padding-top: 4px; display: grid; gap: 1px; }
+.ask-picker-lines-title { margin: 2px 8px 2px; font-size: 11px; font-weight: 600; color: var(--md-sys-color-on-surface-variant); }
+.ask-picker .ask-picker-line:not(.text-action) {
+  display: grid; align-items: stretch; gap: 1px; width: 100%; padding: 5px 8px; border-radius: 8px; text-align: start;
+  background: none; border: 0; color: var(--md-sys-color-on-surface); font: inherit; font-size: 13px; cursor: pointer;
+}
+.ask-picker .ask-picker-line:hover, .ask-picker .ask-picker-line:focus-visible { background: var(--md-sys-color-surface-container); }
+.ask-picker-line:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: -2px; }
+.ask-picker .ask-picker-line > .ask-picker-line-text { flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ask-picker-line-text mark { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); border-radius: 3px; }
+.ask-picker .ask-picker-line > .ask-picker-line-meta { flex: none; overflow: visible; white-space: normal; display: flex; gap: 8px; justify-content: space-between; font-size: 12px; color: var(--md-sys-color-on-surface-variant); min-width: 0; }
+.ask-picker-line-meta > .truncate { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

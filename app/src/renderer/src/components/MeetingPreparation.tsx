@@ -6,6 +6,7 @@ import { projectLabels } from '../projectLabels'
 import { InlineError } from './InlineError'
 import { Modal, ModalClose } from './Modal'
 import { TaskMetadata } from './ProjectTasks'
+import { flowLabels } from '../flowLabels'
 
 export function MeetingPreparation({ title, before, meetingId, initialFolderId, openSource, onClose }: {
   title?: string; before: number; meetingId?: string; initialFolderId?: string
@@ -74,11 +75,14 @@ export function MeetingPreparation({ title, before, meetingId, initialFolderId, 
       {brief && !!brief.recent.length && <section className="mt-2">
         <h3 className="mb-1 text-sm font-semibold">{label.approvals}</h3>
         {!brief.recent.some(item => item.approvals.length > 0) && <p className="mb-1 text-xs text-muted">{label.noApprovals}</p>}
-        {brief.recent.map(({ source, approvals }) => <div className="border-b border-line py-2 text-xs" key={source.meetingId}>
+        {brief.recent.map(({ source, approvals, decisions }) => <div className="border-b border-line py-2 text-xs" key={source.meetingId}>
           <div className="flex flex-wrap justify-between gap-1">{review(source)}<time className="text-muted" dateTime={new Date(source.startedAt).toISOString()}>
             {new Intl.DateTimeFormat(language(), { dateStyle: 'medium' }).format(source.startedAt)}
           </time></div>
           {!!approvals.length && <ul className="mt-1 list-disc space-y-1 ps-4">{approvals.map((item, i) => <li key={i}>{item}</li>)}</ul>}
+          {/* Goma: what the summary lists as decided, when no approval was recorded (the reminder's line comes from here) */}
+          {!approvals.length && !!decisions?.length && <><p className="mt-1 text-muted">{flowLabels().decided}</p>
+            <ul className="mt-1 list-disc space-y-1 ps-4">{decisions.slice(0, 3).map((item, i) => <li key={i}>{item}</li>)}</ul></>}
         </div>)}
       </section>}
       {!!questions?.length && <section className="mt-2">

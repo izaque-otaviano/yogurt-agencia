@@ -37,6 +37,8 @@ import { directoryLabels } from '../directoryLabels'
 import { AgencyDraftActions } from '../components/AgencyDraftActions'
 import { RecordApproval } from '../components/ProjectApprovals'
 import { TaskSuggestionReview } from '../components/TaskSuggestionReview'
+import { QuickTasks } from '../components/QuickTasks'
+import { MeetingPreparation } from '../components/MeetingPreparation'
 import { MeetingSnapshots } from '../components/MeetingSnapshots'
 import { DeleteNote } from '../components/DeleteNote'
 import { openAudioUpload } from '../components/AudioUpload'
@@ -81,7 +83,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   onAsk?: (meetingId: string, question: string) => void
   id: string; onTitleChange: (meeting: Pick<MeetingView, 'id' | 'title'>) => void
   /** A citation target: null ms selects notes; seq identifies each Open action. */
-  at?: { ms: number | null; match?: string; seq: number }
+  at?: { ms: number | null; match?: string; seq: number; /** Goma: start playback at that line (a transcript search hit) */ play?: boolean }
   folderSuggestion?: FolderSuggestion
   onResumeRequested?: () => void
 }) {
@@ -101,6 +103,16 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const [pausing, setPausing] = useState(false)
   const [pauseFailed, setPauseFailed] = useState<'pause' | 'resume' | null>(null)
   const [notes, setNotes] = useState<NoteView>()
+  // Goma: a clicked meeting reminder opens this note with the client's full brief
+  const [brief, setBrief] = useState<{ folderId: string; before: number }>()
+  useEffect(() => {
+    let active = true
+    setBrief(undefined)
+    const take = () => void window.yogurt.notes.takeBrief(id).then(value => { if (active && value) setBrief(value) }, () => {})
+    take()
+    const off = window.yogurt.notes.onBrief(changed => { if (changed === id) take() })
+    return () => { active = false; off() }
+  }, [id])
   const [workflows, setWorkflows] = useState<MeetingWorkflow[]>()
   const [workflowsFailed, setWorkflowsFailed] = useState(false)
   const workflowRequest = useRef(0)
@@ -464,6 +476,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           </div>}
           {!trashed && <MeetingSnapshots key={`snapshots-${id}`} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}
             capturing={recording && (window.yogurt.platform === 'darwin' || window.yogurt.fake)} canCapture={!m.paused && !finishing} />}
+          {!trashed && !recording && hasSummary && <QuickTasks key={`quick-tasks-${id}`} id={id} disabled={!!m.stopSavePending} />}
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>
             <div role="tablist" aria-label={t('Meeting view')} className="contents">
             {hasEnhanced && <button ref={summaryButton} id="note-summary-tab" data-testid="note-summary-tab" role="tab" aria-selected={primary === 'notes' && shown === 'enhanced'} aria-controls="note-notes-panel"
@@ -600,6 +613,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
         </footer>
       </div>
       {deleting && <DeleteNote id={id} title={m.title} onDone={() => setDeleting(false)} />}
+      {brief && <MeetingPreparation title={m.title} before={brief.before} meetingId={id} initialFolderId={brief.folderId}
+        openSource={source => { setBrief(undefined); onSource(source) }} onClose={() => setBrief(undefined)} />}
       {namingFolder && <FolderName onDone={(made) => { setNamingFolder(false); if (made) void window.yogurt.folders.add(made.id, id) }} />}
     </div></LoadingContent>
   )

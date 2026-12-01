@@ -15,11 +15,13 @@ import { randomUUID } from 'node:crypto'
 import { sourceOf, type TitleSource } from './titles'
 import { libraryTables } from './library/store'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderIcon, isFolderColor, type FolderAppearance } from '../shared/folderAppearance'
-import { recordedApprovals, type MeetingBrief, type ProjectTaskInFolder, type ProjectTaskInput, type TaskStatus } from '../shared/projectTasks'
+import { recordedApprovals, recordedDecisions, type MeetingBrief, type ProjectTaskInFolder, type ProjectTaskInput, type TaskStatus } from '../shared/projectTasks'
 import type { Snapshot } from '../shared/snapshots'
 import type { ApprovalInput, ProjectApproval } from '../shared/projectApprovals'
 import type { ProjectUpdate } from '../shared/projectUpdate'
 import type { ReviewedTask, TaskSuggestion } from '../shared/taskSuggestions'
+import type { FolderEvidence } from '../shared/reminderBrief'
+import { TRANSCRIPT_HIT_LIMIT, transcriptLineQuery, type TranscriptHit } from '../shared/transcriptSearch'
 import { defaultWorkflows, type MeetingWorkflow, type WorkflowInput } from '../shared/meetingWorkflows'
 import { NOTE_VERSIONS_MAX, type NoteVersion, type NoteVersionReason } from '../shared/noteVersions'
 
@@ -810,6 +812,22 @@ export class Store {
   }
 
   /** Each word can match a different field; dates and folder scope always filter the meeting itself. */
+  /**
+   * Goma: transcript lines that match every word (the last also as a prefix), newest meetings first, each with its
+   * start time. The text index folds case and accents, so "reuniao" finds "reunião".
+   */
+  transcriptLines(q: string, limit = TRANSCRIPT_HIT_LIMIT, folder?: string): TranscriptHit[] {
+    const fts = transcriptLineQuery(q)
+    if (!fts) return []
+    const rows = this.db.prepare(`SELECT s.meeting_id, s.start_ms, s.track, s.speaker, m.title, m.started_at,
+        snippet(segments_fts, 0, '${OPEN}', '${CLOSE}', '…', 18) AS snippet
+      FROM segments_fts JOIN segments s ON s.id = segments_fts.rowid JOIN meetings m ON m.id = s.meeting_id
+      WHERE segments_fts MATCH ? AND s.hidden = 0 AND m.trashed_at IS NULL
+        ${folder == null ? '' : 'AND s.meeting_id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id = ?)'}
+      ORDER BY m.started_at DESC, m.id, s.start_ms LIMIT ?`).all(fts, ...(folder == null ? [] : [folder]), Math.max(1, Math.min(50, limit))) as Row[]
+    return rows.map(r => ({ meetingId: String(r.meeting_id), title: String(r.title), startedAt: Number(r.started_at), startMs: Number(r.start_ms),
+      track: r.track === 'me' ? 'me' : 'them', speaker: r.speaker == null ? null : String(r.speaker), parts: partsOf(String(r.snippet)) }))
+  }
   search(q: string, limit: number, folder?: string, options: SearchOptions = {}): SearchHit[] {
     const parsedPeople = matchSearchPeople(q, this.searchPeople(), options.people, options)
     const people = uniqueSearchPeople([...(options.people ?? []), ...parsedPeople.matches.map(m => m.person)])
@@ -1135,6 +1153,24 @@ export class Store {
     return Number(this.db.prepare(`DELETE FROM meeting_snapshots WHERE id = ? AND meeting_id = ?
       AND EXISTS (SELECT 1 FROM meetings WHERE id = ? AND trashed_at IS NULL)`).run(id, meetingId, meetingId).changes) === 1
   }
+  /** Goma: each folder with everyone's address seen in its meetings, to tell which client an event is about */
+  folderEvidence(): FolderEvidence[] {
+    const rows = this.db.prepare(`SELECT f.id, f.name, m.attendees FROM folders f
+      LEFT JOIN folder_meetings fm ON fm.folder_id = f.id LEFT JOIN meetings m ON m.id = fm.meeting_id AND m.trashed_at IS NULL`).all() as Row[]
+    const folders = new Map<string, FolderEvidence>()
+    for (const r of rows) {
+      const f = folders.get(String(r.id)) ?? { id: String(r.id), name: String(r.name), emails: [] }
+      folders.set(f.id, f)
+      if (typeof r.attendees !== 'string') continue
+      try {
+        for (const p of JSON.parse(r.attendees) as Person[]) {
+          const e = p?.email?.trim().toLowerCase()
+          if (e && !f.emails.includes(e)) f.emails.push(e)
+        }
+      } catch { /* a meeting with unreadable attendees says nothing */ }
+    }
+    return [...folders.values()]
+  }
   meetingBrief(folderId: string, before: number): MeetingBrief {
     const recent = this.db.prepare(`SELECT m.id, m.title, m.started_at, n.enhanced
       FROM folder_meetings fm JOIN meetings m ON m.id = fm.meeting_id LEFT JOIN notes n ON n.meeting_id = m.id
@@ -1142,6 +1178,7 @@ export class Store {
       ORDER BY m.started_at DESC, m.id DESC LIMIT 3`).all(folderId, before).map((row, i) => ({
       source: { n: i + 1, meetingId: String(row.id), title: String(row.title), startedAt: Number(row.started_at), atMs: null },
       approvals: recordedApprovals(String(row.enhanced ?? '')),
+      decisions: recordedDecisions(String(row.enhanced ?? '')),
     }))
     return { tasks: this.projectTasks(folderId).filter(task => task.status !== 'done'), recent }
   }

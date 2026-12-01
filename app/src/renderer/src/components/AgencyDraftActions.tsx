@@ -7,6 +7,8 @@ import { WorkflowLibrary } from './WorkflowLibrary'
 import { Modal, ModalClose } from './Modal'
 import { Menu } from '@base-ui/react/menu'
 import { ChevronDown } from './Icons'
+import { draftSendKinds, type DraftSendKind } from '../../../shared/draftSend'
+import { flowLabels } from '../flowLabels'
 
 export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, workflows, failed, reload, onAsk, children, lead }: {
   id: string; disabled: boolean; showShortcuts: boolean; beforeUse: () => Promise<boolean>
@@ -22,6 +24,7 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
   const [result, setResult] = useState<AgencyDraftResult>()
   const [draft, setDraft] = useState('')
   const [copyStatus, setCopyStatus] = useState<'copied' | 'failed'>()
+  const [sendStatus, setSendStatus] = useState<'opening' | 'opened' | 'cut' | 'failed'>()
   const trigger = useRef<HTMLButtonElement>(null)
   const menuTrigger = useRef<HTMLButtonElement>(null)
   const order = ['figma', 'whatsapp']
@@ -30,10 +33,22 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
   const actions = recipes.filter(item => item.scope === 'meeting')
   const across = onAsk ? recipes.filter(item => item.scope === 'multiple') : []
   const busy = !!action && !result
+  // Goma: the follow-up e-mail and the WhatsApp message open, as drafts, in the person's own app (main builds the link)
+  const send = async (kind: DraftSendKind) => {
+    if (!draft.trim() || sendStatus === 'opening') return
+    setSendStatus('opening')
+    try {
+      const opened = await window.yogurt.notes.openDraft({ kind, meetingId: id, text: draft })
+      if (!opened.ok) { setSendStatus('failed'); return }
+      // a link holds only so much: the rest is on the clipboard, so nothing written is lost
+      if (opened.truncated) await navigator.clipboard.writeText(draft).catch(() => {})
+      setSendStatus(opened.truncated ? 'cut' : 'opened')
+    } catch { setSendStatus('failed') }
+  }
 
   const generate = async (next: MeetingWorkflow) => {
     if (next.scope === 'multiple') { setManage(false); onAsk?.(recipeQuestion(next)); return }
-    setManage(false); setAction(next); setResult(undefined); setDraft(''); setCopyStatus(undefined)
+    setManage(false); setAction(next); setResult(undefined); setDraft(''); setCopyStatus(undefined); setSendStatus(undefined)
     try {
       const nextResult = await beforeUse() ? await window.yogurt.notes.agencyDraft(id, next.id) : { error: 'failed' as const }
       if ('text' in nextResult) setDraft(nextResult.text)
@@ -98,7 +113,7 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
         </>}
         {result && 'text' in result && <>
           <textarea value={draft} aria-label={workflowName(action)} rows={8} spellCheck={false}
-            onChange={(e) => { setDraft(e.target.value); setCopyStatus(undefined) }}
+            onChange={(e) => { setDraft(e.target.value); setCopyStatus(undefined); setSendStatus(undefined) }}
             className="w-full resize-y rounded-lg border border-line bg-[var(--control)] p-2.5 text-sm leading-relaxed" />
           <button type="button" className="modal-button primary" disabled={!draft.trim()} onClick={async () => {
             try { await navigator.clipboard.writeText(draft); setCopyStatus('copied') }
@@ -107,6 +122,16 @@ export function AgencyDraftActions({ id, disabled, showShortcuts, beforeUse, wor
           {copyStatus && <p role="status" className={copyStatus === 'failed' ? 'text-xs text-danger' : 'text-xs text-muted'}>
             {copyStatus === 'failed' ? t("Goma couldn't copy.") : t('Copied')}
           </p>}
+          {draftSendKinds(action.id).length > 0 && <div className="draft-send" data-testid="draft-send">
+            <div className="draft-send-buttons">
+              {draftSendKinds(action.id).map(kind => <button key={kind} type="button" data-testid={`draft-send-${kind}`} className="workspace-button"
+                disabled={!draft.trim() || sendStatus === 'opening'} onClick={() => void send(kind)}>{flowLabels()[kind]}</button>)}
+            </div>
+            <p role="status" data-testid="draft-send-status" className={sendStatus === 'failed' ? 'text-xs text-danger' : 'text-xs text-muted'}>
+              {sendStatus === 'opening' ? flowLabels().opening : sendStatus === 'opened' ? flowLabels().opened : sendStatus === 'cut' ? flowLabels().cut
+                : sendStatus === 'failed' ? flowLabels().openFailed : flowLabels().sendHint}
+            </p>
+          </div>}
         </>}
         {!busy && <ModalClose data-dialog-cancel className="workspace-button">{t('Close')}</ModalClose>}
       </div>

@@ -1,3 +1,6 @@
+import { transcriptJump, type TranscriptHit } from '../../../shared/transcriptSearch'
+import { clock } from '../../../shared/transcript'
+import { flowLabels } from '../flowLabels'
 import { ProgressBar } from './ProgressBar'
 import { InlineError } from './InlineError'
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
@@ -51,7 +54,7 @@ const starters = (chips: ContextTarget[], recording: boolean) => chips.length ==
 
 /** One composer and thread for both the page and the note panel. Draft writes never wait for the model. */
 export function AskConversation({ id, pendingDraftKey, initial, loadError = false, home = false, panel = false, recording = false, onSelect, onSource, onDeleted, onClose, onExpand, openRecipes, openSettings }: {
-  id: string; pendingDraftKey?: string; initial?: ConversationView; loadError?: boolean; home?: boolean; panel?: boolean; recording?: boolean; onDeleted: () => void; onClose?: () => void; onExpand?: () => void; onSelect: (id: string) => void; onSource: (source: LibrarySource, match?: string) => void
+  id: string; pendingDraftKey?: string; initial?: ConversationView; loadError?: boolean; home?: boolean; panel?: boolean; recording?: boolean; onDeleted: () => void; onClose?: () => void; onExpand?: () => void; onSelect: (id: string) => void; onSource: (source: LibrarySource, match?: string, play?: boolean) => void
   /** Goma: the Ask page's shortcuts: all recipes, and Settings > AI models */
   openRecipes?: () => void; openSettings?: () => void
 }) {
@@ -167,6 +170,17 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     return () => { active = false; off(); offMeetings(); offFolders() }
   }, [id])
   const pickerOpen = query !== undefined
+  // Goma: lines of the transcripts that match what is typed in the picker; one opens its note there, playing
+  const [lineHits, setLineHits] = useState<{ query: string; hits: TranscriptHit[] }>()
+  const pickerQuery = selector?.query
+  useEffect(() => {
+    if (!pickerQuery || pickerQuery.trim().length < 2) { setLineHits(undefined); return }
+    let active = true
+    const timer = setTimeout(() => void window.yogurt.search.lines(pickerQuery).then(hits => {
+      if (active) setLineHits({ query: pickerQuery, hits: hits.slice(0, 5) })
+    }, () => {}), 150)
+    return () => { active = false; clearTimeout(timer) }
+  }, [pickerQuery])
   useEffect(() => {
     if (!pickerOpen || directory) return
     let active = true
@@ -437,6 +451,14 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
                     aria-activedescendant={selected < rowCount ? `${prefix}-context-${selected}` : undefined}
                     value={selector?.query ?? ''} maxLength={200} readOnly={changing} onChange={e => setSelector(current => current && { ...current, query: e.target.value })} onKeyDown={key} />
                   <div className="ask-picker-results" id={`${prefix}-contexts`} role="listbox" aria-multiselectable="true" aria-label={t('Add context')}>{results}</div>
+                  {!!lineHits?.hits.length && lineHits.query === selector?.query && <div className="ask-picker-lines" data-testid="ask-picker-lines" role="group" aria-label={flowLabels().inTranscripts}>
+                    <p className="ask-picker-lines-title">{flowLabels().inTranscripts}</p>
+                    {lineHits.hits.map(hit => <button type="button" key={`${hit.meetingId}-${hit.startMs}`} data-testid="ask-picker-line" className="ask-picker-line"
+                      onClick={() => { setSelector(undefined); onSource(transcriptJump(hit).source, undefined, true) }}>
+                      <span className="ask-picker-line-text">{hit.parts.map((part, i) => part.hit ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>)}</span>
+                      <span className="ask-picker-line-meta"><span className="truncate">{hit.title}</span><time className="tabular-nums">{clock(hit.startMs)}</time></span>
+                    </button>)}
+                  </div>}
                 </Popover.Popup>
               </Popover.Positioner>
             </Popover.Portal>

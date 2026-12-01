@@ -191,9 +191,10 @@ export function App() {
   }, [ready, holding])
   const open = (id: string) => { setSearching(false); go(`/note/${id}`) }
   /** A citation opens its matching notes paragraph or transcript segment. */
-  const [jump, setJump] = useState<{ id: string; ms: number | null; match?: string; seq: number }>()
-  const openSource = (s: LibrarySource, match?: string) => {
-    setJump((cur) => ({ id: s.meetingId, ms: s.atMs, match, seq: (cur?.seq ?? 0) + 1 }))
+  const [jump, setJump] = useState<{ id: string; ms: number | null; match?: string; seq: number; play?: boolean }>()
+  /** play: a transcript search hit, which also starts playback at its line */
+  const openSource = (s: LibrarySource, match?: string, play?: boolean) => {
+    setJump((cur) => ({ id: s.meetingId, ms: s.atMs, match, seq: (cur?.seq ?? 0) + 1, ...(play ? { play } : {}) }))
     open(s.meetingId)
   }
 
@@ -246,7 +247,7 @@ export function App() {
     {mac && <MacLaunch active={launching} />}
     <div data-testid="app-shell" inert={launching || undefined} className={starting ? 'app-shell flex h-full flex-col bg-bg' : `app-shell h-full text-ink ${ready ? 'bg-transparent' : 'bg-bg'}`}>
       {page}
-      {inWorkspace && searching && <Search folder={folder} folders={folders} onOpen={open} onNavigate={go} onShortcuts={openShortcuts} onSettingsChange={() => setSettingsRevision((v) => v + 1)} onClose={() => setSearching(false)} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => toggleSidebar()} />}
+      {inWorkspace && searching && <Search folder={folder} folders={folders} onOpen={open} onOpenLine={(source) => openSource(source, undefined, true)} onNavigate={go} onShortcuts={openShortcuts} onSettingsChange={() => setSettingsRevision((v) => v + 1)} onClose={() => setSearching(false)} sidebarCollapsed={sidebarCollapsed} onToggleSidebar={() => toggleSidebar()} />}
       {inWorkspace && shortcuts && <Shortcuts onClose={() => setShortcuts(false)} />}
       {inWorkspace && <TrashToast go={go} />}
       {inWorkspace && <AiErrorToasts />}
