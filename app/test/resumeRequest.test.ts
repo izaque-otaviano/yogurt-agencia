@@ -32,6 +32,7 @@ let meetingChanged: () => void, notesChanged: (notes: NoteView) => void
 const resume = vi.fn(), consumed = vi.fn(), title = vi.fn(), source = vi.fn()
 const meetingListeners=new Set<()=>void>()
 const transcriptGet = vi.fn(), stopSummary = vi.fn()
+const segmentListeners = new Set<(line: { meetingId: string; text: string }) => void>(), speakerListeners = new Set<(id: string) => void>()
 let segmentChanged: (line: { meetingId: string; text: string }) => void, transcriptChanged: (id: string) => void, setupChanged: (state: SetupState) => void
 let requested: (() => void) | undefined
 let tree: ReactNode
@@ -63,7 +64,9 @@ beforeEach(() => {
     meetings: { get: async () => meeting, onChange: (cb: typeof meetingChanged) => { meetingListeners.add(cb); return ()=>meetingListeners.delete(cb) }, resume, stop: vi.fn() },
     notes: { stop: stopSummary, takeBrief: async () => null, onBrief: () => vi.fn(), setMine: async (_id: string, _text: string, revision: number) => ({ revision, status: 'saved' }), get: async () => notes, onChange: (cb: typeof notesChanged) => { notesChanged = cb; return vi.fn() } },
     workflows: { list: async () => [] },
-    transcript: { get: transcriptGet, onSegment: (cb: typeof segmentChanged) => { segmentChanged = cb; return vi.fn() }, onSpeakers: (cb: typeof transcriptChanged) => { transcriptChanged = cb; return vi.fn() } },
+    // several listeners (the note and its tape both hear the transcript)
+    transcript: { get: transcriptGet, onSegment: (cb: typeof segmentChanged) => { segmentListeners.add(cb); segmentChanged = line => { for (const f of [...segmentListeners]) f(line) }; return () => { segmentListeners.delete(cb) } },
+      onSpeakers: (cb: typeof transcriptChanged) => { speakerListeners.add(cb); transcriptChanged = id => { for (const f of [...speakerListeners]) f(id) }; return () => { speakerListeners.delete(cb) } } },
     setup: { state: async () => ({ phase: 'ready', fraction: 1 }), onState: (cb: typeof setupChanged) => { setupChanged = cb; return vi.fn() } },
     audio: { tracks: async()=>[], onDeleted:()=>vi.fn() },
     widget: { state: async () => null, onState: () => vi.fn() },

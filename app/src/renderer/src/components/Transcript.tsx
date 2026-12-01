@@ -20,6 +20,7 @@ import { rememberedScroll, useScrollMemory } from '../useScrollMemory'
 import { followGlide, scrollBehavior } from '../motion'
 import { followTarget, inView } from '../../../shared/follow'
 import { afterFinal, joinWords } from '../../../shared/liveWords'
+import { voiceColor, voiceKey, voiceSlots, type TapeLink } from '../meetingTape'
 
 type Line = Omit<Segment, 'id'> & { id?: number; previous?:boolean }
 const key = (l: { track: string; startMs: number }) => `${l.track}:${l.startMs}`
@@ -181,10 +182,12 @@ const Row = memo(function Row({ line: l, focused, name, playing, playable, focus
  * The meeting's transcript: each turn carries who said it, following new lines
  * while it records; after the meeting a line plays from that moment, and the player sits at the bottom. The header searches it.
  */
-export function Transcript({ id, notice, processing=false, replacing=false, recording, inline = false, active = true, onClose, focus, toolbar }: {
+export function Transcript({ id, notice, processing=false, replacing=false, recording, inline = false, active = true, onClose, focus, toolbar, tape }: {
+  /** Goma 0.5: the meeting's tape hears where the player is and what the search found */
+  tape?: TapeLink
   id: string; notice?: TranscriptNotice; processing?:boolean; replacing?:boolean; recording: boolean; inline?: boolean; active?: boolean; toolbar?: HTMLElement | null; onClose?: () => void
   /** a line to show and mark (an answer's source): ms into the meeting; seq: each time it is asked for */
-  focus?: { ms: number; match?: string; seq: number; /** Goma: also play from that line (a transcript search hit) */ play?: boolean }
+  focus?: { ms: number; match?: string; seq: number; /** Goma: also play from that line (a transcript search hit) */ play?: boolean; /** Goma 0.5: a moment picked on the tape: play from exactly there, not from the line's start */ exact?: boolean }
 }) {
   const { lines:savedLines, draft, live, loaded, failed, retry } = useLines(id,replacing)
   const allLines=useMemo(()=>replacing?transcriptReplacement(savedLines,draft):savedLines,[savedLines,draft,replacing])
@@ -238,11 +241,16 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
   const followedSeek = useRef(0)
   const linesRef = useRef(lines)
   linesRef.current = lines
+  const tapeRef = useRef(tape)
+  tapeRef.current = tape
+  // the same colour per voice as on the tape
+  const voices = useMemo(() => voiceSlots(lines.map(voiceKey)), [lines])
   const onTime = useCallback((ms: number | null, seeking = false) => {
     const i = ms == null ? -1 : lineAt(linesRef.current, ms)
     const k = i < 0 ? undefined : key(linesRef.current[i])
     setShownKey((cur) => (cur === k ? cur : k))
     if (seeking) setSeek((n) => n + 1)
+    tapeRef.current?.set({ timeMs: ms })
   }, [])
 
   // follow the newest line while recording, unless they scrolled up to read
@@ -292,6 +300,8 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
   const shownKeyRef = useRef(shownKey)
   shownKeyRef.current = shownKey
   useEffect(() => { following.current = true; setAway(null) }, [id])
+  // no player on screen (another tab, no audio): the tape shows no playhead
+  useEffect(() => { if (!active || !playable) tape?.set({ playing: false, timeMs: null }) }, [active, playable, tape])
   /** the row's place in the list's content and the list's scroll */
   const measure = (row: HTMLElement) => {
     const el = list.current!, box = el.getBoundingClientRect(), r = row.getBoundingClientRect()
@@ -353,18 +363,23 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
   // the line an answer pointed to: in the middle of the panel, marked, and the list's tab stop
   const [focusedKey, setFocusedKey] = useState<string>()
   // Goma: a search hit plays from its line once the recording is ready (its player mounts after the tracks load)
-  const [playAt, setPlayAt] = useState<{ ms: number; seq: number }>()
+  const [playAt, setPlayAt] = useState<{ ms: number; seq: number; leadMs?: number }>()
   const played = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (!playAt || played.current === playAt.seq || !active || !playable || !player.current) return
     played.current = playAt.seq
     follow()
-    player.current.playFrom(playAt.ms)
+    player.current.playFrom(playAt.ms, playAt.leadMs)
   }, [playAt, active, playable])
   const playLine = useCallback((ms: number) => { if (!playableRef.current) return; follow(); player.current?.playFrom(ms) }, [follow])
   const focusDone = useRef<number | undefined>(undefined)
   useEffect(() => {
-    if (!active || !focus || focusDone.current === focus.seq || !lines.length) return
+    if (!active || !focus || focusDone.current === focus.seq) return
+    if (!lines.length) {
+      // a recording with no lines yet: the tape still plays from the moment picked
+      if (loaded && focus.exact && focus.play) { focusDone.current = focus.seq; setPlayAt({ ms: focus.ms, seq: focus.seq, leadMs: 0 }) }
+      return
+    }
     const visible = lines.filter(line => !line.hidden)
     const match = focus.match ? visible[citationTargetIndex(visible.map(line => line.text), focus.match, Math.max(0, lineAt(visible, focus.ms)))] : undefined
     const l = match ?? lines[Math.max(0, lineAt(lines, focus.ms))]
@@ -372,10 +387,11 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
     focusDone.current = focus.seq
     stick.current = false
     setShowAll(true)
-    setFocusedKey(focus.match&&!match?undefined:key(l)); setFocusKey(key(l))
-    if (focus.play) setPlayAt({ ms: l.startMs, seq: focus.seq })
+    // a moment played from the tape marks its line as the one playing; a line only shown is marked for a while
+    setFocusedKey((focus.match&&!match)||(focus.exact&&focus.play)?undefined:key(l)); setFocusKey(key(l))
+    if (focus.play) setPlayAt(focus.exact ? { ms: focus.ms, seq: focus.seq, leadMs: 0 } : { ms: l.startMs, seq: focus.seq })
     requestAnimationFrame(() => { visibility.current?.programmatic(); rowOf(key(l))?.scrollIntoView({ block: 'center' }) })
-  }, [focus?.seq, lines, active])
+  }, [focus?.seq, lines, active, loaded])
   useEffect(() => {
     if (!focusedKey) return
     const timer = window.setTimeout(() => setFocusedKey(undefined), 2400)
@@ -410,7 +426,7 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
   return (
     <Surface style={{ '--playback-inset': `${playbackInset}px` } as CSSProperties} data-testid="transcript-panel" aria-label={t('Transcript')} onKeyDown={(e) => { if (!inline && e.key === 'Escape') { e.stopPropagation(); onClose?.() } }}
       className={inline ? 'transcript-inline' : 'chat-in pointer-events-auto absolute inset-x-0 bottom-1 z-20 mx-auto flex h-[min(44vh,480px)] w-[min(720px,calc(100%-48px))] flex-col rounded-xl border border-line bg-float shadow-[var(--shadow)]'}>
-      <TranscriptFind key={id} lines={lines} list={list} active={active} onPlay={playable ? playLine : undefined} playbackInset={playbackInset} beforeScroll={() => visibility.current?.programmatic()} onFinding={find} toolbar={toolbar} onClose={!inline ? onClose : undefined} />
+      <TranscriptFind key={id} lines={lines} list={list} active={active} onPlay={playable ? playLine : undefined} playbackInset={playbackInset} beforeScroll={() => visibility.current?.programmatic()} onFinding={find} onMatches={tape ? (matches, current) => tape.set({ matches, current }) : undefined} toolbar={toolbar} onClose={!inline ? onClose : undefined} />
       <div className="transcript-scroll-wrap relative flex min-h-0 flex-1 flex-col">
         <ScrollFade enabled={active && loaded}><ol id="transcript-lines" data-loaded={loaded} data-loading-phase={loadingPhase} data-testid="transcript" data-replacing={replacing&&processing} ref={list} onScroll={onScroll} onWheel={theirs} onTouchStart={theirs} onPointerDown={theirs} onKeyDownCapture={theirs} onKeyDown={onKeyDown} className="loading-content transcript-loading-content flex flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4 pt-2 text-sm leading-[1.55]">
           {!empty && noticeContent && <li className="transcription-notice-slot">{noticeContent}</li>}
@@ -431,9 +447,11 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
             const color = me || !('speakerColor' in first) ? undefined : first.speakerColor
             // a name comes with the first final line; until then its place is kept, so nothing moves when it shows
             const named = turn.some((x) => !('live' in x))
+            const voz = voices.get(voiceKey(first))
             return (
-              <li key={transcriptRowKey(first.track, groups[i - 1]?.at(-1))} data-testid="transcript-turn" data-track={first.track} className={`transcript-turn flex flex-col gap-[5px] ${me ? 'items-end' : 'items-start'}`}>
+              <li key={transcriptRowKey(first.track, groups[i - 1]?.at(-1))} data-testid="transcript-turn" data-track={first.track} data-voz={voz} style={voz === undefined ? undefined : { '--voz': voiceColor(voz) } as CSSProperties} className={`transcript-turn flex flex-col gap-[5px] ${me ? 'items-end' : 'items-start'}`}>
                 <p className="turn-head flex items-center gap-2 px-1 text-xs">
+                  <i className="turn-voz" aria-hidden="true" />
                   <img className="turn-avatar" src={avatarFor(me ? 'goma:microphone' : first.speaker ?? 'goma:remote')} alt="" width={28} height={28} aria-hidden="true" />
                   <span data-testid="transcript-who" data-color={color} data-folder-color={color === undefined ? undefined : SPEAKER_COLORS[color]} className={`line-who font-medium ${me ? '' : 'text-muted'} ${named ? 'name-in' : 'invisible'}`}>{who(first)}</span>
                   <time className="turn-time tabular-nums text-muted">{clock(first.startMs)}</time>
@@ -472,7 +490,7 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
         visibility.current?.programmatic()
         row?.focus({ preventScroll: true })
         row?.scrollIntoView({ block: 'center' })
-      } : undefined} onTime={onTime} onPlaying={setAudioOn} onBusy={on => visibility.current?.pin(on)} /></div>}
+      } : undefined} onTime={onTime} onPlaying={on => { setAudioOn(on); tape?.set({ playing: on }) }} onBusy={on => visibility.current?.pin(on)} /></div>}
     </Surface>
   )
 }
