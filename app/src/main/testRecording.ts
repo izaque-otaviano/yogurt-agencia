@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { existsSync, lstatSync, mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Capture, CaptureOpts, Track, WarnCode } from './capture'
 import { statsOf, type TrackStats } from '../shared/audioCheck'
@@ -31,10 +31,23 @@ export function createTestRecording(d: {
   const now = d.now ?? Date.now
   let running: { capture: Capture; cancel: () => void } | null = null
 
-  /** folders left by a quit or crash mid-test */
+  /**
+   * Folders left by a quit or crash mid-test. The system's temp folder can be shared with other accounts (Linux's
+   * /tmp), so only what a test makes is removed: a real folder (never a link someone left under the name) that is
+   * this account's own. One that can't be removed doesn't keep the others.
+   */
   const sweep = () => {
-    try { for (const f of readdirSync(d.tempRoot)) if (f.startsWith(PREFIX)) rmSync(join(d.tempRoot, f), { recursive: true, force: true }) }
-    catch (e) { console.warn('TEST-RECORDING could not clear old temp folders', e) }
+    let names: string[]
+    try { names = readdirSync(d.tempRoot) } catch (e) { console.warn('TEST-RECORDING could not read the temp folder', e); return }
+    const me = process.getuid?.()
+    for (const f of names) {
+      if (!f.startsWith(PREFIX)) continue
+      try {
+        const st = lstatSync(join(d.tempRoot, f))
+        if (!st.isDirectory() || (me !== undefined && st.uid !== me)) continue
+        rmSync(join(d.tempRoot, f), { recursive: true, force: true })
+      } catch (e) { console.warn('TEST-RECORDING could not clear an old temp folder', e) }
+    }
   }
 
   async function run(): Promise<TestRecordingResult> {

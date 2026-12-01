@@ -46,7 +46,8 @@ export function splitEmailDraft(text: string, fallbackSubject: string): { subjec
   const body = [...lines.slice(0, at), ...lines.slice(at + 1)].join('\n').trim()
   return { subject: subject || oneLine(fallbackSubject), body }
 }
-const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, 200)
+// a subject is one line of visible text: line breaks and control characters (a header's separators) become spaces
+const oneLine = (text: string) => text.replace(/[\s\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').trim().slice(0, 200)
 
 /** Markdown bold read as each app writes it: *bold* in WhatsApp, plain words in an e-mail; headings lose their marks */
 export function draftText(kind: DraftSendKind, text: string): string {
@@ -88,13 +89,33 @@ export function buildDraftUrl(kind: DraftSendKind, d: { to?: string[]; subject?:
   return { url: link(kind, to, subject, `${prefix(body, lo).trimEnd()}…`), truncated: true }
 }
 
-/** The only links a draft may open: Gmail's compose page, wa.me's share page and a mailto: address. */
+/** the fields a draft link carries; a link with any other (cc, bcc, attach…) is not one of ours */
+const MAILTO_FIELDS = new Set(['subject', 'body'])
+const GMAIL_FIELDS = new Set(['view', 'fs', 'to', 'su', 'body'])
+const decoded = (text: string): string | null => { try { return decodeURIComponent(text) } catch { return null } }
+
+/**
+ * The only links a draft may open: Gmail's compose page, wa.me's share page and a mailto: address, each with only
+ * the fields buildDraftUrl writes (recipients that are plain addresses, a subject and a body; never cc, bcc or attach).
+ */
 export function isAllowedDraftUrl(url: string): boolean {
-  if (url.startsWith('mailto:')) return !/[\s<>"]/.test(url)
+  if (url.length > Math.max(...Object.values(DRAFT_URL_LIMITS)) || /[\s<>"\u0000-\u001f\u007f]/.test(url)) return false
+  if (url.startsWith('mailto:')) {
+    const [to, query, ...more] = url.slice('mailto:'.length).split('?')
+    if (more.length || query === undefined) return false
+    if (to && !to.split(',').every(address => { const plain = decoded(address); return plain !== null && EMAIL.test(plain) })) return false
+    const fields = query.split('&').map(pair => pair.split('=')[0].toLowerCase())
+    return fields.every(f => MAILTO_FIELDS.has(f)) && new Set(fields).size === fields.length
+  }
   let parsed: URL
   try { parsed = new URL(url) } catch { return false }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return false
-  if (parsed.origin === 'https://mail.google.com') return parsed.pathname === '/mail/' && parsed.searchParams.get('view') === 'cm'
-  if (parsed.origin === 'https://wa.me') return parsed.pathname === '/'
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port || parsed.hash) return false
+  const fields = [...parsed.searchParams.keys()]
+  if (new Set(fields).size !== fields.length) return false
+  if (parsed.origin === 'https://mail.google.com') {
+    return parsed.pathname === '/mail/' && parsed.searchParams.get('view') === 'cm' && fields.every(f => GMAIL_FIELDS.has(f))
+      && (parsed.searchParams.get('to') ?? '').split(',').filter(Boolean).every(address => EMAIL.test(address))
+  }
+  if (parsed.origin === 'https://wa.me') return parsed.pathname === '/' && fields.length === 1 && fields[0] === 'text'
   return false
 }

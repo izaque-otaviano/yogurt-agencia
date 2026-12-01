@@ -8,6 +8,9 @@ const MULTIPART_MAX = 5 * 1024 * 1024
 
 export type DriveFile = { id: string; name: string; size: number; modifiedTime: string }
 
+/** a file bigger than the caller is ready to read */
+export class TooLarge extends Error { constructor() { super('drive: file too large') } }
+
 export class Drive {
   constructor(private token: () => Promise<string>, private fetcher: Fetch = fetch) {}
 
@@ -35,8 +38,28 @@ export class Drive {
     return out
   }
 
-  async download(id: string): Promise<Uint8Array> {
-    return new Uint8Array(await (await this.call(`${API}/files/${encodeURIComponent(id)}?alt=media`)).arrayBuffer())
+  /** max: a file bigger than this is refused (TooLarge) as soon as it shows, never read whole into memory */
+  async download(id: string, max = Infinity): Promise<Uint8Array> {
+    const res = await this.call(`${API}/files/${encodeURIComponent(id)}?alt=media`)
+    if (max === Infinity || !res.body) {
+      const all = new Uint8Array(await res.arrayBuffer())
+      if (all.length > max) throw new TooLarge()
+      return all
+    }
+    if (Number(res.headers.get('content-length') ?? 0) > max) { await res.body.cancel().catch(() => {}); throw new TooLarge() }
+    const reader = res.body.getReader(), chunks: Uint8Array[] = []
+    let total = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      total += value.length
+      if (total > max) { await reader.cancel().catch(() => {}); throw new TooLarge() }
+      chunks.push(value)
+    }
+    const out = new Uint8Array(total)
+    let at = 0
+    for (const c of chunks) { out.set(c, at); at += c.length }
+    return out
   }
 
   /** Creates the file, or replaces its content when id is given */

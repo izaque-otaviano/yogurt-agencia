@@ -1721,7 +1721,8 @@ app.whenReady().then(() => {
     if (got.ok) sync.soon()
     return got
   })
-  ipcMain.handle('account:recovery-key', () => account.recoveryKey())
+  // the recovery key opens everything in the Drive folder: only the main window (Settings) is ever given it
+  ipcMain.handle('account:recovery-key', (e) => (e.sender === win?.webContents ? account.recoveryKey() : null))
   ipcMain.handle('account:sign-out', async () => { await account.signOut(); await calendarMoved(); return true })
   // Goma: sync between computers through the account's Drive folder, sealed with its data key (cloud/sync.ts).
   // Its two switches live in sync.json (never a key or token there); it pauses by itself without the key here.
@@ -1748,8 +1749,10 @@ app.whenReady().then(() => {
   onMeetingStopSaved(() => sync.soon())
   powerMonitor.on('resume', () => sync.soon())
   ipcMain.handle('sync:status', () => sync.status())
-  ipcMain.handle('sync:now', async () => { sync.soon(); return sync.status() })
-  ipcMain.handle('sync:set', (_e, p: unknown) => {
+  // the switches and "Sync now" are Settings' (the main window's); the widget and the cards only ever read the status
+  ipcMain.handle('sync:now', async (e) => { if (e.sender === win?.webContents) sync.soon(); return sync.status() })
+  ipcMain.handle('sync:set', (e, p: unknown) => {
+    if (e.sender !== win?.webContents) return sync.status()
     const o = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>
     sync.setPrefs({ ...(typeof o.enabled === 'boolean' ? { enabled: o.enabled } : {}), ...(typeof o.audio === 'boolean' ? { audio: o.audio } : {}) })
     return sync.status()

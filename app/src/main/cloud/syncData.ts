@@ -63,6 +63,115 @@ export function syncTables(db: DatabaseSync) {
   }
 }
 
+// ---- what comes from the Drive folder is checked before it touches the database. The files are sealed, so only a
+// computer that holds the account's key can write one; a broken or hostile one (another computer of the account gone
+// wrong, an older or newer version) must still never reach another meeting's rows, a path, or more memory than a
+// meeting can need. Anything that doesn't fit is refused whole (the pass goes on with the other files).
+
+/** meeting, folder and task ids are UUIDs (randomUUID, or the phone's): nothing else is ever a file name or a row */
+export const SYNC_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const AUDIO_TRACKS = ['me', 'them'] as const
+export const AUDIO_EXTS = ['ogg', 'm4a'] as const
+/** a recording's file in the Drive folder: only ever this name, made here from checked parts */
+export const audioName = (id: string, track: string, ext: string) => `gs1-a-${id}-${track}.${ext}`
+/** the biggest recording that syncs */
+export const AUDIO_MAX = 200 * 1024 * 1024
+export const LIMITS = { text: 2_000_000, field: 100_000, line: 20_000, segments: 200_000, folders: 500, tasks: 5_000, columns: 80 }
+const MEETING_STATES = new Set(['prepared', 'recording', 'stopped', 'done'])
+const TASK_STATUSES = new Set(['open', 'doing', 'waiting', 'done'])
+const SHA256 = /^[0-9a-f]{64}$/
+const COLUMN = /^[a-z][a-z0-9_]{0,63}$/
+
+const isObj = (v: unknown): v is Row => !!v && typeof v === 'object' && !Array.isArray(v)
+const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max
+const int = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v)
+/** a time or a length: a finite number (older lines can carry fractions of a millisecond) */
+const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= Number.MAX_SAFE_INTEGER
+const flag = (v: unknown): number => (v === 1 || v === true ? 1 : 0)
+const jsonArray = (v: unknown) => { try { return typeof v === 'string' && Array.isArray(JSON.parse(v)) } catch { return false } }
+
+/** a database row from a bundle: plain columns with text, number or null in them; null when it is anything else */
+function cleanRow(v: unknown, drop: ReadonlySet<string>): Row | null {
+  if (!isObj(v)) return null
+  const keys = Object.keys(v)
+  if (keys.length > LIMITS.columns) return null
+  const out: Row = {}
+  for (const k of keys) {
+    const x = v[k]
+    if (!COLUMN.test(k) || drop.has(k)) continue
+    if (x !== null && !str(x, LIMITS.field) && !(typeof x === 'number' && Number.isFinite(x))) return null
+    out[k] = x
+  }
+  return out
+}
+
+/** Another computer's meeting as this one may take it, under the id its file is named for; null when it doesn't fit */
+export function cleanMeeting(id: string, v: unknown): MeetingData | null {
+  if (!SYNC_ID.test(id) || !isObj(v)) return null
+  const meeting = cleanRow(v.meeting, LOCAL_MEETING_COLUMNS)
+  if (!meeting || !str(meeting.title, 2_000) || !num(meeting.started_at) || !MEETING_STATES.has(meeting.state as string)) return null
+  if (meeting.trashed_at != null && !num(meeting.trashed_at)) return null
+  // the app reads these as lists: text that isn't one would break every screen that shows the meeting
+  if (!jsonArray(meeting.attendees ?? '[]')) return null
+  for (const c of ['dismissed_attendees', 'speaker_order']) if (meeting[c] != null && !jsonArray(meeting[c])) return null
+  // the row is this file's meeting, whatever the bundle says inside
+  meeting.id = id
+  let notes: MeetingData['notes'] = null
+  if (v.notes != null) {
+    const n = v.notes
+    if (!isObj(n) || !str(n.mine, LIMITS.text) || !(n.enhanced == null || str(n.enhanced, LIMITS.text)) || !(n.written_with == null || str(n.written_with, 200))) return null
+    notes = { mine: n.mine, enhanced: n.enhanced ?? null, edited: flag(n.edited), written_with: n.written_with ?? null }
+  }
+  if (!Array.isArray(v.versions) || !Array.isArray(v.segments) || !Array.isArray(v.folders) || !Array.isArray(v.audio)) return null
+  if (v.segments.length > LIMITS.segments || v.folders.length > LIMITS.folders || v.versions.length > NOTE_VERSIONS_MAX * 10) return null
+  const versions: MeetingData['versions'] = []
+  for (const x of v.versions as unknown[]) {
+    if (!isObj(x) || !str(x.enhanced, LIMITS.text) || !num(x.created_at) || !str(x.reason, 40)) return null
+    versions.push({ enhanced: x.enhanced, created_at: x.created_at, reason: x.reason, edited: flag(x.edited) })
+  }
+  const segments: MeetingData['segments'] = []
+  for (const x of v.segments as unknown[]) {
+    if (!isObj(x) || !(AUDIO_TRACKS as readonly unknown[]).includes(x.track) || !num(x.start_ms) || !num(x.end_ms) || x.start_ms < 0 || x.end_ms < 0
+      || !str(x.text, LIMITS.line) || !(x.speaker == null || str(x.speaker, 500))) return null
+    segments.push({ track: x.track as string, start_ms: x.start_ms, end_ms: x.end_ms, text: x.text, speaker: x.speaker ?? null, hidden: flag(x.hidden), echo_confident: flag(x.echo_confident) })
+  }
+  const folders: MeetingData['folders'] = []
+  for (const x of v.folders as unknown[]) {
+    if (!isObj(x) || !str(x.folder_id, 64) || !SYNC_ID.test(x.folder_id) || !num(x.added_at)) return null
+    folders.push({ folder_id: x.folder_id, added_at: x.added_at })
+  }
+  // recordings: one per track, compressed formats only, the size that syncs; the file's name is made here, never read
+  const audio: AudioRef[] = []
+  for (const x of v.audio as unknown[]) {
+    if (!isObj(x)) return null
+    const track = AUDIO_TRACKS.find(t => t === x.track), ext = AUDIO_EXTS.find(e => e === x.ext)
+    if (!track || !ext || audio.some(a => a.track === track) || !int(x.size) || x.size < 0 || x.size > AUDIO_MAX || typeof x.sha256 !== 'string' || !SHA256.test(x.sha256)) return null
+    if (x.name !== audioName(id, track, ext)) return null
+    audio.push({ track, ext, name: audioName(id, track, ext), size: x.size, sha256: x.sha256 })
+  }
+  return { meeting, notes, versions, segments, folders, audio }
+}
+
+/** Another computer's folder and its tasks as this one may take them; null when it doesn't fit */
+export function cleanFolder(id: string, v: unknown): FolderData | null {
+  if (!SYNC_ID.test(id) || !isObj(v)) return null
+  const folder = cleanRow(v.folder, new Set())
+  if (!folder || !str(folder.name, 2_000) || !num(folder.created_at)) return null
+  folder.id = id
+  if (!Array.isArray(v.tasks) || v.tasks.length > LIMITS.tasks) return null
+  const tasks: Row[] = []
+  for (const x of v.tasks as unknown[]) {
+    // a task's screenshot is this computer's own (exportFolder leaves it out): never taken from afar
+    const t = cleanRow(x, new Set(['snapshot_id']))
+    if (!t || !str(t.id, 64) || !SYNC_ID.test(t.id) || tasks.some(o => o.id === t.id)) return null
+    if (!str(t.title, LIMITS.line) || (t.status != null && !TASK_STATUSES.has(t.status as string))) return null
+    tasks.push({ ...t, folder_id: id })
+  }
+  return { folder, tasks }
+}
+
+export const cleanData = (kind: Kind, id: string, v: unknown): Data | null => (kind === 'm' ? cleanMeeting(id, v) : cleanFolder(id, v))
+
 const columns = (db: DatabaseSync, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as Row[]).map(r => String(r.name))
 
 export function exportMeeting(db: DatabaseSync, id: string): MeetingData | null {
@@ -111,11 +220,17 @@ function atomically<T>(db: DatabaseSync, write: () => T): T {
 }
 
 /** Another computer's meeting in place of this one's. Summary versions are merged, never dropped */
-export function importMeeting(db: DatabaseSync, d: MeetingData) {
+export function importMeeting(db: DatabaseSync, d: MeetingData, at = Date.now()) {
   const id = String(d.meeting.id)
   atomically(db, () => {
     // a meeting stopped there but not yet written up: here it is finished, so this computer doesn't write its notes too
-    const meeting = { ...d.meeting, state: d.meeting.state === 'stopped' || d.meeting.state === 'recording' ? 'done' : d.meeting.state }
+    const meeting: Row = { ...d.meeting, state: d.meeting.state === 'stopped' || d.meeting.state === 'recording' ? 'done' : d.meeting.state }
+    // in the Trash there: here its 30 days start when it arrives (or went on from when it was moved here), never from a
+    // date the bundle names, so nothing from afar can make the Trash empty a meeting for good at once
+    if (meeting.trashed_at != null) {
+      const here = (db.prepare('SELECT trashed_at FROM meetings WHERE id = ?').get(id) as Row | undefined)?.trashed_at
+      meeting.trashed_at = here ?? at
+    }
     upsert(db, 'meetings', ['id'], meeting)
     if (d.notes) upsert(db, 'notes', ['meeting_id'], { meeting_id: id, ...d.notes })
     else db.prepare('DELETE FROM notes WHERE meeting_id = ?').run(id)
@@ -180,14 +295,21 @@ export function importFolder(db: DatabaseSync, d: FolderData) {
     upsert(db, 'folders', ['id'], d.folder)
     const ids = new Set(d.tasks.map(t => String(t.id)))
     for (const r of db.prepare('SELECT id FROM project_tasks WHERE folder_id = ?').all(id) as Row[]) if (!ids.has(String(r.id))) db.prepare('DELETE FROM project_tasks WHERE id = ?').run(String(r.id))
-    for (const t of d.tasks) upsert(db, 'project_tasks', ['id'], { ...t, folder_id: id })
+    const owner = db.prepare('SELECT folder_id FROM project_tasks WHERE id = ?')
+    for (const { snapshot_id: _s, ...t } of d.tasks) {
+      // a task id that is another folder's task here: left alone (a folder's bundle changes only its own tasks)
+      const at = (owner.get(String(t.id)) as Row | undefined)?.folder_id
+      if (at !== undefined && at !== id) continue
+      upsert(db, 'project_tasks', ['id'], { ...t, folder_id: id })
+    }
   })
 }
 
-/** A deletion from another computer: a meeting goes to the Trash (never deleted for good from afar); a folder goes */
+/** A deletion from another computer: a meeting goes to the Trash (never deleted for good from afar); a folder goes.
+ * `at` is this computer's clock: the Trash keeps a meeting 30 days from when it got here. */
 export function applyTombstone(db: DatabaseSync, kind: Kind, id: string, at: number) {
   if (kind === 'm') db.prepare("UPDATE meetings SET trashed_at = ? WHERE id = ? AND trashed_at IS NULL AND state != 'recording'").run(at, id)
   else db.prepare('DELETE FROM folders WHERE id = ?').run(id)
 }
 
-export const importItem = (db: DatabaseSync, kind: Kind, data: Data) => (kind === 'm' ? importMeeting(db, data as MeetingData) : importFolder(db, data as FolderData))
+export const importItem = (db: DatabaseSync, kind: Kind, data: Data, at = Date.now()) => (kind === 'm' ? importMeeting(db, data as MeetingData, at) : importFolder(db, data as FolderData))

@@ -15,13 +15,14 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { DatabaseSync } from 'node:sqlite'
-import type { DriveFile } from './drive'
+import { TooLarge, type DriveFile } from './drive'
 import { open, ready, seal } from './envelope'
-import { applyTombstone, exportItem, hashOf, importItem, keepLoser, syncTables, type Data, type Kind, type MeetingData } from './syncData'
+import { applyTombstone, AUDIO_EXTS, AUDIO_MAX, AUDIO_TRACKS, audioName, cleanData, exportItem, hashOf, importItem, keepLoser, SYNC_ID, syncTables, type Data, type Kind, type MeetingData } from './syncData'
 
 export type SyncDrive = {
   list(prefix?: string): Promise<DriveFile[]>
-  download(id: string): Promise<Uint8Array>
+  /** max: the most bytes worth reading; a bigger file is refused (TooLarge) instead of filling the memory */
+  download(id: string, max?: number): Promise<Uint8Array>
   save(name: string, bytes: Uint8Array, id?: string): Promise<{ id: string; modifiedTime: string }>
   remove(id: string): Promise<void>
 }
@@ -43,13 +44,19 @@ export type SyncStatus = {
 
 const PREFIX = 'gs1-'
 const INDEX = `${PREFIX}index`
-export const AUDIO_MAX = 200 * 1024 * 1024
+export { AUDIO_MAX }
+/** the most a sealed bundle (or the index) may weigh in the Drive folder, and opened: a meeting's text is far below both */
+export const BUNDLE_MAX = 32 * 1024 * 1024
+export const BUNDLE_PLAIN_MAX = 128 * 1024 * 1024
+/** what a sealed file adds to its content (envelope.ts: magic, nonce, tag), with room to spare */
+const SEAL_ROOM = 256
+/** a change dated further ahead than this (against this computer's clock) is not taken: it would win every conflict for ever */
+const AHEAD_MAX = 24 * 60 * 60_000
 export const PASS_EVERY = 5 * 60_000
 const QUIET = 10_000
 const BACKOFF = [30_000, 60_000, 120_000, 300_000, 600_000, 900_000]
-const ID = /^[A-Za-z0-9_-]{1,80}$/
+const ID = SYNC_ID
 const nameOf = (kind: Kind, id: string) => `${PREFIX}${kind}-${id}`
-const audioName = (id: string, track: string, ext: string) => `${PREFIX}a-${id}-${track}.${ext}`
 
 type Bundle = { v: 1; kind: Kind; id: string; updatedAt: number; deleted: boolean; data: Data | null }
 type IndexEntry = { updatedAt: number; hash: string; deleted: boolean; mtime: string }
@@ -58,6 +65,23 @@ type Item = { base_hash: string; remote_at: number; file_id: string | null; remo
 type Row = Record<string, unknown>
 
 class KeyError extends Error {}
+/** a file that opened with the key but is not what it should be inside (not gzip, not JSON, or unzipping past the limit) */
+class Unreadable extends Error {}
+/** this one file can't be used (too large, or unreadable): it is left out and the pass goes on */
+const unusable = (e: unknown) => e instanceof TooLarge || e instanceof Unreadable
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+/** the index as it must be: anything else in it (or instead of it) is as if it said nothing */
+function cleanIndex(v: unknown): Index {
+  const index: Index = { v: 1, items: Object.create(null) as Record<string, IndexEntry> }
+  if (!isObj(v) || !isObj(v.items)) return index
+  for (const [name, e] of Object.entries(v.items)) {
+    if (!/^gs1-[mf]-/.test(name) || !ID.test(name.slice(6)) || !isObj(e)) continue
+    if (!Number.isSafeInteger(e.updatedAt) || typeof e.hash !== 'string' || e.hash.length > 64 || typeof e.deleted !== 'boolean' || typeof e.mtime !== 'string' || e.mtime.length > 40) continue
+    index.items[name] = { updatedAt: e.updatedAt as number, hash: e.hash, deleted: e.deleted, mtime: e.mtime }
+  }
+  return index
+}
 
 /** what stopped a pass, from what drive.ts or the account threw */
 export function classify(e: unknown): SyncError {
@@ -137,8 +161,19 @@ export function createSync(d: {
   function unpack(key: Uint8Array, name: string, bytes: Uint8Array): unknown {
     let plain: Uint8Array
     try { plain = open(key, name, bytes) } catch { throw new KeyError(`envelope: ${name} could not be opened`) }
-    return JSON.parse(gunzipSync(plain).toString('utf8'))
+    // opened and authentic, but still never unzipped past what a bundle can be (a small file can unzip to gigabytes)
+    try { return JSON.parse(gunzipSync(plain, { maxOutputLength: BUNDLE_PLAIN_MAX }).toString('utf8')) } catch { throw new Unreadable(`sync: ${name} is not readable`) }
   }
+  /** a bundle or the index from the Drive folder, read only when it is no bigger than one can be */
+  async function fetchSealed(drive: SyncDrive, f: DriveFile, max = BUNDLE_MAX): Promise<Uint8Array> {
+    if (f.size > max) throw new TooLarge()
+    const bytes = await drive.download(f.id, max)
+    if (bytes.length > max) throw new TooLarge()
+    return bytes
+  }
+  /** files refused in this run (too large, or not what a bundle is): not fetched again until they change */
+  const refused = new Set<string>()
+  const refuse = (f: DriveFile, why: string) => { refused.add(`${f.id}\0${f.modifiedTime}`); console.warn(`SYNC ${f.name} left out: ${why}`) }
 
   /** the newest file of each name (two computers creating one at once can leave two) */
   async function listing(drive: SyncDrive): Promise<Map<string, DriveFile>> {
@@ -153,14 +188,19 @@ export function createSync(d: {
   async function readIndex(drive: SyncDrive, key: Uint8Array, files: Map<string, DriveFile>): Promise<Index> {
     const f = files.get(INDEX)
     if (!f) return { v: 1, items: {} }
-    const index = unpack(key, INDEX, await drive.download(f.id)) as Index
-    return index?.items ? index : { v: 1, items: {} }
+    try { return cleanIndex(unpack(key, INDEX, await fetchSealed(drive, f))) } catch (e) {
+      // an index too large to be one says nothing: every bundle is then read for itself (a wrong key still stops the pass)
+      if (!unusable(e)) throw e
+      console.warn('SYNC index left out: too large or unreadable')
+      return cleanIndex(null)
+    }
   }
 
   /** this pass's bundles into the index, read again first so another computer's entries since aren't lost */
   async function writeIndex(drive: SyncDrive, key: Uint8Array, entries: Record<string, IndexEntry>) {
     const f = (await drive.list(INDEX)).filter(x => x.name === INDEX).sort((a, b) => (a.modifiedTime < b.modifiedTime ? 1 : -1))[0]
-    const index: Index = f ? unpack(key, INDEX, await drive.download(f.id)) as Index : { v: 1, items: {} }
+    let index = cleanIndex(null)
+    if (f) try { index = cleanIndex(unpack(key, INDEX, await fetchSealed(drive, f))) } catch (e) { if (!unusable(e)) throw e }
     for (const [name, e] of Object.entries(entries)) if (!index.items[name] || index.items[name].updatedAt <= e.updatedAt) index.items[name] = e
     await drive.save(INDEX, seal(key, INDEX, gzipSync(Buffer.from(JSON.stringify(index)))), f?.id)
   }
@@ -183,16 +223,24 @@ export function createSync(d: {
       if (!st && entry && entry.mtime === f.modifiedTime && entry.deleted && !exportItem(db, kind, id)) {
         setItem(kind, id, { base_hash: hashOf(null), remote_at: entry.updatedAt, file_id: f.id, remote_mtime: f.modifiedTime }); continue
       }
+      if (refused.has(`${f.id}\0${f.modifiedTime}`)) continue
       if (isBusy(kind, id)) { deferred++; continue }
-      const b = unpack(key, f.name, await drive.download(f.id)) as Bundle
-      if (b.kind !== kind || b.id !== id || typeof b.updatedAt !== 'number') continue
+      let b: Bundle
+      try { b = unpack(key, f.name, await fetchSealed(drive, f)) as Bundle } catch (e) {
+        if (!unusable(e)) throw e
+        refuse(f, 'too large or unreadable'); continue
+      }
+      if (!isObj(b) || b.kind !== kind || b.id !== id || !Number.isSafeInteger(b.updatedAt) || b.updatedAt < 0 || typeof b.deleted !== 'boolean') { refuse(f, 'not a bundle'); continue }
+      if (b.updatedAt > Math.max(now(), Date.now()) + AHEAD_MAX) { refuse(f, 'dated in the future'); continue }
+      // what it carries, checked whole before any of it is used: its own rows only, known tracks and formats, bounded sizes
+      const remote = b.deleted ? null : cleanData(kind, id, b.data)
+      if (!b.deleted && !remote) { refuse(f, 'its content is not a meeting or a folder'); continue }
       // it may have started recording, or been typed in, while the file came
       if (isBusy(kind, id)) { deferred++; continue }
       if (st && b.updatedAt <= st.remote_at) { setItem(kind, id, { ...st, file_id: f.id, remote_mtime: f.modifiedTime }); continue }
       const local = exportItem(db, kind, id)
       const changedHere = st ? hashOf(local) !== st.base_hash : local !== null
       const at = dirtyAt(kind, id) ?? 0
-      const remote = b.deleted ? null : b.data
       if (changedHere && at > b.updatedAt) {
         // this computer's change is newer: it stays and goes up next; theirs is kept as an earlier summary
         if (kind === 'm' && local && remote) keepLoser(db, id, remote as MeetingData, local as MeetingData, now())
@@ -201,8 +249,10 @@ export function createSync(d: {
         touched.push(id)
         continue
       }
-      if (remote) importItem(db, kind, remote)
-      else if (local) applyTombstone(db, kind, id, b.updatedAt)
+      if (remote) {
+        // a row the database won't take (a newer version's value, say): nothing of the bundle is kept, the pass goes on
+        try { importItem(db, kind, remote, now()) } catch (e) { refuse(f, `not taken (${e instanceof Error ? e.message.slice(0, 120) : 'error'})`); continue }
+      } else if (local) applyTombstone(db, kind, id, now())
       const base = hashOf(exportItem(db, kind, id))
       setItem(kind, id, { base_hash: base, remote_at: b.updatedAt, file_id: f.id, remote_mtime: f.modifiedTime })
       clearDirty(kind, id)
@@ -224,8 +274,8 @@ export function createSync(d: {
 
   /** a meeting's recordings, sealed, up to the Drive folder (only the compressed ones, only up to the size limit) */
   async function pushAudio(drive: SyncDrive, key: Uint8Array, id: string, files: Map<string, DriveFile>) {
-    for (const track of ['me', 'them'] as const) {
-      const found = localTrack(id, track, ['ogg', 'm4a'])
+    for (const track of AUDIO_TRACKS) {
+      const found = localTrack(id, track, [...AUDIO_EXTS])
       if (!found) continue
       const st = statSync(found.file)
       if (st.size > audioMax) { audioSkipped++; continue }
@@ -248,17 +298,24 @@ export function createSync(d: {
     for (const r of rows) {
       if (d.recording()) return
       const id = String(r.meeting_id), track = String(r.track), ext = String(r.ext), name = String(r.name)
-      if (!ID.test(id) || !['me', 'them'].includes(track) || !['ogg', 'm4a'].includes(ext)) continue
+      // only this meeting's own recording file, by the one name it can have, into the one place it can go
+      if (!ID.test(id) || !(AUDIO_TRACKS as readonly string[]).includes(track) || !(AUDIO_EXTS as readonly string[]).includes(ext) || name !== audioName(id, track, ext)) continue
       if (Number(r.size) > audioMax) { audioSkipped++; continue }
       const have = localTrack(id, track, ['ogg', 'm4a', 'wav'])
       if (have) continue
       const f = files.get(name)
       if (!f) continue
-      const sealed = await drive.download(f.id)
+      // the size Drive gives, not the one the bundle claims: a file bigger than a recording may be is never read
+      if (f.size > audioMax + SEAL_ROOM) { audioSkipped++; continue }
+      let sealed: Uint8Array
+      try { sealed = await fetchSealed(drive, f, audioMax + SEAL_ROOM) } catch (e) {
+        if (!(e instanceof TooLarge)) throw e
+        audioSkipped++; continue
+      }
       let audio: Uint8Array
       try { audio = open(key, name, sealed) } catch { throw new KeyError(`envelope: ${name} could not be opened`) }
       // not the recording the bundle names (changed again there since): left for the next pass
-      if (sha256(audio) !== String(r.sha256)) continue
+      if (audio.length !== Number(r.size) || sha256(audio) !== String(r.sha256)) continue
       const dir = d.meetingDir(id)
       mkdirSync(dir, { recursive: true })
       const file = join(dir, `${track}.${ext}`), part = `${file}.sync-part`

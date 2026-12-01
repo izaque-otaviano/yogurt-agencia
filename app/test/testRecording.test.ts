@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -117,5 +117,33 @@ describe('test recording', () => {
     const test = createTestRecording({ busy: () => false, start: fakeHelper({ me: 0.1 }).start, tempRoot, mic: () => null, level: () => {}, durationMs: 30 })
     await test.run()
     expect(readdirSync(tempRoot)).toEqual(['unrelated.txt'])
+  })
+
+  // the temp folder can be shared (Linux's /tmp): only folders a test made are cleared, never what a link under the name points at
+  it('clears only real folders left by an earlier test: a link under the same name is not followed, and a file is left alone', async () => {
+    const tempRoot = root(), outside = root()
+    writeFileSync(join(outside, 'precioso.txt'), 'não apague')
+    mkdirSync(join(tempRoot, 'goma-test-recording-velha'))
+    writeFileSync(join(tempRoot, 'goma-test-recording-velha', 'me.ogg'), 'x')
+    symlinkSync(outside, join(tempRoot, 'goma-test-recording-link'), 'dir')
+    writeFileSync(join(tempRoot, 'goma-test-recording-arquivo'), 'x')
+    const helper = fakeHelper({ me: 0.1 })
+    const test = createTestRecording({ busy: () => false, start: helper.start, tempRoot, mic: () => null, level: () => {}, durationMs: 30 })
+    expect((await test.run()).ok).toBe(true)
+    expect(existsSync(join(tempRoot, 'goma-test-recording-velha'))).toBe(false)
+    expect(existsSync(join(outside, 'precioso.txt'))).toBe(true)
+    expect(readdirSync(tempRoot).sort()).toEqual(['goma-test-recording-arquivo', 'goma-test-recording-link'])
+    // the folder a test records into: a fresh random name, only this account's (mkdtemp makes it 0700)
+    expect(helper.starts[0].dir).toMatch(/goma-test-recording-[A-Za-z0-9]{6}$/)
+  })
+
+  it.skipIf(process.platform === 'win32')('records into a folder no other account can read or plant files in', async () => {
+    const tempRoot = root()
+    let mode = 0
+    const helper = fakeHelper({ me: 0.1 })
+    const start: typeof helper.start = (dir, opts) => { mode = statSync(dir).mode & 0o777; return helper.start(dir, opts) }
+    const test = createTestRecording({ busy: () => false, start, tempRoot, mic: () => null, level: () => {}, durationMs: 30 })
+    expect((await test.run()).ok).toBe(true)
+    expect(mode).toBe(0o700)
   })
 })
