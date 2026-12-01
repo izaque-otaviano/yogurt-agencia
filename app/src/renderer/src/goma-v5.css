@@ -1,0 +1,10 @@
+/* Goma 0.5 (docs/design/goma-v5.md): shared tokens of the "fita" (tape). Each front adds its own goma-v5-<front>.css. */
+:root {
+  --voz-eu: var(--md-sys-color-primary);
+  --voz-1: #B4552D; --voz-2: #1F7A6B; --voz-3: #2F63B8; --voz-4: #9A6A00; --voz-5: #B03A6E; --voz-6: #4C7A1E;
+  --fita-trilho: var(--md-sys-color-surface-container-high);
+  --fita-agora: var(--md-sys-color-error);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --voz-1: #F0A27F; --voz-2: #7FD2C2; --voz-3: #9DBCF5; --voz-4: #E6BE62; --voz-5: #F29CC0; --voz-6: #A9D27C; }
+}
