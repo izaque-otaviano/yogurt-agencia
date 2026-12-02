@@ -9,6 +9,7 @@ import { Modal, ModalClose } from './Modal'
 import type { Snapshot } from '../../../shared/snapshots'
 import { snapshotLabels } from '../snapshotLabels'
 import { SnapshotDialog, SnapshotImage } from './MeetingSnapshots'
+import { sysLabels } from '../sysLabels'
 
 const field = 'min-w-0 w-full rounded-lg border border-line bg-[var(--control)] px-2.5 py-2 text-sm text-ink'
 const group = 'grid gap-1 text-xs text-muted'
@@ -50,27 +51,29 @@ export function ProjectTasks({ folderId, openSource }: {
 
   return <section aria-label={label.tasks} data-testid="project-tasks" className="grid gap-3 pb-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-base font-semibold">{label.tasks}</h2>
-      <button type="button" className="workspace-button" onClick={e => { trigger.current = e.currentTarget; setEditing('new') }}>{label.newTask}</button>
+      <h2 className="sys-section-title">{label.tasks}</h2>
+      <button type="button" className="workspace-button primary" onClick={e => { trigger.current = e.currentTarget; setEditing('new') }}>{label.newTask}</button>
     </div>
     {failed && <InlineError testId="project-tasks-error" retry={() => setAttempt(n => n + 1)} />}
     {saveFailed && <InlineError testId="project-task-status-error">{t("Couldn't save your changes")}</InlineError>}
     {!tasks && !failed && <p role="status" className="text-sm text-muted">{t('Preparing…')}</p>}
-    {tasks?.length === 0 && <p className="rounded-xl border border-line bg-card p-4 text-sm text-muted">{label.noTasks}</p>}
-    {!!tasks?.length && <ul className="grid gap-2">
-      {tasks.map(task => <li key={task.id} className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-line bg-card p-3">
-        <div className="min-w-0 flex-1">
-          <p className="break-words text-sm font-medium">{task.title}</p>
+    {tasks?.length === 0 && <div className="sys-inline-empty"><strong>{sysLabels().tasksEmptyTitle}</strong><p>{sysLabels().tasksEmptyHint}</p></div>}
+    {!!tasks?.length && <ul className="week-list">
+      {tasks.map(task => <li key={task.id} className="week-item" data-status={task.status}>
+        <div className="min-w-[min(13rem,100%)] flex-1">
+          <p className="week-item-title">{task.title}</p>
           <TaskMetadata task={task} />
-          {task.source && <button type="button" className="text-action mt-1 block max-w-full truncate" onClick={() => task.source && openSource(task.source)}>
-            {task.source.title || t('Untitled meeting')}{task.atMs != null ? ` · ${taskTime(task.atMs)}` : ''}
-          </button>}
-          {task.snapshot && <button type="button" className="text-action mt-1" onClick={e => { trigger.current = e.currentTarget; setViewing(task) }}>
-            {snapshotLabels().open}
-          </button>}
+          {(task.source || task.snapshot) && <p className="sys-meta sys-links">
+            {task.source && <button type="button" className="text-action text-start" onClick={() => task.source && openSource(task.source)}>
+              {task.atMs != null ? sysLabels().sourceAt(task.source.title || t('Untitled meeting'), taskTime(task.atMs)) : task.source.title || t('Untitled meeting')}
+            </button>}
+            {task.snapshot && <button type="button" className="text-action" onClick={e => { trigger.current = e.currentTarget; setViewing(task) }}>
+              {snapshotLabels().open}
+            </button>}
+          </p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label={`${label.status} · ${task.title}`} value={task.status} disabled={pending} className="workspace-button"
+          <select aria-label={`${label.status} · ${task.title}`} value={task.status} disabled={pending} className="week-status"
             onChange={e => void changeStatus(task, e.target.value as TaskStatus)}>
             {taskStatuses.map(status => <option key={status} value={status}>{label[status]}</option>)}
           </select>
@@ -90,9 +93,10 @@ export function ProjectTasks({ folderId, openSource }: {
 export function TaskMetadata({ task }: { task: ProjectTask }) {
   const label = projectLabels()
   if (!task.owner && !task.due) return null
-  return <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-muted">
-    {task.owner && <span>{label.owner} · {task.owner}</span>}
-    {task.due && <time dateTime={task.due}>{label.due} · {new Intl.DateTimeFormat(language(), { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(task.due))}</time>}
+  const due = task.due ? new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(task.due)) : ''
+  // one sentence: who does it and by when (the labels stay for screen readers)
+  return <p className="sys-meta" aria-label={[task.owner && `${label.owner}: ${task.owner}`, due && `${label.due}: ${due}`].filter(Boolean).join(', ')}>
+    {task.due ? <time dateTime={task.due}>{sysLabels().taskLine(task.owner.trim(), due)}</time> : sysLabels().taskLine(task.owner.trim(), '')}
   </p>
 }
 

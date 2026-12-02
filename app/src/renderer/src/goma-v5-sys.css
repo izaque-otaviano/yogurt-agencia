@@ -1,0 +1,344 @@
+/*
+ * Goma 0.5, "sistema" front (docs/design/goma-v5.md, docs/design/auditoria-v5.md).
+ * The shared primitives, one of each: button, chip, field, switch, dialog, menu, toast, empty and error states, focus ring,
+ * and the micro-interactions that answer an action. Screens outside Home and the Note are restyled in their own files
+ * (goma-ask-recipes.css, goma-settings.css); what is here is used by all of them.
+ * Radius by hierarchy: 8 controls, 12 cards, 20 dialogs, pill for chips and floating bars. Border or fill, never both.
+ */
+:root:not(.widget) {
+  --sys-control: 32px;
+  --sys-r-control: 8px;
+  --sys-r-card: 12px;
+  --sys-r-dialog: 20px;
+  --sys-hairline: var(--line);
+  --sys-edge: var(--md-sys-color-outline-variant);
+  --sys-hover: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  --sys-pressed: color-mix(in srgb, var(--md-sys-color-on-surface) 11%, transparent);
+  --sys-chip: var(--md-sys-color-surface-container);
+  --sys-dialog: var(--md-sys-color-surface-container-lowest);
+  --sys-ring: var(--md-sys-color-primary);
+  --sys-press: 110ms;
+  --sys-ease: cubic-bezier(.2, 0, 0, 1);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.widget) { --sys-dialog: var(--md-sys-color-surface-container); --sys-chip: var(--md-sys-color-surface-container-high); }
+}
+
+/* ---------- focus: one ring ---------- */
+:root:not(.widget) :is(button, a, input, select, textarea, summary, [role=button], [role=tab], [role=option], [tabindex]):focus-visible {
+  outline: 2px solid var(--sys-ring); outline-offset: 2px;
+}
+
+/* ---------- buttons ---------- */
+.workspace-button, .recipe-btn, .modal-button, .ob-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none; box-sizing: border-box;
+  height: var(--sys-control); min-height: 0; padding: 0 12px; border: 1px solid var(--sys-edge); border-radius: var(--sys-r-control);
+  background: transparent; background-image: none; box-shadow: none; color: var(--md-sys-color-on-surface);
+  font: 600 13px/18px var(--md-sys-font-interface); letter-spacing: 0; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color var(--sys-press) ease, border-color var(--sys-press) ease, transform var(--sys-press) var(--sys-ease);
+}
+.modal-button { width: auto; }
+:is(.workspace-button, .recipe-btn, .modal-button, .ob-button) > svg { flex: none; color: currentColor; }
+:is(.workspace-button, .recipe-btn, .modal-button, .ob-button):hover:not(:disabled) { background: var(--sys-hover); color: var(--md-sys-color-on-surface); }
+:is(.workspace-button, .recipe-btn, .modal-button, .ob-button):active:not(:disabled) { background: var(--sys-pressed); transform: scale(.98); }
+:is(.workspace-button, .recipe-btn, .modal-button, .ob-button):disabled { opacity: .45; cursor: default; }
+:is(.workspace-button, .recipe-btn, .modal-button, .ob-button)[aria-pressed=true] { background: var(--md-sys-color-secondary-container); border-color: transparent; color: var(--md-sys-color-on-secondary-container); }
+
+.workspace-button.primary, .recipe-btn.recipe-btn-primary, .modal-button.primary, .ob-button.primary {
+  border-color: transparent; background: var(--md-sys-color-primary); background-image: none; box-shadow: none; color: var(--md-sys-color-on-primary);
+}
+:is(.workspace-button.primary, .recipe-btn.recipe-btn-primary, .modal-button.primary, .ob-button.primary):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 90%, var(--md-sys-color-on-primary)); color: var(--md-sys-color-on-primary);
+}
+:is(.workspace-button.primary, .recipe-btn.recipe-btn-primary, .modal-button.primary, .ob-button.primary):active:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 82%, var(--md-sys-color-on-primary)); box-shadow: none;
+}
+.workspace-button.tonal { border-color: transparent; background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.workspace-button.tonal:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-secondary-container) 88%, var(--md-sys-color-on-secondary-container)); }
+.modal-button.danger, .workspace-button.danger { border-color: transparent; background: var(--md-sys-color-error); color: var(--md-sys-color-on-error); }
+:is(.modal-button.danger, .workspace-button.danger):hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-error) 88%, var(--md-sys-color-on-error)); color: var(--md-sys-color-on-error); }
+/* a text button: the quiet second choice next to a filled one */
+.recipe-btn.recipe-btn-text, .ob-button.quiet, .ob-actions .text-action, .calendar-link-settings-actions .text-action {
+  height: var(--sys-control); padding: 0 10px; border: 1px solid transparent; border-radius: var(--sys-r-control); background: transparent;
+  color: var(--md-sys-color-primary); font: 600 13px/18px var(--md-sys-font-interface);
+}
+:is(.recipe-btn.recipe-btn-text, .ob-button.quiet, .ob-actions .text-action, .calendar-link-settings-actions .text-action):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent); color: var(--md-sys-color-primary); text-decoration: none;
+}
+.recipe-btn.recipe-btn-small { height: 28px; padding: 0 10px; font-size: 12.5px; }
+/* the recording button keeps its split shape (the top bar is the shell's) */
+.workspace-button.primary.recording-chevron { padding: 0; }
+
+/* ---------- chips: filters, tabs, scopes, suggestions, sources ---------- */
+.recipes-tabs button, .recipes-filter button, .ask-scope-choices button, .week-views button, .recipe-chip-button, .folder-tabs button,
+.ask-landing .ask-home-starters button, .ask-sources button, .calendar-link-provider, .ai-modes .ai-mode, .ai-modes-top .ai-mode, .gs-settings .settings-spoken-choice {
+  display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 28px; min-height: 0; padding: 0 12px;
+  border: 0; border-radius: var(--md-sys-shape-full); background: var(--sys-chip); color: var(--md-sys-color-on-surface-variant);
+  font: 500 12.5px/16px var(--md-sys-font-interface); white-space: nowrap; cursor: pointer;
+  transition: background-color var(--sys-press) ease, color var(--sys-press) ease, transform var(--sys-press) var(--sys-ease);
+}
+:is(.recipes-tabs, .recipes-filter, .ask-scope-choices, .week-views, .folder-tabs, .ask-home-starters, .ask-sources) button > svg, .recipe-chip-button > svg { flex: none; color: currentColor; }
+:is(.recipes-tabs, .recipes-filter, .ask-scope-choices, .week-views, .folder-tabs, .ask-sources) button:hover:not(:disabled),
+.ask-landing .ask-home-starters button:hover:not(:disabled), .recipe-chip-button:hover:not(:disabled), .calendar-link-provider:hover, .ai-modes .ai-mode:hover, .ai-modes-top .ai-mode:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 10%, var(--sys-chip)); color: var(--md-sys-color-on-surface);
+}
+:is(.recipes-tabs, .recipes-filter, .ask-scope-choices, .week-views, .folder-tabs, .ask-sources) button:active:not(:disabled),
+.ask-landing .ask-home-starters button:active:not(:disabled), .recipe-chip-button:active:not(:disabled) { transform: scale(.97); }
+.recipes-tabs button[aria-selected=true], .recipes-filter button[aria-pressed=true], .ask-scope-choices button[aria-pressed=true], .week-views button[aria-pressed=true],
+.recipe-chip-button[aria-pressed=true], .folder-tabs button[aria-selected=true], .calendar-link-provider[aria-selected=true],
+.ai-modes .ai-mode[aria-checked=true], .ai-modes-top .ai-mode[aria-checked=true], .gs-settings .settings-spoken-choice[aria-checked=true] {
+  background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); font-weight: 600;
+}
+.ask-scope-choices button:disabled, .recipe-chip-button:disabled { opacity: .5; cursor: default; }
+.ask-sources button { max-width: 240px; }
+.ask-sources button span { overflow: hidden; text-overflow: ellipsis; }
+/* groups of choices are a row of chips, never a joined bar */
+.ai-modes, [data-testid="ai-one"] .ai-modes, .ai-modes-top, .ob-ai .ai-modes, .calendar-link-providers {
+  display: flex; flex-wrap: wrap; gap: 6px; width: auto; border: 0; border-radius: 0; background: transparent; overflow: visible;
+}
+.ai-modes .ai-mode + .ai-mode, .ai-modes-top .ai-mode + .ai-mode, [data-testid="ai-one"] .ai-mode + .ai-mode { border: 0; }
+.gs-settings .settings-spoken { gap: 6px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+/* a status word beside a name: text, not a pill */
+.recipe-badge, .gc-chip, .gs-settings .settings-permission-status, .ai-badge {
+  display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: var(--md-sys-shape-full);
+  font: 600 11.5px/16px var(--md-sys-font-interface); white-space: nowrap;
+}
+
+/* ---------- fields ---------- */
+.recipe-search, .directory-search, .recipe-input, .week-select, .week-status, .sys-field, .calendar-link-input,
+.gs-settings .settings-select, .gs-settings .settings-name-field, .ai-input, .modal-actions :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea) {
+  box-sizing: border-box; height: var(--sys-control); min-height: 0; border: 1px solid var(--sys-edge); border-radius: var(--sys-r-control);
+  background-color: var(--md-sys-color-surface-container-lowest); color: var(--md-sys-color-on-surface); font: 400 13px/18px var(--md-sys-font-interface);
+  transition: border-color var(--sys-press) ease, box-shadow var(--sys-press) ease;
+}
+@media (prefers-color-scheme: dark) {
+  .recipe-search, .directory-search, .recipe-input, .week-select, .week-status, .sys-field, .calendar-link-input,
+  .gs-settings .settings-select, .gs-settings .settings-name-field, .ai-input, .modal-actions :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea) { background-color: var(--md-sys-color-surface-container-low); }
+}
+.week-select, .week-status, .sys-field, .calendar-link-input, .ai-input, .modal-actions :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select) { padding: 0 10px; }
+.modal-actions textarea, textarea.sys-field { height: auto; padding: 8px 10px; line-height: 20px; }
+.modal-actions :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select), .recipe-input { height: 36px; }
+.recipe-search, .directory-search { display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--md-sys-color-on-surface-variant); }
+.recipe-input { display: flex; align-items: center; gap: 8px; padding: 0 10px; color: var(--md-sys-color-on-surface-variant); }
+.recipe-input input { height: 34px; font-size: 13px; }
+:is(.recipe-search, .directory-search, .recipe-input) input::placeholder, :is(.sys-field, .calendar-link-input, .ai-input)::placeholder,
+.modal-actions :is(input, textarea)::placeholder { color: var(--md-sys-color-on-surface-variant); opacity: .85; }
+/* selects: the same chevron everywhere */
+select:is(.week-select, .week-status, .sys-field), .modal-actions select {
+  appearance: none; padding-inline-end: 30px; max-width: 100%; text-overflow: ellipsis; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%2375667D' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center;
+}
+@media (prefers-color-scheme: dark) {
+  select:is(.week-select, .week-status, .sys-field), .modal-actions select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23AA9BB3' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
+  }
+}
+:is(.week-select, .week-status, .sys-field, .calendar-link-input, .ai-input):hover:not(:disabled, :focus-visible), .gs-settings .settings-select:hover:not(:disabled),
+.modal-actions :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea):hover:not(:disabled, :focus-visible) { border-color: var(--md-sys-color-outline); background-color: var(--md-sys-color-surface-container-lowest); }
+/* focus on a field: the edge turns primary and the ring hugs it */
+:root:not(.widget) :is(.week-select, .week-status, .sys-field, .calendar-link-input, .ai-input, .settings-select, .settings-name-field):focus-visible,
+:root:not(.widget) .modal-actions :is(input:not([type=checkbox], [type=radio], [type=range], [type=file], [type=color]), select, textarea):focus-visible,
+:is(.recipe-search, .directory-search, .recipe-input, .recipe-prompt-box):focus-within {
+  border-color: var(--sys-ring); outline: 2px solid color-mix(in srgb, var(--sys-ring) 28%, transparent); outline-offset: 0;
+}
+:root:not(.widget) :is(.recipe-search, .directory-search, .recipe-input) input:focus-visible, :root:not(.widget) .recipe-prompt-box textarea:focus-visible { outline: none; }
+/* a label over its field */
+.sys-label, .week-filters label, .modal-actions > label { display: grid; gap: 4px; min-width: 0; color: var(--md-sys-color-on-surface-variant); font: 600 12px/16px var(--md-sys-font-interface); }
+
+/* ---------- switch ---------- */
+:is(.gs-settings, .gc-card) .settings-toggle {
+  width: 36px; height: 20px; border: 0; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-outline-variant); box-shadow: none;
+  transition: background-color var(--md-sys-motion-fast) ease;
+}
+:is(.gs-settings, .gc-card) .settings-toggle-knob {
+  inset-block-start: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px #211B2640;
+  transition: transform var(--md-sys-motion-standard) var(--sys-ease);
+}
+:is(.gs-settings, .gc-card) .settings-toggle:hover:not([aria-checked=true], :disabled, [aria-disabled=true]) { background: var(--md-sys-color-outline); }
+:is(.gs-settings, .gc-card) .settings-toggle[aria-checked=true] { background: var(--md-sys-color-primary); border: 0; box-shadow: none; }
+:is(.gs-settings, .gc-card) .settings-toggle[aria-checked=true] .settings-toggle-knob,
+:is(.gs-settings, .gc-card) .settings-toggle[aria-checked=true]:active:not(:disabled, [aria-disabled=true]) .settings-toggle-knob {
+  inset-block-start: 2px; inset-inline-start: 2px; width: 16px; height: 16px; background: var(--md-sys-color-on-primary); transform: translateX(16px);
+}
+:is(.gs-settings, .gc-card) .settings-toggle:dir(rtl)[aria-checked=true] .settings-toggle-knob,
+:is(.gs-settings, .gc-card) .settings-toggle:dir(rtl)[aria-checked=true]:active:not(:disabled, [aria-disabled=true]) .settings-toggle-knob { transform: translateX(-16px); }
+:is(.gs-settings, .gc-card) .settings-toggle:active:not(:disabled, [aria-disabled=true]) .settings-toggle-knob { width: 16px; }
+:is(.gs-settings, .gc-card) .settings-toggle:disabled { opacity: .5; }
+
+/* ---------- dialogs ---------- */
+html:root.main-window .app-modal, .app-modal, .app-modal[data-testid] {
+  border: 0; border-radius: var(--sys-r-dialog); background: var(--sys-dialog); color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-sys-elevation-3); backdrop-filter: none;
+}
+.app-modal { width: min(400px, calc(100vw - 40px)); }
+.app-modal[data-testid=delete-confirm], .app-modal[data-testid=trash-empty-confirm] { width: min(400px, calc(100vw - 40px)); }
+.app-modal[data-testid=meeting-preparation] { width: min(560px, calc(100vw - 40px)); }
+.app-modal[data-testid=project-task-editor] { width: min(480px, calc(100vw - 40px)); }
+.app-modal .modal-copy, .app-modal[data-testid=delete-confirm] .modal-copy,
+:is([data-testid=recipe-editor], [data-testid=recipe-detail], [data-testid=note-templates], [data-testid=workflow-library]) .modal-copy { padding: 20px 24px 12px; border: 0; }
+.app-modal .modal-copy h2, :is([data-testid=recipe-editor], [data-testid=recipe-detail], [data-testid=note-templates], [data-testid=workflow-library]) .modal-copy h2 {
+  font: 600 16px/24px var(--md-sys-font-interface); letter-spacing: 0; overflow-wrap: anywhere;
+}
+.app-modal .modal-copy p, .app-modal[data-testid=delete-confirm] .modal-copy p { margin-top: 6px; font: 400 13px/20px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface-variant); }
+/* the footer: one row at the end, Cancel first, the action last; anything that is not a button takes a full row above */
+.modal-actions, .app-modal[data-testid=delete-confirm] .modal-actions { display: flex; flex-flow: row wrap; align-items: center; justify-content: flex-end; gap: 12px 8px; padding: 8px 24px 20px; }
+.modal-actions > :not(.modal-button, .workspace-button) { flex: 0 0 100%; min-width: 0; }
+.modal-actions > .modal-button, .modal-actions > .workspace-button, .app-modal[data-testid=delete-confirm] .modal-button { width: auto; min-width: 84px; min-height: 0; height: var(--sys-control); border-radius: var(--sys-r-control); order: 2; }
+.modal-actions > .workspace-button:not(.primary) { order: 1; }
+.modal-error, .inline-error-in-dialog { margin: 0; color: var(--md-sys-color-error); font: 400 12.5px/18px var(--md-sys-font-interface); }
+.app-modal-backdrop { background: color-mix(in srgb, var(--md-sys-color-scrim) 32%, transparent); }
+@media (prefers-color-scheme: dark) { .app-modal-backdrop { background: color-mix(in srgb, var(--md-sys-color-scrim) 56%, transparent); } }
+
+/* ---------- menus ---------- */
+html:root.main-window .menu-entry[role=menu], .menu-entry[role=menu] {
+  border: 0; border-radius: var(--sys-r-card); padding: 4px; background: var(--sys-dialog); box-shadow: var(--md-sys-elevation-2), 0 0 0 1px color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent);
+}
+.menu-entry[role=menu] :is([role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]) { min-height: 32px; border-radius: var(--sys-r-control); font-size: 13px; }
+
+/* ---------- toasts: a floating bar ---------- */
+html:root.main-window .app-toast, .app-toast { border: 0; border-radius: var(--md-sys-shape-full); }
+.app-toast-content { padding-block: 8px; padding-inline: 18px 8px; }
+.app-toast .workspace-button { height: 28px; border-color: transparent; border-radius: var(--md-sys-shape-full); background: transparent; color: var(--md-sys-color-inverse-primary); }
+.app-toast .workspace-button:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-inverse-primary) 14%, transparent); color: var(--md-sys-color-inverse-primary); }
+.app-toast .ghost-btn { border-radius: var(--md-sys-shape-full); }
+
+/* ---------- empty states: an invitation with one action ---------- */
+.library-empty .empty-tile, .recipes-state .empty-tile {
+  display: grid; place-items: center; width: 44px; height: 44px; margin: 0 auto 14px; padding: 0; border: 0; border-radius: var(--sys-r-card);
+  background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); box-shadow: none;
+}
+:is(.library-empty, .recipes-state) .empty-tile::before, :is(.library-empty, .recipes-state) .empty-tile::after { display: none; }
+:is(.library-empty, .recipes-state) .empty-tile svg { width: 22px; height: 22px; }
+.library-empty h2, .recipes-state .empty-state-content > :is(h2, strong) { display: block; font: 600 16px/24px var(--md-sys-font-interface); letter-spacing: 0; color: var(--md-sys-color-on-surface); }
+.library-empty p, .recipes-state .empty-state-content > p { margin: 4px 0 16px; font: 400 13px/20px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface-variant); text-wrap: balance; }
+.empty-state-content > .workspace-button, .empty-state-content > .recipe-btn, .recipes-state .empty-state-content > .recipe-btn { margin: 0; }
+.sys-empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+
+/* ---------- errors: what happened and what to do ---------- */
+.main-window .inline-error:not(.player-read-error, .inline-error-in-dialog) {
+  padding: 8px 8px 8px 12px; border: 0; border-radius: var(--sys-r-card); background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container);
+  font: 400 13px/20px var(--md-sys-font-interface);
+}
+.main-window .inline-error:not(.player-read-error, .inline-error-in-dialog) .workspace-button { border-color: color-mix(in srgb, currentColor 35%, transparent); color: inherit; }
+
+/* ---------- section labels and lists shared by the screens of this front ---------- */
+.sys-section-title { margin: 0; font: 600 13px/18px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface); }
+.sys-rows { list-style: none; margin: 0; padding: 0; }
+.sys-rows > li { padding: 12px 0; border-block-end: 1px solid var(--sys-hairline); }
+.sys-rows > li:last-child { border-block-end: 0; }
+.sys-meta { margin: 2px 0 0; color: var(--md-sys-color-on-surface-variant); font: 400 12.5px/18px var(--md-sys-font-interface); overflow-wrap: anywhere; }
+.sys-meta .text-action, .sys-link { color: var(--md-sys-color-primary); font-weight: 500; }
+.sys-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-success-container); color: var(--md-sys-color-on-success-container); font: 600 11.5px/16px var(--md-sys-font-interface); white-space: nowrap; }
+.sys-tag[data-quiet] { background: transparent; padding: 0; color: var(--md-sys-color-on-surface-variant); font-weight: 400; }
+
+/* ---------- micro-interactions: only in answer to an action ---------- */
+@keyframes sys-enter { from { opacity: 0; transform: translateY(4px); } }
+/* changing tab or section: the new content settles in */
+.sys-swap, .gs-content > .gs-section, .recipes-page [role=tabpanel] { animation: sys-enter var(--md-sys-motion-standard) var(--sys-ease); }
+/* rows and cards acknowledge the press */
+.recipe-card:active, .templates-item:active, .ask-recent-row:active { transform: scale(.99); }
+.recipe-card, .templates-item, .ask-recent-row { transition: background-color var(--sys-press) ease, border-color var(--sys-press) ease, transform var(--sys-press) var(--sys-ease); }
+@media (prefers-reduced-motion: reduce) {
+  .sys-swap, .gs-content > .gs-section, .recipes-page [role=tabpanel] { animation: none; }
+  .workspace-button, .recipe-btn, .modal-button, .ob-button, .recipe-card, .templates-item, .ask-recent-row, .recipe-chip-button, .calendar-link-provider, .ai-mode,
+  :is(.recipes-tabs, .recipes-filter, .ask-scope-choices, .week-views, .folder-tabs, .ask-home-starters, .ask-sources) button,
+  :is(.gs-settings, .gc-card) .settings-toggle, :is(.gs-settings, .gc-card) .settings-toggle-knob { transition: none; }
+  :is(.workspace-button, .recipe-btn, .modal-button, .ob-button, .recipe-card, .templates-item, .ask-recent-row, .recipe-chip-button):active:not(:disabled),
+  :is(.recipes-tabs, .recipes-filter, .ask-scope-choices, .week-views, .folder-tabs, .ask-home-starters, .ask-sources) button:active:not(:disabled) { transform: none; }
+}
+
+/* ---------- first run ---------- */
+.ob-eyebrow { margin: 0 0 8px; font: 600 13px/18px var(--md-sys-font-interface); letter-spacing: 0; text-transform: none; color: var(--md-sys-color-primary); }
+.ob-button { height: 36px; min-width: 112px; padding: 0 18px; }
+.ob-actions .text-action, .ob-button.quiet { height: 36px; }
+.ob-actions > .calendar-link-form .calendar-link-input { height: 36px; border-radius: var(--sys-r-control); }
+.ob-stage { border-radius: var(--sys-r-dialog); border: 0; }
+
+/* ---------- the call card ---------- */
+.call-prompt { border-radius: var(--sys-r-card); }
+.call-prompt .workspace-button { height: var(--sys-control); border-radius: var(--sys-r-control); font-size: 13px; }
+.call-prompt .workspace-icon { border-radius: var(--sys-r-control); }
+
+/* ================= screens of this front ================= */
+
+/* day labels read as labels: "Domingo", like "Hoje" */
+.native-folder .native-meeting-day > h2::first-letter { text-transform: uppercase; }
+/* list pages: one title size, one sub line */
+.native-folder .native-library > h1, .native-folder .library-page-heading h1 { font-size: 30px; line-height: 38px; font-weight: 700; letter-spacing: -.02em; }
+.directory-heading .directory-counts { margin-top: 2px; font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+.directory-link { font-weight: 600; }
+.directory-header { align-items: center; }
+
+/* the client folder: its name, then where you are (tabs) and what you can do (actions) */
+.library-page-heading.folder-heading { align-items: flex-start; margin-block-end: 12px; }
+.folder-heading h1 { min-width: 0; overflow-wrap: anywhere; }
+.folder-heading .folder-heading-icon { margin-top: 0; border: 0; border-radius: var(--sys-r-control); }
+.folder-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-block-end: 20px; }
+.folder-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.folder-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+[data-testid=project-tasks], [data-testid=project-approvals] { gap: 4px; }
+.sys-links { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.sys-links .text-action { max-width: 100%; white-space: normal; text-align: start; height: auto; padding: 0; }
+.sys-inline-empty { padding: 28px 0; text-align: center; }
+.sys-inline-empty strong { display: block; font: 600 14px/20px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface); }
+.sys-inline-empty p { max-width: 380px; margin: 4px auto 0; font: 400 13px/20px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface-variant); text-wrap: balance; }
+li[data-replaced] .week-item-title { color: var(--md-sys-color-on-surface-variant); }
+.week-empty-state { min-height: 300px; }
+
+/* preparing a meeting: a reading column, never a sideways scroll */
+.app-modal[data-testid=meeting-preparation] { overflow-x: hidden; }
+.app-modal[data-testid=meeting-preparation] .modal-actions { font: 400 13px/20px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface); }
+.app-modal[data-testid=meeting-preparation] section { margin-top: 8px; }
+.app-modal[data-testid=meeting-preparation] .text-action { max-width: 100%; height: auto; padding: 0; white-space: normal; text-align: start; overflow-wrap: anywhere; color: var(--md-sys-color-primary); font-weight: 500; }
+.prep-meeting { padding: 10px 0; border-block-end: 1px solid var(--sys-hairline); }
+.prep-meeting:last-child { border-block-end: 0; }
+.prep-meeting-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.prep-meeting-head time { flex: none; color: var(--md-sys-color-on-surface-variant); font-size: 12.5px; }
+
+/* answers: the action, then where the answer looked (no "·" between them) */
+.chat-answer-actions { gap: 12px; }
+.chat-answer-actions > span[aria-hidden=true] { display: none; }
+
+/* Settings */
+[data-testid=settings-my-context] .settings-row { gap: 10px; }
+[data-testid=settings-my-context] .settings-row-copy { flex: none; }
+[data-testid=settings-my-context] textarea { border: 1px solid var(--sys-edge); border-radius: var(--sys-r-control); background: var(--md-sys-color-surface-container-lowest); font: 400 13px/20px var(--md-sys-font-interface); padding: 8px 10px; }
+@media (prefers-color-scheme: dark) { [data-testid=settings-my-context] textarea { background: var(--md-sys-color-surface-container-low); } }
+:root:not(.widget) [data-testid=settings-my-context] textarea:focus-visible { border-color: var(--sys-ring); outline: 2px solid color-mix(in srgb, var(--sys-ring) 28%, transparent); outline-offset: 0; }
+.ai-sent { padding: 0; border-radius: 0; background: transparent; }
+.gs-settings .ai-models { padding: 12px 0; gap: 16px; }
+.ai-budget { padding: 0; border: 0; border-radius: 0; background: transparent; }
+.ai-more > summary, .gs-about-licenses summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; font: 600 13px/20px var(--md-sys-font-interface); color: var(--md-sys-color-primary); }
+:is(.ai-more, .gs-about-licenses) > summary::-webkit-details-marker { display: none; }
+:is(.ai-more, .gs-about-licenses) > summary::before { content: ''; width: 6px; height: 6px; margin-inline: 2px 2px; border-inline-end: 1.6px solid currentColor; border-block-end: 1.6px solid currentColor; transform: rotate(-45deg); transition: transform var(--sys-press) var(--sys-ease); }
+:is(.ai-more, .gs-about-licenses)[open] > summary::before { transform: rotate(45deg); }
+.gs-settings .settings-calendar-link { margin: 0 0 12px; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.calendar-link-form { font-size: 13px; line-height: 20px; }
+.calendar-link-note { font-size: 12.5px; }
+.calendar-link-field label { font: 600 12px/16px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface-variant); }
+/* test recording: two plain lines with their verdict */
+.test-recording { padding: 12px 0; }
+.test-recording-results { gap: 0; }
+.test-recording-results li { display: grid; gap: 2px; padding: 8px 0; border: 0; border-radius: 0; background: transparent; border-block-start: 1px solid var(--sys-hairline); }
+.test-recording-results li[data-verdict="ok"] strong::before { color: var(--md-sys-color-success); }
+.test-recording-numbers { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+
+/* Connections: sections under hairlines */
+.gc-unavailable { padding: 0; background: transparent; }
+.gc-card .settings-row { padding-block: 4px; }
+
+/* first run: the choices are chips, with no strip behind them */
+.ob-ai .ai-modes, .ob-ai .ai-modes-top { background: transparent; border: 0; }
+.ob-ai .ai-sent { padding: 0; background: transparent; }
+
+@media (prefers-reduced-motion: reduce) { :is(.ai-more, .gs-about-licenses) > summary::before { transition: none; } }
+.prep-meeting-head .text-action { flex: 1 1 auto; min-width: 0; justify-content: flex-start; }
+.sys-links .text-action { color: var(--md-sys-color-on-surface-variant); font-weight: 400; text-decoration: underline; text-decoration-color: var(--sys-edge); text-underline-offset: 3px; }
+.sys-links .text-action:hover { color: var(--md-sys-color-primary); text-decoration-color: currentColor; }
+.recipe-field > .recipe-input { padding: 0 10px; font: 400 13px/18px var(--md-sys-font-interface); }
+.recipe-field > input.recipe-input { display: block; }
+.directory-list > .native-meeting-row { border-radius: 0; }
+.directory-list .native-meeting-card { box-shadow: none; }
+.workspace-button[hidden] { display: none; }
+.gs-card-title, .gs-settings .settings-section-heading { margin-bottom: 4px; }

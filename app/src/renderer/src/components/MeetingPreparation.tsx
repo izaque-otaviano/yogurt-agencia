@@ -61,22 +61,21 @@ export function MeetingPreparation({ title, before, meetingId, initialFolderId, 
       {folders?.length === 0 && <p className="text-xs text-muted">{label.noFolders}</p>}
       {(failed || folderFailed) && <InlineError testId="meeting-brief-error" retry={retry} />}
       {folders && !!folderId && !brief && !failed && !folderFailed && <p role="status" className="text-xs text-muted">{t('Preparing…')}</p>}
-      {brief && !brief.tasks.length && !brief.recent.length && <p className="rounded-lg border border-line p-3 text-xs text-muted">{label.noBrief}</p>}
+      {brief && !brief.tasks.length && !brief.recent.length && <p className="sys-meta">{label.noBrief}</p>}
       {brief && !!brief.tasks.length && <section className="mt-2">
-        <h3 className="mb-1 text-sm font-semibold">{label.openTasks}</h3>
-        <ul className="divide-y divide-[var(--line)] rounded-lg border border-line px-3">
-          {brief.tasks.map(task => <li key={task.id} className="py-2">
-            <p className="break-words text-xs font-medium">{task.title}</p>
-            <p className="mt-1 text-xs text-muted">{label[task.status]}</p>
+        <h3 className="sys-section-title">{label.openTasks}</h3>
+        <ul className="sys-rows">
+          {brief.tasks.map(task => <li key={task.id}>
+            <div className="flex items-baseline justify-between gap-3"><p className="week-item-title">{task.title}</p><span className="sys-tag" data-quiet>{label[task.status]}</span></div>
             <TaskMetadata task={task} />
           </li>)}
         </ul>
       </section>}
       {brief && !!brief.recent.length && <section className="mt-2">
-        <h3 className="mb-1 text-sm font-semibold">{label.approvals}</h3>
-        {!brief.recent.some(item => item.approvals.length > 0) && <p className="mb-1 text-xs text-muted">{label.noApprovals}</p>}
-        {brief.recent.map(({ source, approvals, decisions }) => <div className="border-b border-line py-2 text-xs" key={source.meetingId}>
-          <div className="flex flex-wrap justify-between gap-1">{review(source)}<time className="text-muted" dateTime={new Date(source.startedAt).toISOString()}>
+        <h3 className="sys-section-title">{label.approvals}</h3>
+        {!brief.recent.some(item => item.approvals.length > 0) && <p className="sys-meta">{label.noApprovals}</p>}
+        {brief.recent.map(({ source, approvals, decisions }) => <div className="prep-meeting" key={source.meetingId}>
+          <div className="prep-meeting-head">{review(source)}<time dateTime={new Date(source.startedAt).toISOString()}>
             {new Intl.DateTimeFormat(language(), { dateStyle: 'medium' }).format(source.startedAt)}
           </time></div>
           {!!approvals.length && <ul className="mt-1 list-disc space-y-1 ps-4">{approvals.map((item, i) => <li key={i}>{item}</li>)}</ul>}
@@ -86,8 +85,8 @@ export function MeetingPreparation({ title, before, meetingId, initialFolderId, 
         </div>)}
       </section>}
       {!!questions?.length && <section className="mt-2">
-        <h3 className="mb-1 text-sm font-semibold">{label.confirm}</h3>
-        <ul className="list-disc space-y-1 ps-4 text-xs">{questions.map(task => <li key={task.id}>{label.waitingQuestion} · {task.title}</li>)}</ul>
+        <h3 className="sys-section-title">{label.confirm}</h3>
+        <ul className="list-disc space-y-1 ps-4">{questions.map(task => <li key={task.id}>{label.waitingQuestion}: {task.title}</li>)}</ul>
       </section>}
       <ModalClose type="button" className="workspace-button">{t('Close')}</ModalClose>
     </div>

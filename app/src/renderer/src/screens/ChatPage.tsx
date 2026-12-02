@@ -118,7 +118,7 @@ export function ChatPage({ id, go, openSource }: { id: string | null; go: (route
       <button className="workspace-button" onClick={() => failedTarget ? open(failedTarget.id) : setRevision(n => n + 1)}>{t('Try again')}</button>
     </InlineError>}
     <AskConversation key={selected ?? "home"} id={selected ?? ""} initial={prepared?.id === selected ? prepared : undefined} loadError={!id && homeFailed} home={!id} onSelect={open} onDeleted={() => { if (selected) deleted(selected) }} onSource={openSource} openRecipes={id ? undefined : () => go('/recipes')} openSettings={() => go('/settings/ai-models')} />
-    {!id && <section className="ask-recents" data-testid="ask-recents" aria-label={askLabels().recents}>
+    {!id && !(list && !listFailed && !recents.length) && <section className="ask-recents" data-testid="ask-recents" aria-label={askLabels().recents}>
       <h2>{askLabels().recents}</h2>
       {listFailed && <InlineError testId="ask-recents-error"><span>{t("Couldn't load your conversations.")}</span>
         <button className="workspace-button" onClick={() => setListAttempt(n => n + 1)}>{t('Try again')}</button></InlineError>}

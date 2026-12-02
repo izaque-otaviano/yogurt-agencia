@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { sysLabels } from '../sysLabels'
 import { verdictOf } from '../../../shared/audioCheck'
 import type { TestRecordingResult } from '../../../main/testRecording'
 import { recordingCheckLabels } from '../recordingCheckLabels'
@@ -78,7 +79,7 @@ export function TestRecording({ onboarding }: { onboarding?: { onDone(): void } 
               return <li key={s.track} data-testid={`test-result-${s.track}`} data-verdict={v}>
                 <strong>{l[s.track]}</strong>
                 <span className={v === 'ok' ? '' : 'audio-check-bad'}>{l.verdict[s.track][v]}</span>
-                {s.file && s.seconds >= 1 && <span className="test-recording-numbers">{l.sound} {s.activePct}% · {l.level} {s.activeDb} dB</span>}
+                {s.file && s.seconds >= 1 && <span className="test-recording-numbers">{sysLabels().soundMeasure(s.activePct, s.activeDb)}</span>}
               </li>
             })}
           </ul>

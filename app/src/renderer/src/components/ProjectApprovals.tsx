@@ -13,6 +13,7 @@ import { SnapshotDialog, SnapshotImage } from './MeetingSnapshots'
 import { toasts } from './TrashToast'
 import { MemberSelector, type Member } from '@/components/ui/member-selector'
 import { avatarFor } from '@/lib/avatar'
+import { sysLabels } from '../sysLabels'
 
 const field = 'w-full min-w-0 rounded-lg border border-line bg-[var(--control)] px-2.5 py-2 text-sm text-ink'
 const control = 'grid min-w-0 gap-1 text-xs text-muted'
@@ -39,32 +40,28 @@ export function ProjectApprovals({ folderId, openSource }: { folderId: string; o
   }, [folderId, attempt])
 
   return <section aria-label={label.history} data-testid="project-approvals" className="grid gap-3 pb-6">
-    <h2 className="text-base font-semibold">{label.history}</h2>
+    <h2 className="sys-section-title">{label.history}</h2>
     {failed && <InlineError testId="approval-history-error" retry={() => setAttempt(n => n + 1)} />}
     {!items && !failed && <p role="status" className="text-sm text-muted">{t('Preparing…')}</p>}
-    {items?.length === 0 && <p className="rounded-xl border border-line bg-card p-4 text-sm text-muted">{label.empty}</p>}
-    {!!items?.length && <ul className="divide-y divide-[var(--line)] rounded-xl border border-line bg-card">
-      {items.map(item => <li key={item.id} className="grid gap-2 px-4 py-3">
+    {items?.length === 0 && <div className="sys-inline-empty"><strong>{sysLabels().approvalsEmptyTitle}</strong><p>{sysLabels().approvalsEmptyHint}</p></div>}
+    {!!items?.length && <ul className="sys-rows">
+      {items.map(item => { const sourceTitle = item.meetingTitle || t('Untitled meeting'); return <li key={item.id} data-replaced={item.replaced || undefined}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="min-w-0 break-words text-sm font-semibold">{item.title} · {item.version}</h3>
-          <span className={item.replaced ? 'text-xs text-muted' : 'rounded bg-accent-soft px-2 py-0.5 text-xs text-ink'}>
-            {item.replaced ? label.replaced : label.current}
-          </span>
+          <h3 className="week-item-title">{item.title}</h3>
+          <span className="sys-tag" data-quiet={item.replaced || undefined}>{item.replaced ? label.replaced : label.current}</span>
         </div>
-        <p className="break-words text-xs text-muted">{label.approvedBy} · {item.approvedBy}</p>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <time className="text-muted" dateTime={new Date(item.meetingAt).toISOString()}>
-            {new Intl.DateTimeFormat(language(), { dateStyle: 'medium' }).format(item.meetingAt)}
-          </time>
+        <p className="sys-meta"><time dateTime={new Date(item.meetingAt).toISOString()}>
+          {sysLabels().approvalLine(item.version, item.approvedBy, new Intl.DateTimeFormat(language(), { day: 'numeric', month: 'short' }).format(item.meetingAt))}
+        </time>{item.previousVersion ? ` ${sysLabels().replaces(item.previousVersion)}.` : ''}</p>
+        <p className="sys-meta sys-links">
           {item.source ? <button type="button" className="text-action text-start" onClick={() => item.source && openSource(item.source)}>
-            {item.meetingTitle || t('Untitled meeting')}{item.atMs != null ? ` · ${taskTime(item.atMs)}` : ''}
-          </button> : <span className="text-muted">{item.meetingTitle || t('Untitled meeting')}</span>}
+            {item.atMs != null ? sysLabels().sourceAt(sourceTitle, taskTime(item.atMs)) : sourceTitle}
+          </button> : <span>{sourceTitle}</span>}
           {item.snapshot && <button type="button" className="text-action" onClick={e => { opener.current = e.currentTarget; setViewing(item) }}>
             {snapshotLabels().open}
           </button>}
-        </div>
-        {item.previousVersion && <p className="text-xs text-muted">{label.replace} · {item.previousVersion}</p>}
-      </li>)}
+        </p>
+      </li> })}
     </ul>}
     {viewing?.snapshot && <SnapshotDialog snapshot={viewing.snapshot} onClose={() => {
       setViewing(undefined); opener.current?.focus({ preventScroll: true })
