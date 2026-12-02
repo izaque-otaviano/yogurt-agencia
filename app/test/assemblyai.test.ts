@@ -132,3 +132,23 @@ describe('one provider for both jobs, the summary at its own address', () => {
     expect(resolve(ai, keys, 'summary')).toMatchObject({ kind: 'cloud', endpoint: { chatUrl: P.chatUrl } })
   })
 })
+
+describe('a refusal says why, and the chat asks again with the plainest body', () => {
+  const ok = () => json({ choices: [{ message: { content: 'ok' } }] })
+  it('a 400 to temperature/max_tokens is retried with only model and messages', async () => {
+    const bodies: Array<Record<string, unknown>> = []
+    const f = (async (_u: string, init?: RequestInit) => { const b = JSON.parse(String(init?.body)); bodies.push(b); return 'temperature' in b ? json({ error: { message: 'temperature is not supported for this model' } }, 400) : ok() }) as unknown as typeof fetch
+    expect(await chat(P, 'KEY', 'gpt-5', [{ role: 'user', content: 'oi' }], { fetcher: f, maxTokens: 5 })).toBe('ok')
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1]).toEqual({ model: 'gpt-5', messages: [{ role: 'user', content: 'oi' }] })
+  })
+  it('a refusal that stays comes back with the provider\'s words, and never with the key', async () => {
+    const KEY = 'sk-super-secret-123'
+    const f = (async (u: string) => (String(u).endsWith('/models') ? json({ data: [] }) : json({ error: { message: `model not allowed for key ${KEY}. Bearer ${KEY}` } }, 400))) as unknown as typeof fetch
+    const r = await testProvider(P, KEY, 'x', 'summary', f)
+    const bad = r.checked.find(c => !c.ok)!
+    expect(bad).toMatchObject({ what: 'summary', ok: false, error: 'server' })
+    expect(bad.reason).toMatch(/^HTTP 400: model not allowed/)
+    expect(JSON.stringify(r)).not.toContain(KEY)
+  })
+})

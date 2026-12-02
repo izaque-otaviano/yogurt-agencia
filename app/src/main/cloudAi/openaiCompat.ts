@@ -10,7 +10,19 @@ type Fetch = typeof fetch
 
 export type AiErrorKind = 'invalid-key' | 'model-unavailable' | 'unsupported' | 'rate-limit' | 'too-large' | 'offline' | 'bad-url' | 'server' | 'local-limit' | 'no-credits' | 'xai-limit'
 export class AiError extends Error {
+  /** what the provider said, with the key removed (only for errors the person can act on, e.g. a bad request) */
+  public reason = ''
   constructor(public kind: AiErrorKind, public status: number | null, detail = '') { super(`${kind}${status ? ` (${status})` : ''}${detail ? `: ${detail}` : ''}`) }
+}
+
+/** A provider's own error message in a few words, with the key (and "Bearer") scrubbed out: shown in Settings to explain a refusal */
+export function safeReason(body: string, key?: string): string {
+  let text = body
+  try { const j = JSON.parse(body) as { error?: unknown; message?: unknown; detail?: unknown }
+    const e = typeof j.error === 'string' ? j.error : (j.error as { message?: unknown } | undefined)?.message
+    text = String(e ?? j.message ?? j.detail ?? body) } catch { /* not JSON: the text as it is */ }
+  if (key) text = text.split(key).join('[chave]')
+  return text.replace(/Bearer\s+\S+/gi, 'Bearer [chave]').replace(/\s+/g, ' ').trim().slice(0, 220)
 }
 
 /** The base URL, trimmed of a trailing slash; only https (or http on this computer, for a local server) */
@@ -24,7 +36,12 @@ export function normalizeBaseUrl(raw: string): string | null {
 }
 
 /** What a provider's error means for the person, from the status and the error body (never echoing the key) */
-export function classify(status: number, body: string): AiError {
+export function classify(status: number, body: string, key?: string): AiError {
+  const e = classifyKind(status, body)
+  if (e.kind === 'server' || e.kind === 'unsupported') e.reason = safeReason(body, key)
+  return e
+}
+function classifyKind(status: number, body: string): AiError {
   const text = body.toLowerCase()
   // Providers may echo the credential in arbitrary text. Never propagate their body into an Error.
   const detail = ''
@@ -52,7 +69,7 @@ export async function call(fetcher: Fetch, url: string, key: string, init: Reque
   } catch (e) {
     throw new AiError('offline', null, e instanceof Error ? e.name : '')
   }
-  if (!res.ok) throw classify(res.status, await res.text().catch(() => ''))
+  if (!res.ok) throw classify(res.status, await res.text().catch(() => ''), key)
   return res
 }
 
@@ -72,10 +89,15 @@ export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: stri
 
 export async function chat(p: ProviderEndpoint, key: string, model: string, messages: ChatMessage[],
   o: { fetcher?: Fetch; maxTokens?: number; temperature?: number; signal?: AbortSignal; timeoutMs?: number; onCost?: (usd: number | null) => void } = {}): Promise<string> {
-  const res = await call(o.fetcher ?? fetch, `${chatBase(p)}/chat/completions`, key, {
-    method: 'POST', headers: { 'content-type': 'application/json' }, signal: o.signal,
-    body: JSON.stringify({ model, messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}) }),
+  const send = (body: Record<string, unknown>) => call(o.fetcher ?? fetch, `${chatBase(p)}/chat/completions`, key, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, signal: o.signal, body: JSON.stringify(body),
   }, o.timeoutMs ?? 180_000, p.auth)
+  let res: Response
+  try { res = await send({ model, messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}) }) } catch (e) {
+    // some providers and models refuse temperature or max_tokens (newer reasoning models, gateways): once more with only model and messages
+    if (e instanceof AiError && (e.kind === 'server' || e.kind === 'unsupported') && (e.status === 400 || e.status === 422)) res = await send({ model, messages })
+    else throw e
+  }
   const json = await res.json() as { choices?: Array<{ message?: { content?: string | null } }>; usage?: { cost_in_usd_ticks?: number } }
   const text = json.choices?.[0]?.message?.content
   if (typeof text !== 'string') throw new AiError('unsupported', res.status, 'no chat answer')
@@ -132,7 +154,8 @@ export function encodeWav(samples: Int16Array, rate: number): Uint8Array {
   return out
 }
 
-export type TestResult = { ok: boolean; checked: Array<{ what: 'key' | 'model' | Capability; ok: boolean; error?: AiErrorKind }> }
+export type TestResult = { ok: boolean; checked: Array<{ what: 'key' | 'model' | Capability; ok: boolean; error?: AiErrorKind; reason?: string }> }
+const why = (e: unknown) => (e instanceof AiError ? { error: e.kind, ...(e.reason ? { reason: `${e.status ? `HTTP ${e.status}: ` : ''}${e.reason}` } : {}) } : { error: 'server' as const })
 
 /**
  * What a provider can do with this key and model: the key (GET /models, when listed), the model in that list, then the
@@ -156,7 +179,7 @@ export async function testProvider(p: ProviderEndpoint, key: string, model: stri
     }
   } catch (e) {
     const kind = e instanceof AiError ? e.kind : 'server'
-    checked.push({ what: 'key', ok: false, error: kind })
+    checked.push({ what: 'key', ok: false, error: kind, ...(e instanceof AiError && e.reason ? { reason: `HTTP ${e.status}: ${e.reason}` } : {}) })
     return { ok: false, checked }
   }
   try {
@@ -165,7 +188,7 @@ export async function testProvider(p: ProviderEndpoint, key: string, model: stri
     checked.push({ what: capability, ok: true })
     return { ok: true, checked }
   } catch (e) {
-    checked.push({ what: capability, ok: false, error: e instanceof AiError ? e.kind : 'server' })
+    checked.push({ what: capability, ok: false, ...why(e) })
     return { ok: false, checked }
   }
 }

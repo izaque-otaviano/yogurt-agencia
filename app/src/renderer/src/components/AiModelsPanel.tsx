@@ -395,7 +395,7 @@ function TestButton({ task, tasks, provider, model, models, typed }: { task?: Ai
         // the key and model lines once when both jobs share them
         .filter(c => i === 0 || (c.what !== 'key') )
         .map(c => <li key={`${t}-${c.what}`} className={c.ok ? 'ok' : 'bad'}>
-          {c.ok ? '✓' : '✕'} {c.what === 'model' && jobs.length > 1 ? `Modelo de ${t === 'transcription' ? 'transcrição' : 'resumo'}` : CHECKS[c.what]}{c.ok ? ': ok' : `: ${ERRORS[c.error ?? 'server']}`}</li>))}
+          {c.ok ? '✓' : '✕'} {c.what === 'model' && jobs.length > 1 ? `Modelo de ${t === 'transcription' ? 'transcrição' : 'resumo'}` : CHECKS[c.what]}{c.ok ? ': ok' : `: ${ERRORS[c.error ?? 'server']}`}{!c.ok && c.reason ? <span className="settings-description" data-testid="ai-test-reason"> Resposta do provedor: {c.reason}</span> : null}</li>))}
       {results.every(r => r.result.ok) && <li className="ok">Tudo certo: {jobs.length > 1 ? 'transcrever e resumir' : jobs[0] === 'transcription' ? 'transcrever' : 'resumir'} com este provedor.</li>}
     </ul>}
   </div>

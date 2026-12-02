@@ -22,7 +22,7 @@ async function request(f: Fetch, p: ProviderEndpoint, key: string, path: string,
     res = await f(`${p.baseUrl}${path}`, { ...init, headers: { ...init.headers, authorization: authHeader({ auth: p.auth ?? 'key' }, key) },
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) })
   } catch (e) { throw new AiError('offline', null, e instanceof Error ? e.name : '') }
-  if (!res.ok) throw classify(res.status, await res.text().catch(() => ''))
+  if (!res.ok) throw classify(res.status, await res.text().catch(() => ''), key)
   return res
 }
 
