@@ -1,8 +1,11 @@
 // A client for OpenAI-compatible APIs (Groq, or any provider the person sets up), used only from the main process.
 // Transcription: POST {base}/audio/transcriptions. Summaries: POST {base}/chat/completions.
 // The key goes in the Authorization header and nowhere else: never in a log, an error message or a file.
+import { assemblyaiTranscribe, assemblyaiCheck } from './assemblyai'
 export type Capability = 'transcription' | 'summary'
-export type ProviderEndpoint = { baseUrl: string; name: string }
+/** baseUrl: transcription (and chat when chatUrl is not set); see CustomProvider in shared/aiProviders.ts for the rest */
+export type ProviderEndpoint = { baseUrl: string; name: string; chatUrl?: string; auth?: 'bearer' | 'key'; style?: 'openai' | 'assemblyai' }
+const chatBase = (p: ProviderEndpoint) => p.chatUrl ?? p.baseUrl
 type Fetch = typeof fetch
 
 export type AiErrorKind = 'invalid-key' | 'model-unavailable' | 'unsupported' | 'rate-limit' | 'too-large' | 'offline' | 'bad-url' | 'server' | 'local-limit' | 'no-credits' | 'xai-limit'
@@ -39,10 +42,13 @@ export function classify(status: number, body: string): AiError {
   return new AiError('server', status, detail)
 }
 
-async function call(fetcher: Fetch, url: string, key: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+/** the Authorization header for a provider: "Bearer KEY", or just KEY for the ones that want it bare (AssemblyAI) */
+export const authHeader = (p: Pick<ProviderEndpoint, 'auth'>, key: string) => (p.auth === 'key' ? key : `Bearer ${key}`)
+
+export async function call(fetcher: Fetch, url: string, key: string, init: RequestInit, timeoutMs: number, auth: ProviderEndpoint['auth'] = 'bearer'): Promise<Response> {
   let res: Response
   try {
-    res = await fetcher(url, { ...init, headers: { ...init.headers, authorization: `Bearer ${key}` }, signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) })
+    res = await fetcher(url, { ...init, headers: { ...init.headers, authorization: authHeader({ auth }, key) }, signal: init.signal ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)]) : AbortSignal.timeout(timeoutMs) })
   } catch (e) {
     throw new AiError('offline', null, e instanceof Error ? e.name : '')
   }
@@ -53,7 +59,7 @@ async function call(fetcher: Fetch, url: string, key: string, init: RequestInit,
 /** The models the key can use, when the provider lists them (GET /models); null when it doesn't */
 export async function listModels(p: ProviderEndpoint, key: string, fetcher: Fetch = fetch): Promise<string[] | null> {
   try {
-    const res = await call(fetcher, `${p.baseUrl}/models`, key, { method: 'GET' }, 20_000)
+    const res = await call(fetcher, `${chatBase(p)}/models`, key, { method: 'GET' }, 20_000, p.auth)
     const json = await res.json() as { data?: Array<{ id?: string }> }
     return (json.data ?? []).map(m => String(m.id ?? '')).filter(Boolean).sort()
   } catch (e) {
@@ -66,10 +72,10 @@ export type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: stri
 
 export async function chat(p: ProviderEndpoint, key: string, model: string, messages: ChatMessage[],
   o: { fetcher?: Fetch; maxTokens?: number; temperature?: number; signal?: AbortSignal; timeoutMs?: number; onCost?: (usd: number | null) => void } = {}): Promise<string> {
-  const res = await call(o.fetcher ?? fetch, `${p.baseUrl}/chat/completions`, key, {
+  const res = await call(o.fetcher ?? fetch, `${chatBase(p)}/chat/completions`, key, {
     method: 'POST', headers: { 'content-type': 'application/json' }, signal: o.signal,
     body: JSON.stringify({ model, messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}) }),
-  }, o.timeoutMs ?? 180_000)
+  }, o.timeoutMs ?? 180_000, p.auth)
   const json = await res.json() as { choices?: Array<{ message?: { content?: string | null } }>; usage?: { cost_in_usd_ticks?: number } }
   const text = json.choices?.[0]?.message?.content
   if (typeof text !== 'string') throw new AiError('unsupported', res.status, 'no chat answer')
@@ -82,6 +88,8 @@ export type CloudSegment = { startMs: number; endMs: number; text: string; noSpe
 /** One audio file in, its text and timed segments out (verbose_json; plain json when the provider has no segments) */
 export async function transcribe(p: ProviderEndpoint, key: string, model: string, audio: { bytes: Uint8Array; name: string; mime: string },
   o: { fetcher?: Fetch; language?: string | null; prompt?: string; signal?: AbortSignal; timeoutMs?: number } = {}): Promise<{ text: string; segments: CloudSegment[]; language?: string }> {
+  // AssemblyAI-style providers: upload, create a transcript, poll (assemblyai.ts)
+  if (p.style === 'assemblyai') return assemblyaiTranscribe(p, key, model, audio, o)
   const send = async (format: 'verbose_json' | 'json') => {
     const form = new FormData()
     form.append('file', new Blob([new Uint8Array(audio.bytes)], { type: audio.mime }), audio.name)
@@ -91,7 +99,7 @@ export async function transcribe(p: ProviderEndpoint, key: string, model: string
     if (o.language) form.append('language', o.language)
     if (o.prompt) form.append('prompt', o.prompt.slice(0, 800))
     form.append('temperature', '0')
-    return call(o.fetcher ?? fetch, `${p.baseUrl}/audio/transcriptions`, key, { method: 'POST', body: form, signal: o.signal }, o.timeoutMs ?? 300_000)
+    return call(o.fetcher ?? fetch, `${p.baseUrl}/audio/transcriptions`, key, { method: 'POST', body: form, signal: o.signal }, o.timeoutMs ?? 300_000, p.auth)
   }
   let res: Response
   try { res = await send('verbose_json') } catch (e) {
@@ -132,10 +140,16 @@ export type TestResult = { ok: boolean; checked: Array<{ what: 'key' | 'model' |
  */
 export async function testProvider(p: ProviderEndpoint, key: string, model: string, capability: Capability, fetcher: Fetch = fetch): Promise<TestResult> {
   const checked: TestResult['checked'] = []
+  // AssemblyAI-style transcription: the key and the upload are checked, without creating a transcript (nothing to pay for)
+  if (capability === 'transcription' && p.style === 'assemblyai') {
+    try { await assemblyaiCheck(p, key, fetcher); return { ok: true, checked: [{ what: 'key', ok: true }, { what: 'transcription', ok: true }] } }
+    catch (e) { return { ok: false, checked: [{ what: 'key', ok: false, error: e instanceof AiError ? e.kind : 'server' }] } }
+  }
   try {
-    const models = await listModels(p, key, fetcher)
+    const models = capability === 'summary' || p.style !== 'assemblyai' ? await listModels(p, key, fetcher) : null
     checked.push({ what: 'key', ok: true })
-    if (models) {
+    // an empty or odd list says nothing about the model: only a real list can say it is missing
+    if (models && models.length) {
       const listed = models.includes(model)
       checked.push({ what: 'model', ok: listed, ...(listed ? {} : { error: 'model-unavailable' as const }) })
       if (!listed) return { ok: false, checked }

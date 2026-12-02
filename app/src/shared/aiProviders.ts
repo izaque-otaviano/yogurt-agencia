@@ -26,8 +26,23 @@ export const XAI = {
 /** The jobs a built-in provider can do (a custom provider: both, as far as Goma knows; its test says) */
 export const providerTasks = (_kind: AiChoice['kind']): readonly AiTask[] => ['transcription', 'summary']
 
-/** A provider the person added: any API that follows OpenAI's (chat/completions, audio/transcriptions) */
-export type CustomProvider = { id: string; name: string; baseUrl: string }
+/**
+ * A provider the person added. By default an API that follows OpenAI's (chat/completions, audio/transcriptions) at baseUrl.
+ * One provider can do both jobs even when its two services live apart (AssemblyAI: transcripts at one address, an
+ * OpenAI-style gateway for summaries at another), so a few optional settings say how to talk to it:
+ *  - style: how audio is transcribed ('openai' = POST /audio/transcriptions; 'assemblyai' = upload, transcript, poll)
+ *  - chatUrl: where summaries go, when not baseUrl
+ *  - auth: how the key is sent ('bearer' = "Authorization: Bearer KEY"; 'key' = "Authorization: KEY")
+ */
+export type CustomProvider = { id: string; name: string; baseUrl: string; style?: 'openai' | 'assemblyai'; chatUrl?: string; auth?: 'bearer' | 'key' }
+
+/** AssemblyAI filled in: transcription with speaker labels, and summaries through its LLM Gateway */
+export const ASSEMBLYAI_PRESET = {
+  name: 'AssemblyAI', baseUrl: 'https://api.assemblyai.com/v2', chatUrl: 'https://llm-gateway.assemblyai.com/v1',
+  style: 'assemblyai' as const, auth: 'key' as const,
+  /** the transcription "model" is optional (padrão = AssemblyAI's own default); the gateway's models change often: type any it lists */
+  models: { transcription: ['padrão'], summary: ['claude-sonnet-4-5-20250929', 'gpt-5', 'gemini-2.5-flash'] },
+} as const
 
 export type AiChoice =
   | { kind: 'local' }
@@ -43,7 +58,11 @@ export const DEFAULT_AI: AiSettings = { transcription: { kind: 'local' }, summar
 export function aiSettings(raw: unknown): AiSettings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<AiSettings>
   const custom = Array.isArray(r.custom) ? r.custom.filter((p): p is CustomProvider =>
-    !!p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.baseUrl === 'string') : []
+    !!p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.baseUrl === 'string')
+    .map((p): CustomProvider => ({ id: p.id, name: p.name, baseUrl: p.baseUrl,
+      ...(p.style === 'assemblyai' ? { style: 'assemblyai' as const } : {}),
+      ...(typeof p.chatUrl === 'string' && p.chatUrl ? { chatUrl: p.chatUrl } : {}),
+      ...(p.auth === 'key' ? { auth: 'key' as const } : {}) })) : []
   const choice = (c: unknown, task: AiTask): AiChoice => {
     const x = c as AiChoice | undefined
     if (x?.kind === 'groq' && typeof x.model === 'string' && x.model) return { kind: 'groq', model: x.model }

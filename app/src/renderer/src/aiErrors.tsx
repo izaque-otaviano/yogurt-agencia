@@ -7,7 +7,7 @@ const WHY: Record<string, string> = {
   'local-limit': 'Limite mensal da xAI atingido. Use IA local, escolha outro provedor ou altere o limite em Ajustes → Modelos de IA',
   'invalid-key': 'a chave da API foi recusada. Confira em Ajustes → Modelos de IA',
   'model-unavailable': 'o modelo escolhido não está disponível. Escolha outro em Ajustes → Modelos de IA',
-  unsupported: 'o provedor não oferece esse recurso. Escolha outro provedor para esta função',
+  unsupported: 'o provedor não respondeu a esse pedido. Confira os endereços do provedor em Ajustes → Modelos de IA (um mesmo provedor pode transcrever e resumir, cada um no seu endereço)',
   'rate-limit': 'o limite de uso do provedor foi atingido. Tente de novo mais tarde',
   'too-large': 'o arquivo passou do limite do provedor',
   offline: 'sem conexão com o provedor. Confira a internet',

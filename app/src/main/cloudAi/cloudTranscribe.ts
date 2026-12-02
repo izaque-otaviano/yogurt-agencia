@@ -12,7 +12,7 @@ import type { XaiBudget } from './budget'
 type Track = 'me' | 'them'
 const RATE = 16000
 /** at most ten minutes a piece, and always under the upload limit (16-bit mono WAV: 2 bytes a sample) */
-export const pieceSamples = (maxUploadBytes: number) => Math.min(10 * 60 * RATE, Math.floor((maxUploadBytes - 44) / 2))
+export const pieceSamples = (maxUploadBytes: number, minutes = 10) => Math.min(minutes * 60 * RATE, Math.floor((maxUploadBytes - 44) / 2))
 /** a cut moves back to the quietest 50 ms in the last 3 s of a piece, so a word isn't split in two */
 const SEARCH = 3 * RATE, WINDOW = RATE / 20
 
@@ -66,7 +66,7 @@ export function echoOf(line: { startMs: number; endMs: number; text: string }, t
 }
 
 export type CloudTranscribeDeps = {
-  provider: { endpoint: ProviderEndpoint; key: string; model: string; maxUploadBytes: number; providerId?: string }
+  provider: { endpoint: ProviderEndpoint; key: string; model: string; maxUploadBytes: number; providerId?: string; pieceMinutes?: number }
   /** saves lines as each piece comes back (the store, or the re-transcription draft) */
   save: (lines: Line[]) => void
   /** the other side's lines already saved, for the echo check on the mic track */
@@ -81,7 +81,7 @@ export type CloudTranscribeDeps = {
 
 /** true: every piece of every track came back. Throws AiError when the provider stops it (lines so far are saved) */
 export async function cloudTranscribe(id: string, tracks: Partial<Record<Track, AsyncIterable<Float32Array>>>, fromMs: Partial<Record<Track, number>>, d: CloudTranscribeDeps): Promise<boolean> {
-  const max = pieceSamples(d.provider.maxUploadBytes)
+  const max = pieceSamples(d.provider.maxUploadBytes, d.provider.pieceMinutes)
   let done = 0
   // the other side first, so the mic's echo of it can be told apart
   for (const track of (['them', 'me'] as const).filter(t => tracks[t])) {

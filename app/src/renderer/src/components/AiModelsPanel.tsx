@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import type { AiView } from '../../../main/cloudAi/ipc'
 import type { TestResult } from '../../../main/cloudAi/openaiCompat'
 import type { LocalModel } from '../../../main/setup'
-import { GROQ, keyIdOf, providerNameOf, sharedProvider, whatIsSent, XAI, xaiPairing, type AiChoice, type AiTask, type CustomProvider } from '../../../shared/aiProviders'
+import { ASSEMBLYAI_PRESET, GROQ, keyIdOf, providerNameOf, sharedProvider, whatIsSent, XAI, xaiPairing, type AiChoice, type AiTask, type CustomProvider } from '../../../shared/aiProviders'
 import type { SetupState } from '../../../shared/types'
 
 /*
@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
   'local-limit': 'Limite mensal da xAI atingido. Use IA local, escolha outro provedor ou altere o limite.',
   'invalid-key': 'Chave inválida ou sem permissão. Confira a chave e tente de novo.',
   'model-unavailable': 'Esse modelo não está disponível para esta chave. Escolha outro modelo.',
-  unsupported: 'Este provedor não oferece esse recurso (por exemplo, aceita resumo mas não áudio). Use-o só na função que ele suporta.',
+  unsupported: 'O provedor não respondeu a esse pedido neste endereço. Confira a URL e, em "Ajustes avançados", o estilo da transcrição e a URL dos resumos: um mesmo provedor pode fazer os dois, cada um num endereço. Para o AssemblyAI, use o modelo pronto.',
   'rate-limit': 'Limite de uso atingido. Espere um pouco ou confira o plano da sua conta no provedor.',
   'too-large': 'O arquivo é maior do que o provedor aceita.',
   offline: 'Não foi possível falar com o provedor. Confira a internet e a URL base.',
@@ -192,14 +192,18 @@ function OneCustom({ view, setView, setBoth }: { view: AiView; setView: (v: AiVi
   const [models, setModels] = useState({ transcription: t.kind === 'custom' ? t.model : '', summary: s.kind === 'custom' ? s.model : '' })
   const [typed, setTyped] = useState('')
   const current = providers.find(p => p.id === providerId)
+  // AssemblyAI ready-made: its models filled in, so one click on "Usar" does both jobs
+  useEffect(() => {
+    if (current?.style === 'assemblyai') setModels(m => ({ transcription: m.transcription || ASSEMBLYAI_PRESET.models.transcription[0], summary: m.summary || ASSEMBLYAI_PRESET.models.summary[0] }))
+  }, [current?.id])
   const inUse = shared === providerId && t.kind === 'custom' && s.kind === 'custom' && t.model === models.transcription.trim() && s.model === models.summary.trim()
   return <div className="ai-provider">
     <ProviderPicker id="one" providers={providers} value={providerId} onChange={setProviderId} onSaved={async id => { setView(await window.yogurt.ai.get()); setProviderId(id) }} />
     {current && <>
-      <p className="settings-description">{current.baseUrl}</p>
+      <p className="settings-description">{current.baseUrl}{current.chatUrl ? ` · resumos: ${current.chatUrl}` : ''}</p>
       <KeyField provider={current.id} view={view} setView={setView} typed={typed} setTyped={setTyped} />
-      <ModelField task="transcription" provider={current.id} value={models.transcription} onChange={m => setModels({ ...models, transcription: m })} suggestions={[]} label="Modelo de transcrição (áudio)" />
-      <ModelField task="summary" provider={current.id} value={models.summary} onChange={m => setModels({ ...models, summary: m })} suggestions={[]} label="Modelo de resumo (texto)" />
+      <ModelField task="transcription" provider={current.id} value={models.transcription} onChange={m => setModels({ ...models, transcription: m })} suggestions={current.style === 'assemblyai' ? ASSEMBLYAI_PRESET.models.transcription : []} label="Modelo de transcrição (áudio)" />
+      <ModelField task="summary" provider={current.id} value={models.summary} onChange={m => setModels({ ...models, summary: m })} suggestions={current.style === 'assemblyai' ? ASSEMBLYAI_PRESET.models.summary : []} label="Modelo de resumo (texto)" />
       <p className="settings-description">Se este provedor só fizer resumo, o teste avisa. Nesse caso use “Misturar por função” e deixe a transcrição em outro lugar.</p>
       <div className="ai-key-row">
         <TestButton tasks={['transcription', 'summary']} provider={current.id} models={models} typed={typed} />
@@ -211,9 +215,46 @@ function OneCustom({ view, setView, setBoth }: { view: AiView; setView: (v: AiVi
   </div>
 }
 
+
+type ProviderForm = { name: string; baseUrl: string; chatUrl?: string; style?: 'openai' | 'assemblyai'; auth?: 'bearer' | 'key' }
+
+/** Name and address of a provider to add, with AssemblyAI ready-made and the settings for any other service that is not plain OpenAI-style */
+function ProviderFields({ idp, form, setForm }: { idp: string; form: ProviderForm; setForm: (f: ProviderForm) => void }) {
+  const assembly = form.style === 'assemblyai'
+  return <>
+    <div className="ai-field">
+      <span className="settings-description">Um modelo pronto</span>
+      <div className="ai-key-row">
+        <button type="button" className="workspace-button" data-testid={`ai-preset-assemblyai-${idp}`} aria-pressed={assembly}
+          onClick={() => setForm({ name: ASSEMBLYAI_PRESET.name, baseUrl: ASSEMBLYAI_PRESET.baseUrl, chatUrl: ASSEMBLYAI_PRESET.chatUrl, style: ASSEMBLYAI_PRESET.style, auth: ASSEMBLYAI_PRESET.auth })}>AssemblyAI</button>
+        <span className="settings-description">Transcreve com identificação de quem fala e resume pelo gateway de IA deles, com a mesma chave.</span>
+      </div>
+    </div>
+    <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-name-${idp}`}>Nome do provedor</label>
+      <input id={`ai-new-name-${idp}`} data-testid={`ai-new-name-${idp}`} className="settings-name-field ai-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex.: OpenAI, Together, servidor próprio" /></div>
+    <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-url-${idp}`}>{assembly ? 'URL da transcrição' : 'URL base'}</label>
+      <input id={`ai-new-url-${idp}`} data-testid={`ai-new-url-${idp}`} className="settings-name-field ai-input" value={form.baseUrl} onChange={e => setForm({ ...form, baseUrl: e.target.value })} placeholder="https://api.exemplo.com/v1" spellCheck={false} /></div>
+    <details className="ai-more" open={assembly}>
+      <summary>Ajustes avançados (serviço que não é no padrão OpenAI)</summary>
+      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-style-${idp}`}>Como o áudio é transcrito</label>
+        <select id={`ai-new-style-${idp}`} data-testid={`ai-new-style-${idp}`} className="settings-select" value={form.style ?? 'openai'} onChange={e => setForm({ ...form, style: e.target.value === 'assemblyai' ? 'assemblyai' : 'openai' })}>
+          <option value="openai">Padrão OpenAI (audio/transcriptions)</option>
+          <option value="assemblyai">Estilo AssemblyAI (enviar, transcrever, aguardar)</option>
+        </select></div>
+      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-chat-${idp}`}>URL dos resumos (se for outra)</label>
+        <input id={`ai-new-chat-${idp}`} data-testid={`ai-new-chat-${idp}`} className="settings-name-field ai-input" value={form.chatUrl ?? ''} onChange={e => setForm({ ...form, chatUrl: e.target.value })} placeholder="Em branco: usa a URL acima" spellCheck={false} /></div>
+      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-auth-${idp}`}>Como a chave é enviada</label>
+        <select id={`ai-new-auth-${idp}`} data-testid={`ai-new-auth-${idp}`} className="settings-select" value={form.auth ?? 'bearer'} onChange={e => setForm({ ...form, auth: e.target.value === 'key' ? 'key' : 'bearer' })}>
+          <option value="bearer">Authorization: Bearer chave</option>
+          <option value="key">Authorization: chave (sem "Bearer")</option>
+        </select></div>
+    </details>
+  </>
+}
+
 /** A custom provider to pick, or a new one to add (name, base URL, key) */
 function ProviderPicker({ id, providers, value, onChange, onSaved }: { id: string; providers: CustomProvider[]; value: string; onChange: (v: string) => void; onSaved: (id: string) => Promise<void> }) {
-  const [form, setForm] = useState({ name: '', baseUrl: '' })
+  const [form, setForm] = useState<ProviderForm>({ name: '', baseUrl: '' })
   const [key, setKey] = useState('')
   const [error, setError] = useState('')
   return <>
@@ -232,10 +273,7 @@ function ProviderPicker({ id, providers, value, onChange, onSaved }: { id: strin
       setKey(''); setForm({ name: '', baseUrl: '' }); await onSaved(got.id)
       if (keyError) setError(keyError)
     }}>
-      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-name-${id}`}>Nome do provedor</label>
-        <input id={`ai-new-name-${id}`} data-testid={`ai-new-name-${id}`} className="settings-name-field ai-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex.: OpenAI, Together, servidor próprio" /></div>
-      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-url-${id}`}>URL base</label>
-        <input id={`ai-new-url-${id}`} data-testid={`ai-new-url-${id}`} className="settings-name-field ai-input" value={form.baseUrl} onChange={e => setForm({ ...form, baseUrl: e.target.value })} placeholder="https://api.exemplo.com/v1" spellCheck={false} /></div>
+      <ProviderFields idp={id} form={form} setForm={setForm} />
       <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-key-${id}`}>Chave de API</label>
         <input id={`ai-new-key-${id}`} data-testid={`ai-new-key-${id}`} type="password" autoComplete="off" className="settings-name-field ai-input" value={key} onChange={e => setKey(e.target.value)} /></div>
       <button type="submit" className="workspace-button primary" data-testid={`ai-new-save-${id}`}>Salvar provedor</button>
@@ -408,7 +446,7 @@ function CustomSetup({ task, view, setView, choice, choose }: { task: AiTask; vi
   const [providerId, setProviderId] = useState<string>(choice?.providerId ?? providers[0]?.id ?? 'new')
   const [model, setModel] = useState(choice?.model ?? '')
   const [typed, setTyped] = useState('')
-  const [form, setForm] = useState<{ name: string; baseUrl: string }>({ name: '', baseUrl: '' })
+  const [form, setForm] = useState<ProviderForm>({ name: '', baseUrl: '' })
   const [error, setError] = useState('')
   const current: CustomProvider | undefined = providers.find(p => p.id === providerId)
   const used = choice && choice.providerId === providerId && choice.model === model.trim()
@@ -430,17 +468,14 @@ function CustomSetup({ task, view, setView, choice, choose }: { task: AiTask; vi
       setTyped(''); setView(await window.yogurt.ai.get()); setProviderId(got.id)
       if (keyError) setError(keyError)
     }}>
-      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-name-${task}`}>Nome do provedor</label>
-        <input id={`ai-new-name-${task}`} data-testid={`ai-new-name-${task}`} className="settings-name-field ai-input" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ex.: OpenAI, Together, servidor próprio" /></div>
-      <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-url-${task}`}>URL base</label>
-        <input id={`ai-new-url-${task}`} data-testid={`ai-new-url-${task}`} className="settings-name-field ai-input" value={form.baseUrl} onChange={e => setForm({ ...form, baseUrl: e.target.value })} placeholder="https://api.exemplo.com/v1" spellCheck={false} /></div>
+      <ProviderFields idp={task} form={form} setForm={setForm} />
       <div className="ai-field"><label className="settings-description" htmlFor={`ai-new-key-${task}`}>Chave de API</label>
         <input id={`ai-new-key-${task}`} data-testid={`ai-new-key-${task}`} type="password" autoComplete="off" className="settings-name-field ai-input" value={typed} onChange={e => setTyped(e.target.value)} /></div>
       <button type="submit" className="workspace-button primary" data-testid={`ai-new-save-${task}`}>Salvar provedor</button>
     </form> : current && <>
-      <p className="settings-description">{current.baseUrl}</p>
+      <p className="settings-description">{current.baseUrl}{current.chatUrl ? ` · resumos: ${current.chatUrl}` : ''}</p>
       <KeyField provider={current.id} view={view} setView={setView} typed={typed} setTyped={setTyped} />
-      <ModelField task={task} provider={current.id} value={model} onChange={setModel} suggestions={[]} />
+      <ModelField task={task} provider={current.id} value={model} onChange={setModel} suggestions={current.style === 'assemblyai' ? ASSEMBLYAI_PRESET.models[task] : []} />
       <div className="ai-key-row">
         <TestButton task={task} provider={current.id} model={model} typed={typed} />
         <button className="workspace-button primary" data-testid={`ai-custom-use-${task}`} disabled={!model.trim() || !!used || !view.keys[current.id]}

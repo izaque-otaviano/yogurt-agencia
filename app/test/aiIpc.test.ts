@@ -57,3 +57,19 @@ describe('no system keychain', () => {
     expect(keys.has('groq')).toBe(false)
   })
 })
+
+describe('Goma: a provider that does both jobs at two addresses', () => {
+  it('saves style, chatUrl and auth; only https addresses; a changed summary host forgets the key', async () => {
+    const { keys, call } = rig()
+    const made = await call('ai:save-provider', { name: 'AssemblyAI', baseUrl: 'https://api.assemblyai.com/v2', chatUrl: 'https://llm-gateway.assemblyai.com/v1', style: 'assemblyai', auth: 'key' })
+    expect(made).toMatchObject({ ok: true })
+    expect((await call('ai:get')).settings.custom[0]).toMatchObject({ style: 'assemblyai', chatUrl: 'https://llm-gateway.assemblyai.com/v1', auth: 'key' })
+    await call('ai:save-key', made.id, 'k1')
+    await call('ai:save-provider', { id: made.id, name: 'AssemblyAI', baseUrl: 'https://api.assemblyai.com/v2', chatUrl: 'https://llm-gateway.assemblyai.com/v2', style: 'assemblyai', auth: 'key' })
+    expect(keys.get(made.id)).toBe('k1')
+    await call('ai:save-provider', { id: made.id, name: 'AssemblyAI', baseUrl: 'https://api.assemblyai.com/v2', chatUrl: 'https://llm-gateway.eu.assemblyai.com/v1', style: 'assemblyai', auth: 'key' })
+    expect(keys.get(made.id)).toBeNull()
+    expect(await call('ai:save-provider', { name: 'X', baseUrl: 'https://a.example.com/v1', chatUrl: 'http://evil.example.net/v1' })).toMatchObject({ ok: false, error: 'bad-url' })
+  })
+})
+

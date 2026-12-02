@@ -103,18 +103,23 @@ export function hookAiSettings(d: { file: string; keys: KeyStore; budget: XaiBud
   ipcMain.handle('ai:remove-key', (_e, provider: unknown) => { if (typeof provider === 'string') { d.keys.remove(provider); changed() } return view() })
   /** adds or edits an OpenAI-compatible provider; the same one can serve both jobs */
   ipcMain.handle('ai:save-provider', (_e, p: unknown) => {
-    const x = (p ?? {}) as { id?: unknown; name?: unknown; baseUrl?: unknown }
+    const x = (p ?? {}) as { id?: unknown; name?: unknown; baseUrl?: unknown; chatUrl?: unknown; style?: unknown; auth?: unknown }
     const baseUrl = typeof x.baseUrl === 'string' ? normalizeBaseUrl(x.baseUrl) : null
     const name = typeof x.name === 'string' ? x.name.trim().slice(0, 60) : ''
     if (!baseUrl) return { ok: false as const, error: 'bad-url' as const }
     if (!name) return { ok: false as const, error: 'no-name' as const }
+    // optional: where summaries go when apart from baseUrl, how the key is sent, how audio is transcribed
+    const chatUrl = typeof x.chatUrl === 'string' && x.chatUrl.trim() ? normalizeBaseUrl(x.chatUrl) : undefined
+    if (chatUrl === null) return { ok: false as const, error: 'bad-url' as const }
+    const style = x.style === 'assemblyai' ? ('assemblyai' as const) : undefined
+    const auth = x.auth === 'key' ? ('key' as const) : undefined
     const ai = read()
     const id = typeof x.id === 'string' && ai.custom.some((c) => c.id === x.id) ? x.id : `custom-${randomUUID().slice(0, 8)}`
     // a key goes only to the server it was typed for: an edit that points the provider at another host forgets it,
     // so the person types it again for the new one (never sent somewhere else unnoticed)
     const before = ai.custom.find((c) => c.id === id)
-    if (before && hostOf(before.baseUrl) !== hostOf(baseUrl)) d.keys.remove(id)
-    save({ ...ai, custom: [...ai.custom.filter((c) => c.id !== id), { id, name, baseUrl }] })
+    if (before && (hostOf(before.baseUrl) !== hostOf(baseUrl) || hostOf(before.chatUrl ?? before.baseUrl) !== hostOf(chatUrl ?? baseUrl))) d.keys.remove(id)
+    save({ ...ai, custom: [...ai.custom.filter((c) => c.id !== id), { id, name, baseUrl, ...(chatUrl ? { chatUrl } : {}), ...(style ? { style } : {}), ...(auth ? { auth } : {}) }] })
     return { ok: true as const, id }
   })
   ipcMain.handle('ai:remove-provider', (_e, id: unknown) => {

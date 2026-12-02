@@ -326,7 +326,7 @@ export type YogurtApi = {
     firstRun(choices: { transcription: import('./aiProviders').AiChoice; summary: import('./aiProviders').AiChoice }): Promise<import('../main/cloudAi/ipc').AiView>
     saveKey(provider: string, key: string): Promise<import('../main/cloudAi/ipc').AiView>
     removeKey(provider: string): Promise<import('../main/cloudAi/ipc').AiView>
-    saveProvider(p: { id?: string; name: string; baseUrl: string }): Promise<{ ok: true; id: string } | { ok: false; error: 'bad-url' | 'no-name' }>
+    saveProvider(p: { id?: string; name: string; baseUrl: string; chatUrl?: string; style?: 'openai' | 'assemblyai'; auth?: 'bearer' | 'key' }): Promise<{ ok: true; id: string } | { ok: false; error: 'bad-url' | 'no-name' }>
     removeProvider(id: string): Promise<import('../main/cloudAi/ipc').AiView>
     /** the typed key (or the saved one) against one job: what could be checked, in order */
     test(task: import('./aiProviders').AiTask, provider: string, model: string, key?: string): Promise<import('../main/cloudAi/openaiCompat').TestResult>
