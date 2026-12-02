@@ -1,0 +1,200 @@
+/*
+ * Goma 0.5 — the meeting page (docs/design/goma-v5.md). The meeting is a tape: the "Fita da reunião" is the one bold
+ * gesture, and everything around it goes quiet: border OR background (never both), radius by rank (8 controls,
+ * 12 cards, pill for chips and floating bars), type on 12 / 13 / 14 / 16 / 22 / 30, tabular time everywhere.
+ * Loaded after goma-v5.css; it only restyles the note. Every class and data-testid keeps its meaning.
+ */
+:root { --fita-sem-voz: var(--md-sys-color-outline); --fita-tinta: var(--md-sys-color-on-surface); }
+
+/* ============ the tape ============ */
+.fita { margin-top: 20px; font-family: var(--md-sys-font-interface); }
+.fita-trilho {
+  position: relative; width: 100%; border-radius: 8px; background: var(--fita-trilho); cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; outline: none;
+}
+.fita[data-state="live"] .fita-trilho { background: color-mix(in srgb, var(--fita-trilho) 45%, transparent); }
+.fita-trilho:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 3px; }
+.fita-desenho { display: block; border-radius: inherit; overflow: hidden; }
+.fita-gravado { fill: var(--fita-trilho); }
+.fita-marca-tempo { stroke: color-mix(in srgb, var(--md-sys-color-on-surface) 22%, transparent); stroke-width: 1; }
+.fita-fala { transition: opacity var(--md-sys-motion-fast) ease; }
+.fita-fala[data-dim] { opacity: 0.16; }
+.fita-achado { fill: var(--fita-tinta); }
+.fita-achado[data-current] { fill: var(--md-sys-color-primary); opacity: 0.9; }
+
+/* the playhead, the keyboard's cursor, the pointer's hairline and "now" */
+.fita-agulha, .fita-cursor, .fita-mira, .fita-agora { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; border-radius: 2px; pointer-events: none; }
+.fita-agulha { background: var(--fita-tinta); box-shadow: 0 0 0 1.5px var(--md-sys-color-surface); }
+.fita-agulha::before { content: ""; position: absolute; top: -4px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: inherit; box-shadow: inherit; }
+.fita-agulha[data-moving] { transition: left 260ms linear; }
+.fita-cursor { background: var(--md-sys-color-primary); box-shadow: 0 0 0 1.5px var(--md-sys-color-surface); }
+.fita-mira { top: 0; bottom: 0; width: 1px; margin-left: 0; background: color-mix(in srgb, var(--fita-tinta) 55%, transparent); }
+.fita-agora { background: var(--fita-agora); }
+.fita-agora::before { content: ""; position: absolute; top: -4px; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--fita-agora); }
+.fita:not([data-paused]) .fita-agora::before { animation: fita-pulso 1.6s ease-in-out infinite; }
+@keyframes fita-pulso { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--fita-agora) 0%, transparent); } 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--fita-agora) 45%, transparent); } }
+
+/* who and when, over the pointer */
+.fita-dica {
+  position: absolute; bottom: calc(100% + 8px); z-index: 5; translate: -50% 0; display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 10px; border-radius: 8px; background: var(--md-sys-color-inverse-surface); color: var(--md-sys-color-inverse-on-surface);
+  font-size: 12px; line-height: 16px; white-space: nowrap; pointer-events: none; box-shadow: var(--md-sys-elevation-2);
+}
+.fita-dica[data-edge="start"] { translate: -12px 0; }
+.fita-dica[data-edge="end"] { translate: calc(-100% + 12px) 0; }
+.fita-dica strong { font-weight: 600; }
+.fita-dica time { font-variant-numeric: tabular-nums; opacity: 0.82; }
+.fita-dica .fita-ponto { background: var(--fita-dica-voz); box-shadow: 0 0 0 1px color-mix(in srgb, var(--md-sys-color-inverse-on-surface) 55%, transparent); }
+.fita-dica-achado { padding-inline-start: 8px; border-inline-start: 1px solid color-mix(in srgb, currentColor 30%, transparent); }
+
+/* the voices and the length */
+.fita-pe { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px 16px; margin-top: 6px; min-height: 24px; }
+.fita-vozes { display: flex; flex-wrap: wrap; gap: 0 2px; margin: 0 0 0 -6px; padding: 0; list-style: none; min-width: 0; }
+.fita-voz {
+  display: inline-flex; align-items: center; gap: 6px; height: 24px; max-width: 220px; padding: 0 8px 0 6px; border: 0; border-radius: 999px;
+  background: transparent; color: var(--md-sys-color-on-surface-variant); font: 500 12px/16px var(--md-sys-font-interface); cursor: pointer;
+  transition: background-color var(--md-sys-motion-fast) ease, opacity var(--md-sys-motion-fast) ease;
+}
+.fita-voz > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fita-voz:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent); color: var(--md-sys-color-on-surface); }
+.fita-voz[aria-pressed="true"] { background: var(--md-sys-color-surface-container-high); color: var(--md-sys-color-on-surface); font-weight: 600; }
+.fita-voz[data-dim] { opacity: 0.5; }
+.fita-voz:focus-visible { outline: 2px solid var(--md-sys-color-primary); outline-offset: 1px; }
+.fita-ponto { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--voz); }
+/* the mic's lane is the thin one on the tape: its dot says so, so colour is not the only sign */
+.fita-ponto[data-track="me"] { height: 4px; border-radius: 2px; }
+.fita-tempo { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 24px; font: 500 12px/16px var(--md-sys-font-interface); font-variant-numeric: tabular-nums; color: var(--md-sys-color-on-surface-variant); white-space: nowrap; }
+.fita-tempo-nota { font-weight: 400; margin-inline-end: 6px; }
+.fita-ponto-agora { width: 6px; height: 6px; border-radius: 50%; background: var(--fita-agora); }
+.fita[data-state="live"] .fita-tempo { color: var(--md-sys-color-on-surface); }
+@media (prefers-reduced-motion: reduce) {
+  .fita-agulha[data-moving], .fita-fala, .fita-voz { transition: none; }
+  .fita:not([data-paused]) .fita-agora::before { animation: none; }
+}
+@media (forced-colors: active) { .fita-trilho { outline: 1px solid CanvasText; } .fita-agulha, .fita-cursor { background: Highlight; } }
+
+/* ============ the header: title and one quiet line of facts ============ */
+.note-layout .note-header { padding-top: clamp(64px, 9vh, 80px); }
+.note-layout .note-header .note-title-type { font-size: 30px; line-height: 38px; letter-spacing: -0.012em; text-wrap: balance; overflow-wrap: anywhere; }
+@container (max-width: 760px) { .note-layout .note-header .note-title-type { font-size: 22px; line-height: 30px; } }
+@media (max-width: 760px) { .note-layout .note-header .note-title-type { font-size: 22px; line-height: 30px; } }
+.note-layout .note-header .note-title-btn { border-radius: 8px; }
+
+/* date, people, folder: text with an icon, no boxes; the box appears on hover and while open */
+.note-layout .note-meta-row { margin-top: 10px; gap: 8px; }
+.note-layout .note-metadata { gap: 2px 4px; margin-inline-start: -8px; row-gap: 2px; }
+.note-layout .note-metadata > * { min-width: 0; max-width: 100%; }
+.note-layout .note-metadata :is(.note-chip, .note-folder-name > button) {
+  height: 28px; padding-inline: 8px 10px; border: 0; border-radius: 999px; background: transparent; max-width: 100%;
+  color: var(--md-sys-color-on-surface-variant); font: 500 13px/18px var(--md-sys-font-interface);
+}
+.note-layout .note-metadata .note-chip > span, .note-layout .note-metadata .note-chip [data-testid="note-attendees-summary"] > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-layout .note-metadata .note-chip:hover, .note-layout .note-metadata .note-chip[aria-expanded="true"], .note-layout .note-metadata .note-folder-name > button:hover {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent); color: var(--md-sys-color-on-surface);
+}
+.note-layout .note-metadata .note-chip svg { color: var(--md-sys-color-outline); }
+.note-layout .note-metadata a.note-join { border: 0; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); margin-inline-start: 6px; }
+.note-layout .note-metadata a.note-join svg { color: currentColor; }
+.note-layout .note-metadata a.note-join:hover { background: color-mix(in srgb, var(--md-sys-color-primary-container) 86%, var(--md-sys-color-primary)); }
+.note-layout .note-avatars img { width: 18px; height: 18px; border-width: 1.5px; }
+.note-layout .note-header .workspace-button { height: 28px; padding-inline: 12px; border: 0; border-radius: 999px; background: var(--md-sys-color-surface-container); color: var(--md-sys-color-on-surface); font: 500 12px/16px var(--md-sys-font-interface); }
+.note-layout .note-header .workspace-button:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); }
+.note-layout [data-testid="note-trashed"] { border-radius: 12px; }
+
+/* ============ tabs ============ */
+.note-layout .note-primary-tabs { margin-top: 12px; gap: 2px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
+.note-layout .note-primary-tabs [role="tab"] { height: 36px; padding-inline: 12px; border-radius: 8px 8px 0 0; font: 500 13px/18px var(--md-sys-font-interface); }
+.note-layout .note-primary-tabs [role="tab"]:first-child { margin-inline-start: -12px; }
+.note-layout .note-primary-tabs [role="tab"][aria-selected="true"] { color: var(--md-sys-color-on-surface); font-weight: 600; }
+.note-layout .note-tab-indicator { height: 2px; border-radius: 2px 2px 0 0; background: var(--md-sys-color-primary); }
+.note-layout .note-primary-tools { height: 36px; }
+.fita + .note-primary-tabs { margin-top: 8px; }
+
+/* ============ reading: the summary and my notes ============ */
+.note-layout .note-notes-body { padding-top: 20px; }
+.note-layout .note-prose { font-size: 16px; line-height: 26px; color: var(--md-sys-color-on-surface); }
+.note-layout .note-prose > * + * { margin-top: 8px; }
+.note-layout .note-prose :is(h1, h2, h3) { font-family: var(--md-sys-font-interface); font-weight: 600; letter-spacing: 0; color: var(--md-sys-color-on-surface); }
+.note-layout .note-prose h1 { font-size: 22px; line-height: 30px; margin-top: 28px; }
+.note-layout .note-prose h2 { font-size: 16px; line-height: 24px; margin-top: 24px; }
+.note-layout .note-prose h3 { font-size: 14px; line-height: 22px; margin-top: 20px; color: var(--md-sys-color-on-surface-variant); }
+.note-layout .note-prose > :is(h1, h2, h3):first-child { margin-top: 0; }
+.note-layout .note-prose :is(h1, h2, h3) + :is(ul, ol, p) { margin-top: 4px; }
+.note-layout .note-prose :is(ul, ol) { padding-inline-start: 20px; }
+.note-layout .note-prose li { margin-top: 4px; }
+.note-layout .note-prose li::marker { color: var(--md-sys-color-outline); }
+.note-layout .note-prose strong { font-weight: 600; }
+.note-layout .note-prose.enhanced > p:has(> br.ProseMirror-trailingBreak:only-child):not(:last-child) + :is(h1, h2, h3) { margin-top: 16px; }
+
+/* ============ transcript: the tape's voices, line by line ============ */
+.note-layout .turn-head { gap: 6px; padding-inline: 2px; font-size: 12px; line-height: 16px; }
+.note-layout .turn-avatar { display: none; }
+.turn-voz { display: none; }
+.note-layout .turn-voz { display: block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--voz, var(--fita-sem-voz)); }
+.note-layout .transcript-turn[data-track="me"] .turn-voz { height: 4px; border-radius: 2px; order: 2; }
+.note-layout .transcript-turn[data-track="me"] .turn-time { order: -1; }
+.note-layout .turn-head .line-who, .note-layout .turn-head .line-who[data-folder-color] { font-weight: 600; color: var(--voz, var(--md-sys-color-on-surface)); background: transparent; }
+.note-layout .transcript-turn:has([data-playing]) .line-who:not([data-color]) { color: var(--voz, var(--md-sys-color-primary)); }
+.note-layout .turn-head .turn-time { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--md-sys-color-outline); opacity: 1; }
+.note-layout .bubble { border: 0; border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 22px; }
+.note-layout .bubble-them { background: var(--md-sys-color-surface-container-low); border-start-start-radius: 4px; }
+.note-layout .bubble-me { background: var(--md-sys-color-primary-container); color: var(--md-sys-color-on-primary-container); border-start-end-radius: 4px; border-end-end-radius: 12px; }
+.note-transcript-pane .transcript-turn + .transcript-turn { margin-top: 8px; }
+.note-layout .transcript-player { border: 0; border-radius: 999px; background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2); }
+@media (prefers-color-scheme: dark) { .note-layout .transcript-player { background: var(--md-sys-color-surface-container-high); } }
+
+/* the line being played: a tint, no outline around the words */
+.note-layout .bubble [data-playing] { background: color-mix(in srgb, var(--voz, var(--md-sys-color-primary)) 20%, transparent); color: inherit; box-shadow: none; }
+.note-layout .bubble .line-playable[data-playing]:hover { background: color-mix(in srgb, var(--voz, var(--md-sys-color-primary)) 26%, transparent); }
+/* a two hour meeting's clock needs more room than m:ss */
+.note-layout .transcript-player .tabular-nums.w-9 { width: auto; min-width: 36px; }
+
+/* ============ status and tasks: quiet cards (background, no border) ============ */
+.note-layout .processing-card { margin-block: 16px 0; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--md-sys-color-surface-container-low); }
+.note-layout .processing-card[data-tone="failed"] { border: 0; background: var(--md-sys-color-error-container); color: var(--md-sys-color-on-error-container); }
+.note-layout .processing-card[data-tone="failed"] .processing-card-reason { color: inherit; opacity: 0.86; }
+.note-layout .processing-card[data-tone="failed"] .processing-card-icon { background: transparent; color: currentColor; }
+.note-layout .processing-card .processing-card-icon { background: transparent; color: var(--md-sys-color-primary); inline-size: 20px; block-size: 20px; }
+.note-layout .processing-card[data-tone="waiting"] .processing-card-icon { background: transparent; }
+.note-layout .processing-card > .workspace-button { height: 28px; border-radius: 999px; }
+.note-layout .processing-card > .workspace-button.primary { background: var(--md-sys-color-primary); color: var(--md-sys-color-on-primary); border-color: transparent; }
+.note-layout .note-task-progress { margin-top: 16px; }
+
+.note-layout .quick-tasks { margin: 0 0 24px; padding: 12px 12px 12px 16px; gap: 8px; border: 0; border-radius: 12px; background: var(--md-sys-color-surface-container-low); }
+.note-layout .quick-tasks-title { font-size: 14px; line-height: 20px; font-weight: 600; }
+.note-layout .quick-tasks-hint { font-size: 12px; line-height: 16px; }
+.note-layout .quick-tasks-list { gap: 0; margin-inline: -6px; }
+.note-layout .quick-task { padding: 4px 6px; border-radius: 8px; font-size: 14px; line-height: 20px; }
+.note-layout .quick-task:hover { background: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent); }
+.note-layout .quick-task input { margin-top: 3px; }
+.note-layout .quick-task-title { line-height: 20px; }
+.note-layout .quick-task-meta { font-size: 12px; line-height: 20px; }
+.note-layout .quick-tasks-actions .workspace-button { height: 28px; border-radius: 999px; background: transparent; border-color: transparent; color: var(--md-sys-color-on-surface-variant); }
+.note-layout .quick-tasks-actions .workspace-button:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-on-surface) 7%, transparent); color: var(--md-sys-color-on-surface); }
+.note-layout .quick-tasks .modal-button.primary { min-height: 28px; height: 28px; border-radius: 999px; padding-inline: 14px; font-size: 13px; font-weight: 600; }
+.note-layout .quick-tasks-folder select { min-height: 28px; border-radius: 8px; }
+
+/* ============ the dock: one floating pill, and the recorder inside it speaking the tape's language ============ */
+.note-layout .note-dock { gap: 8px; }
+.note-layout .note-dock-chips { gap: 6px; }
+.note-layout .note-dock-chips .workspace-button { height: 28px; padding-inline: 12px; border: 0; background: var(--md-sys-color-surface-container); box-shadow: none; font: 500 12px/16px var(--md-sys-font-interface); color: var(--md-sys-color-on-surface); }
+.note-layout .note-dock-chips .workspace-button:hover:not(:disabled) { background: var(--md-sys-color-surface-container-highest); color: var(--md-sys-color-on-surface); }
+.note-layout .note-dock-chips .workspace-button.primary { background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); }
+.note-layout .note-dock-chips .workspace-button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--md-sys-color-secondary-container) 86%, var(--md-sys-color-primary)); }
+.note-layout .note-join-button { height: 28px; border: 0; box-shadow: none; }
+.note-layout .note-dock-bar { min-height: 52px; padding: 6px; gap: 6px; border: 0; border-radius: 999px; background: var(--md-sys-color-surface-container-lowest); box-shadow: var(--md-sys-elevation-2); }
+@media (prefers-color-scheme: dark) { .note-layout .note-dock-bar { background: var(--md-sys-color-surface-container-high); } }
+.note-layout .note-dock[data-recording="true"] .note-dock-bar { border: 0; }
+.note-layout .note-dock-bar .note-recorder-controls { padding-inline-start: 0; }
+.note-layout .note-dock-bar .note-record-action.primary, .note-layout .note-dock-bar .note-resume-action { height: 40px; }
+.note-layout .note-dock-bar > .chat-trigger { background: transparent; }
+.note-layout .note-dock-bar > .chat-trigger:hover:not(:disabled) { background: var(--md-sys-color-surface-container-low); }
+/* the recorder: no box inside the box; its dot is the tape's "now", its wave the mic's voice */
+.note-layout .note-dock-bar [data-recorder="tweenly"] { border: 0; box-shadow: none; background: var(--md-sys-color-surface-container-low); }
+.note-layout .note-dock-bar [data-recorder="tweenly"] [data-testid="note-wave"] { color: var(--voz-eu); }
+/* the foot note: three plain facts, spaced, without a chain of dots */
+.note-layout .note-dock .note-status { font-size: 12px; line-height: 16px; gap: 4px 14px; }
+.note-layout .note-dock .note-status > span[aria-hidden="true"] { display: none; }
+.note-layout .note-dock .note-status button { font-size: 12px; }
+@media (max-width: 720px) { .note-layout .note-dock-bar { border-radius: 24px; } }
+.fita[data-state="neutral"] .fita-tempo { flex: 1; justify-content: space-between; }

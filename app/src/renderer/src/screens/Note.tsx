@@ -62,6 +62,8 @@ import { Swap, SwapText } from '../components/Swap'
 import { ProcessingCard } from '../components/ProcessingStatus'
 import { useProcessing } from '../useProcessing'
 import { fallbackStatus, type FailureAction } from '../../../shared/processingStatus'
+import { MeetingTape, useTapeLines } from '../components/MeetingTape'
+import { TapeLink } from '../meetingTape'
 
 const RECORDING_CONTROL_TREATMENT: 'neutral-icons' | 'accent-icons' | 'word' = 'neutral-icons'
 
@@ -324,11 +326,19 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   }, [onResumeRequested, m, notes, summarizing, starting])
 
   const [hasAudio,setHasAudio]=useState(false)
-  useEffect(()=>{let active=true;const load=()=>void window.yogurt.audio.tracks(id).then(tracks=>{if(active)setHasAudio(!!tracks.length)});load();const off=window.yogurt.meetings.onChange(load);return()=>{active=false;off()}},[id])
+  // Goma 0.5: the tape waits for its first answer about the audio, so the header does not jump when it comes
+  const [audioKnown,setAudioKnown]=useState<string>()
+  useEffect(()=>{let active=true;const load=()=>void window.yogurt.audio.tracks(id).then(tracks=>{if(active){setHasAudio(!!tracks.length);setAudioKnown(id)}},()=>{if(active)setAudioKnown(id)});load();const off=window.yogurt.meetings.onChange(load);return()=>{active=false;off()}},[id])
+  const tape = useTapeLines(id)
+  const tapeLink = useMemo(() => new TapeLink(), [id])
+  /** a moment picked on the tape; negative seq, so it never meets a citation's */
+  const [tapeJump, setTapeJump] = useState<{ id: string; ms: number; seq: number; play: boolean; exact: true; after?: number }>()
+  const tapeSeq = useRef(0)
   const openedTranscription=useRef<string | undefined>(undefined)
   useLayoutEffect(()=>{if(m&&openedTranscription.current!==id){openedTranscription.current=id;if(transcriptionBusy(m.transcriptionState))setPrimary('transcript')}},[m,id])
   const readFailed = meetingReadFailed || notesReadFailed
-  if (!m || !notes) return readFailed ? <ReadError testId="note-read-error" retry={retryRead} /> : <LoadingContent pending skeleton={<Loading layout="note" />} className="loading-note-frame" />
+  const tapeReady = audioKnown === id && tape.loaded
+  if (!m || !notes || (!tapeReady && !readFailed)) return readFailed ? <ReadError testId="note-read-error" retry={retryRead} /> : <LoadingContent pending skeleton={<Loading layout="note" />} className="loading-note-frame" />
   const recording = m.state === 'recording'
   /** in the Trash: it can be read and restored, not recorded into */
   const trashed = m.trashedAt != null
@@ -423,6 +433,14 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
   const transcriptReason=recording||m.stopSavePending?t('Available after recording'):transcribing?t('Transcribing…'):summarizing?t('Summarizing…'):!hasAudio?t('Audio is unavailable.'):undefined
   const generation = summaryAction({ hasSummary, hasContent: hasTranscript || !!notes.mine.trim(), recording, busy: summarizing, downloading: !!(setup?.notesDownloading || setup?.notesError), trashed })
   if(generation&&transcribing)generation.reason=t('Transcribing…')
+  /** the tape: play from that moment (when there is a recording to play) and show its line in the transcript */
+  const seekTape = (ms: number) => {
+    picked.current = true
+    if (primary !== 'transcript') pickTab('transcript')
+    setTapeJump({ id, ms, seq: -(++tapeSeq.current), play: hasAudio && !recording && !transcribing, exact: true, after: at?.seq })
+  }
+  // the newest request wins: a citation opened after a click on the tape, or the other way round
+  const transcriptFocus = tapeJump && tapeJump.id === id && tapeJump.after === at?.seq ? tapeJump : at?.ms != null ? { ...at, ms: at.ms } : undefined
   const requestRewrite = () => {
     if (!generation || generation.reason) return
     if (hasSummary) setRewriteOpen(true)
@@ -484,7 +502,8 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
           </div>}
           {!trashed && <MeetingSnapshots key={`snapshots-${id}`} id={id} title={m.title} startedAt={m.startedAt} onSource={onSource}
             capturing={recording && (window.yogurt.platform === 'darwin' || window.yogurt.fake)} canCapture={!m.paused && !finishing} />}
-          {!trashed && !recording && hasSummary && <QuickTasks key={`quick-tasks-${id}`} id={id} disabled={!!m.stopSavePending} />}
+          {tapeReady && <MeetingTape id={id} lines={tape.lines} durationMs={m.durationMs ?? (m.endedAt ? m.endedAt - m.startedAt : 0)} audio={hasAudio} recording={recording && !finishing} paused={!!m.paused}
+            recorder={recorder} link={tapeLink} onSeek={seekTape} />}
           <div ref={primaryTabs} className="note-primary-tabs" data-summary-arriving={finishRequested && hasEnhanced && !reducedMotion}>
             <div role="tablist" aria-label={t('Meeting view')} className="contents">
             {hasEnhanced && <button ref={summaryButton} id="note-summary-tab" data-testid="note-summary-tab" role="tab" aria-selected={primary === 'notes' && shown === 'enhanced'} aria-controls="note-notes-panel"
@@ -512,6 +531,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
         <div ref={readingArea} className="note-reading-area">
           <div ref={panels} className="note-panels">
           <NoteReadingPane active={primary === 'notes'} summary={shown === 'enhanced'} generating={shown === 'enhanced' && ['waiting', 'rewriting', 'handoff', 'reset', 'streaming'].includes(summaryState)} resetting={shown === 'enhanced' && summaryState === 'reset'} writing={shown === 'enhanced' && summaryState === 'streaming'} scroll={readingScroll}>
+                {shown === 'enhanced' && !trashed && !recording && hasSummary && <QuickTasks key={`quick-tasks-${id}`} id={id} disabled={!!m.stopSavePending} />}
                 {shown === 'mine' ? <Editor
                   focus={primary === 'notes' && at?.ms === null ? at : undefined} testId="note-mine" label={t('My notes')} className="min-h-[40vh]" markdown={notes.mine} placeholder={t('You can add notes here to guide the summary.')}
                   onChange={(md) => { typing.current = true; const next = { ...current.current!, mine: md }; current.current = next; setNotes(next); mineSave.change(md) }}
@@ -525,7 +545,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
                 : !hasAudio && m.transcriptionState === 'error'
                   ? { kind: 'upload', run: () => void openAudioUpload() }
                   : undefined
-            } id={id} processing={transcribing} replacing={!!m.transcriptionAgain} recording={recording} active={primary === 'transcript'} inline toolbar={transcriptToolbar} focus={at?.ms != null ? { ...at, ms: at.ms } : undefined} />
+            } id={id} processing={transcribing} replacing={!!m.transcriptionAgain} recording={recording} active={primary === 'transcript'} inline toolbar={transcriptToolbar} tape={tapeLink} focus={transcriptFocus} />
           </section>}
           </div>
         </div>
@@ -580,7 +600,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
               <div className="note-recorder-controls">
                 <div data-testid="note-state" data-state={m.state} data-paused={!!m.paused} className="note-recording-group" data-treatment={RECORDING_CONTROL_TREATMENT} data-recording={recording && !finishing} role="group" aria-label={recording ? m.paused ? t('Paused') : t('Recording') : t('Meeting controls')}>
                   {/* Goma: the recorder's look (components/ui/tweenly-ai-recorder), wired to this meeting's real recording */}
-                  {recording && !finishing && <RecorderPill paused={!!m.paused} level={() => liveLevel.current} pausing={pausing} waveTestId="note-wave"
+                  {recording && !finishing && <RecorderPill dotColor="var(--fita-agora)" paused={!!m.paused} level={() => liveLevel.current} pausing={pausing} waveTestId="note-wave"
                     timer={<RecordingTime view={recorder} />} onTogglePause={() => { void togglePause() }}
                     pauseLabel={m.paused ? t('Resume recording') : t('Pause recording')} stopLabel={t('Stop recording')}
                     onStop={(e) => { requestFinish(true); picked.current = true; setView('mine'); setFinishing(true); setTabPointer(e.detail > 0); window.yogurt.meetings.stop(id) }}>

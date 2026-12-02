@@ -127,7 +127,9 @@ function RecordingDot({ recording, accent }: { recording: boolean; accent: strin
  * and the buttons call the meeting's own pause/resume/stop. The timer and the extra controls (mic switch, meter) are
  * the note's own, passed in so they keep their behaviour.
  */
-export function RecorderPill({ paused, level, timer, children, onTogglePause, onStop, pauseLabel, stopLabel, pausing, accent = ACCENT, size = 40, waveTestId, className }: {
+export function RecorderPill({ paused, level, timer, children, onTogglePause, onStop, pauseLabel, stopLabel, pausing, accent = ACCENT, dotColor, size = 40, waveTestId, className }: {
+  /** Goma 0.5: the recording dot in the tape's "now" colour; the buttons keep `accent` */
+  dotColor?: string
   paused: boolean
   /** 0..1, read every 50 ms */
   level: () => number
@@ -152,7 +154,7 @@ export function RecorderPill({ paused, level, timer, children, onTogglePause, on
       className={cn('relative flex items-center gap-1.5 overflow-hidden border border-line bg-card px-1.5 text-ink shadow-[var(--shadow-soft)]', className)}
       style={{ height: size, borderRadius: size / 2 }}>
       <div className="flex items-center gap-2 pl-1.5">
-        <RecordingDot recording={!paused} accent={accent} />
+        <RecordingDot recording={!paused} accent={dotColor ?? accent} />
         <span className="min-w-9 text-xs font-medium tabular-nums">{timer}</span>
       </div>
       <LiveWave level={level} recording={!paused} width={112} height={Math.round(size * 0.5)} testId={waveTestId} />

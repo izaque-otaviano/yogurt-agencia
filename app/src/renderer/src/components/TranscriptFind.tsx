@@ -21,10 +21,12 @@ type Props = {
   onClose?: () => void
   /** Goma: play the recording from the current match's line (only when there is a recording) */
   onPlay?: (ms: number) => void
+  /** Goma 0.5: the matches and the current one, for the marks on the meeting's tape (none while closed) */
+  onMatches?: (matches: TranscriptMatch[], current: number) => void
 }
 
 /** Search owns its state and paints native text ranges; keystrokes never redraw the transcript. */
-export function TranscriptFind({ lines, list, active, playbackInset, beforeScroll, onFinding, toolbar, onClose, onPlay }: Props) {
+export function TranscriptFind({ lines, list, active, playbackInset, beforeScroll, onFinding, toolbar, onClose, onPlay, onMatches }: Props) {
   useLanguage()
   const countId = useId(), fieldId = useId()
   const [open, setOpen] = useState(false), [query, setQuery] = useState('')
@@ -37,6 +39,10 @@ export function TranscriptFind({ lines, list, active, playbackInset, beforeScrol
   const controlRef = useRef<HTMLDivElement>(null)
   const reveal = useRef(false)
   const searching = !!query.trim()
+  const tell = useRef(onMatches)
+  tell.current = onMatches
+  useEffect(() => { tell.current?.(active && open && searching ? matches : [], index) }, [matches, index, open, searching, active])
+  useEffect(() => () => tell.current?.([], -1), [])
   /** the line of the current match, played from its start */
   const playCurrent = () => {
     const line = current && lines.find(l => `${l.track}:${l.startMs}` === current.key)
