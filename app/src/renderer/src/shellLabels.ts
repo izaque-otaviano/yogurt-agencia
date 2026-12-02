@@ -12,6 +12,11 @@ const labels = {
     upcomingError: "Couldn't read your calendar.", retry: 'Try again', offline: 'Offline. Notes and recording keep working; the calendar updates when you are back.',
     calendarOff: 'Connect your calendar to see upcoming meetings here.', connectCalendar: 'Connect calendar', calendarDenied: 'Calendar access is off.', openSettings: 'Open settings',
     notesError: "Couldn't load your notes.",
+    // Início as the day line (docs/design/goma-v5.md)
+    lineNow: 'now', lineToday: "Today's line", lineLive: 'Happening now', lineStartsIn: 'In {n} min', lineRecorded1: '1 meeting recorded today', lineRecorded: '{n} meetings recorded today',
+    lineAhead1: '1 still to come', lineAhead: '{n} still to come', lineNothingYet: 'Nothing recorded today yet', lineTask1: '1 task', lineTasks: '{n} tasks', lineTasksTitle: 'Open tasks from this meeting',
+    lineWith: '{d} with {p}', lineRecordThis: 'Record {title}', lineNoMore: 'No more meetings today.', lineEventFallback: 'Meeting', lineHour: '{h} h', lineHourMin: '{h} h {m} min', lineMin: '{n} min',
+    lineCalendarOff: 'Connect your calendar and the meetings still to come show up on this line.', lineOpenNote: 'Open note', lineMore: '{n} more today',
     // search palette
     sGroupMeetings: 'Meetings', sGroupPeople: 'People', sGroupFolders: 'Folders', sGroupActions: 'Actions', sGroupGo: 'Go to',
     sFooterOpen: 'Open', sFooterMove: 'Navigate', sFooterClose: 'Close', sNoResults: 'Nothing found', sNoResultsText: 'Try another word, a person or a folder.',
@@ -28,6 +33,10 @@ const labels = {
     upcomingError: 'Não deu para ler a sua agenda.', retry: 'Tentar de novo', offline: 'Sem internet. As notas e a gravação seguem funcionando; a agenda atualiza quando você voltar.',
     calendarOff: 'Conecte sua agenda para ver as próximas reuniões aqui.', connectCalendar: 'Conectar agenda', calendarDenied: 'O acesso à agenda está desligado.', openSettings: 'Abrir ajustes',
     notesError: 'Não deu para carregar as suas notas.',
+    lineNow: 'agora', lineToday: 'Linha do dia', lineLive: 'Em andamento', lineStartsIn: 'Em {n} min', lineRecorded1: '1 reunião gravada hoje', lineRecorded: '{n} reuniões gravadas hoje',
+    lineAhead1: '1 ainda por vir', lineAhead: '{n} ainda por vir', lineNothingYet: 'Nada gravado hoje ainda', lineTask1: '1 tarefa', lineTasks: '{n} tarefas', lineTasksTitle: 'Tarefas abertas desta reunião',
+    lineWith: '{d} com {p}', lineRecordThis: 'Gravar {title}', lineNoMore: 'Sem mais reuniões hoje.', lineEventFallback: 'Reunião', lineHour: '{h} h', lineHourMin: '{h} h {m} min', lineMin: '{n} min',
+    lineCalendarOff: 'Conecte sua agenda e as reuniões que ainda vêm aparecem nesta linha.', lineOpenNote: 'Abrir nota', lineMore: 'Mais {n} hoje',
     sGroupMeetings: 'Reuniões', sGroupPeople: 'Pessoas', sGroupFolders: 'Pastas', sGroupActions: 'Ações', sGroupGo: 'Ir para',
     sFooterOpen: 'Abrir', sFooterMove: 'Navegar', sFooterClose: 'Fechar', sNoResults: 'Nada encontrado', sNoResultsText: 'Tente outra palavra, uma pessoa ou uma pasta.',
     obBrand: 'Goma', welcomeEyebrow: 'Boas-vindas ao Goma', aiEyebrow: 'Sua IA, sua escolha',

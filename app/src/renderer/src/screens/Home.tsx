@@ -12,7 +12,7 @@ import { useScrollMemory } from '../useScrollMemory'
 import { loadUpTo } from '../paging'
 import { useMeetingDateJump } from '../meetingDateJump'
 import { t } from '../../../shared/i18n'
-import { dayLabel, timeOf, useDay } from '../dates'
+import { dayLabel, daysAgo, timeOf, useDay } from '../dates'
 import { useLanguage } from '../i18n'
 import { moveMeetingsToTrash, toasts } from '../components/TrashToast'
 import { readMeetingRows, useMeetingRowMotion } from '../meetingRowMotion'
@@ -28,15 +28,18 @@ import { command, keys, onMac } from '../keys'
 import { emptySelection, meetingSelection, meetingTargets, selectsMeeting } from '../meetingSelection'
 import { MeetingSelectionBar } from '../components/MeetingSelectionBar'
 import { peopleSummary, useMyName } from '../components/People'
-import { UpcomingMeetings, useOnline, type Coming } from '../components/UpcomingMeetings'
-import { shellLabels } from '../shellLabels'
+import { DayAhead, aheadToday, lineDuration, tapeLength, useNow, useOnline, type Coming } from '../components/UpcomingMeetings'
+import { fill, shellLabels } from '../shellLabels'
+import { language } from '../../../shared/i18n'
 import { shellIcon } from '@/components/ui/shell-symbols'
 import type { CalEvent } from '../../../shared/types'
 
-const ArrowUp = shellIcon('arrow_upward')
+const ArrowUp = shellIcon('arrow_upward'), TaskIcon = shellIcon('check_circle')
 
 const PAGE = 40
 const loadedCounts = new Map<string, number>()
+
+const agendaChosen = () => { try { return window.localStorage.getItem('home.agendaOpen') !== null } catch { return false } }
 
 /** The workspace, backed by the existing meeting and calendar bridge. */
 export function Home({ open, openSearch, openAsk, openFolder, agendaJump, searching }: { open: (id: string) => void; openSearch: () => void; openAsk: () => void; openFolder?: (id: string) => void; agendaJump?: { at: number }; searching?: boolean }) {
@@ -77,7 +80,8 @@ export function Home({ open, openSearch, openAsk, openFolder, agendaJump, search
     if ('error' in r) { toasts.add({ id: 'home-message', data: { testId: 'home-message' }, title: t("Goma couldn't start the notes. Try again in a moment.") }); return }
     open(r.id)
   }
-  const [agendaOpen, setAgendaOpen] = useState(readAgendaOpen)
+  // the day line already carries today: on a narrow window the Agenda panel starts closed until the person opens it
+  const [agendaOpen, setAgendaOpen] = useState(() => agendaChosen() ? readAgendaOpen() : !(window.innerWidth < 1000))
   const [listReady, setListReady] = useState(false)
   useMeetingDateJump(agendaJump, past, listReady && !searching)
   const [agendaMotion, setAgendaMotion] = useState(false)
@@ -101,6 +105,21 @@ export function Home({ open, openSearch, openAsk, openFolder, agendaJump, search
     saveAgendaOpen(!agendaOpen)
   }
   const label = agendaOpen ? t('Hide Agenda') : t('Show Agenda')
+  const me = useMyName()
+  const tasks = useOpenTasks()
+  const now = useNow()
+  const L = shellLabels()
+  const recordedToday = past.cards?.filter(c => new Date(c.startedAt).toDateString() === day && (c.state === 'done' || c.state === 'stopped')).length ?? 0
+  const takenToday = new Set(past.cards?.flatMap(c => c.eventId && c.state !== 'prepared' && new Date(c.startedAt).toDateString() === day ? [c.eventId] : []))
+  const ahead = calendar ? aheadToday(coming, now, takenToday).length : 0
+  const dateLine = new Date(now).toLocaleDateString(language(), { weekday: 'long', day: 'numeric', month: 'long' })
+  const summary = [recordedToday ? fill(recordedToday === 1 ? L.lineRecorded1 : L.lineRecorded, { n: recordedToday }) : past.cards ? L.lineNothingYet : '',
+    ahead ? fill(ahead === 1 ? L.lineAhead1 : L.lineAhead, { n: ahead }) : ''].filter(Boolean).join(', ')
+  const line: DayLine = {
+    tasks,
+    ahead: (prepared, taken) => <DayAhead taken={taken} calendar={calendar} coming={coming} recording={recording} online={online} me={me} prepared={prepared} onStart={start} onPrepare={prepareEvent} onRetry={() => refreshComing.current()}
+      onConnect={() => void window.yogurt.calendar.connect().then(() => refreshComing.current(), () => refreshComing.current())} />,
+  }
   return <div data-testid="home" className={calendar ? 'native-home' : 'native-home no-agenda'} data-agenda-open={calendar && agendaOpen} data-agenda-motion={agendaMotion}>
     {calendar && toolbar && createPortal(<button ref={toggle} id="home-agenda-toggle" className="ghost-btn workspace-icon agenda-toggle no-drag"
       aria-label={label} aria-expanded={agendaOpen} aria-controls="home-agenda" aria-keyshortcuts={onMac() ? 'Control+Meta+A' : 'Control+Shift+A'}
@@ -110,18 +129,18 @@ export function Home({ open, openSearch, openAsk, openFolder, agendaJump, search
     <StartRecording testId="new-note" emptyActions={emptyActions} onGone={() => setCalendarRevision(revision => revision + 1)} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
       <div className="library-page-heading justify-between">
-        <h1>{t('Your meetings')}</h1>
+        <div className="home-title"><h1>{t('Your meetings')}</h1>
+          <p className="home-day-summary" data-testid="home-day-summary"><span className="home-day-date">{dateLine}</span>{summary && <span>{summary}.</span>}</p></div>
         <button className="ghost-btn home-search" onClick={openSearch} aria-haspopup="dialog" title={`${t('Search meetings')} (${keys('⌘K')})`}>
           <Search size={16} aria-hidden="true" />{t('Search meetings')}
         </button>
       </div>
-      {calendar && <UpcomingMeetings coming={coming} recording={recording} online={online} onStart={start} onPrepare={prepareEvent} onRetry={() => refreshComing.current()}
-        onConnect={() => void window.yogurt.calendar.connect().then(() => refreshComing.current(), () => refreshComing.current())} />}
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}
       <LoadingContent pending={!past.cards && !past.failed} onReady={() => setListReady(true)}
-        testId="meetings-loading" skeleton={<MeetingListLoading />} className="library-load">
-        {past.cards?.length ? <PastNotes cards={past.cards} day={day} more={past.more} sentinel={past.setSentinel}
-          onOpen={open} openFolder={openFolder} /> :
+        testId="meetings-loading" skeleton={<MeetingListLoading line />} className="library-load">
+        {past.cards && (past.cards.length > 0 || calendar) && <PastNotes cards={past.cards} day={day} more={past.more} sentinel={past.setSentinel}
+          onOpen={open} openFolder={openFolder} line={line} />}
+        {!past.cards?.length &&
           <LibraryEmpty testId="past-empty" icon={<FileText size={28} aria-hidden="true" />} title={t('Your notes will show up here')}
             description={t('Your summary appears after you stop recording.')} retry={past.failed ? past.retry : undefined}>
             <div ref={setEmptyActions} />
@@ -225,8 +244,38 @@ export function usePastNotes(folder?: string, o: { /** only favorites (the Favor
   return { cards, root, more, next, failed, retry: failed === 'page' ? next : reload, setRoot: attachRoot, setSentinel }
 }
 
+/**
+ * Início as the day line (docs/design/goma-v5.md): today's group is a vertical tape, earliest first, and ends with what
+ * `ahead` gives (the "agora" marker and the calendar's meetings still to come); every row leads with its time.
+ */
+export type DayLine = {
+  /** open tasks that came out of each meeting, by meeting id */
+  tasks: Map<string, number>
+  /** prepared: rows of today's notes dated after now, which belong after the marker */
+  ahead: (prepared: ReactNode, taken: Set<string>) => ReactNode
+}
+/** How many open tasks each meeting left, from the folders' task lists (one read, again when meetings or folders change) */
+function useOpenTasks(): Map<string, number> {
+  const [tasks, setTasks] = useState(() => new Map<string, number>())
+  useEffect(() => {
+    let live = true, timer: ReturnType<typeof setTimeout> | undefined
+    const read = () => void window.yogurt.folders.allProjectTasks().then(list => {
+      if (!live) return
+      const counts = new Map<string, number>()
+      for (const task of list) if (task.status !== 'done' && task.source?.meetingId) counts.set(task.source.meetingId, (counts.get(task.source.meetingId) ?? 0) + 1)
+      setTasks(counts)
+    }, () => {})
+    const later = () => { clearTimeout(timer); timer = setTimeout(read, 300) }
+    read()
+    const off = window.yogurt.meetings.onChange(later), offFolders = window.yogurt.folders.onChange(later)
+    return () => { live = false; clearTimeout(timer); off(); offFolders() }
+  }, [])
+  return tasks
+}
+const longDate = (at: number) => new Date(at).toLocaleDateString(language(), { weekday: 'long', day: 'numeric', month: 'long' })
+
 /** Delete on a row moves the meeting to the Trash at once (Undo in the note at the bottom) */
-export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, showFolders = true, loading = false }: { loading?: boolean; cards: MeetingCard[]; day: string; more: boolean; sentinel: (el: HTMLDivElement | null) => void; onOpen: (id: string) => void; openFolder?: (id: string) => void; showFolders?: boolean }) {
+export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, showFolders = true, loading = false, line }: { /** Início: the day line and time-led rows */ line?: DayLine | true; loading?: boolean; cards: MeetingCard[]; day: string; more: boolean; sentinel: (el: HTMLDivElement | null) => void; onOpen: (id: string) => void; openFolder?: (id: string) => void; showFolders?: boolean }) {
   const lang = useLanguage()
   const me = useMyName()
   const [selection, select] = useReducer(meetingSelection, emptySelection)
@@ -259,39 +308,59 @@ export function PastNotes({ cards, day, more, sentinel, onOpen, openFolder, show
       }
     } finally { pending.current = false; setBusy(false) }
   }
+  const tape = line && line !== true ? line : undefined
   const days = useMemo(() => {
-    const out: Array<{ key: string; label: string; cards: MeetingCard[] }> = []
+    const out: Array<{ key: string; label: string; at: number; cards: MeetingCard[] }> = []
     for (const c of cards) {
       const key = new Date(c.startedAt).toDateString()
       if (out.at(-1)?.key === key) out.at(-1)!.cards.push(c)
-      else out.push({ key, label: dayLabel(c.startedAt, { weekday: true }), cards: [c] })
+      else out.push({ key, label: dayLabel(c.startedAt, { weekday: true }), at: c.startedAt, cards: [c] })
     }
+    // the day line is there every day, recorded meetings or not
+    if (tape && out[0]?.key !== day) out.unshift({ key: day, label: t('Today'), at: Date.now(), cards: [] })
     return out
-  }, [cards, day, lang])
+  }, [cards, day, lang, !!tape])
+  const now = useNow()
+  const row = (meeting: MeetingCard, today: boolean) => <MeetingRow key={meeting.id} id={meeting.id} recording={meeting.state === 'recording'} starred={!!meeting.starred} selected={selected.includes(meeting.id)} targets={meetingTargets(selected, meeting.id)} memberships={memberships} busy={busy}
+    onSelect={() => select({ type: 'select', id: meeting.id, visible })} onTrash={ids => void trash(ids)}
+    onClick={e => {
+      if (selectsMeeting(selected.length, command(e), e.shiftKey)) {
+        e.preventDefault(); e.stopPropagation(); select({ type: e.shiftKey ? 'range' : 'toggle', id: meeting.id, visible })
+      }
+    }}>
+    {(openFolders, more) => <PastCard more={more} c={meeting} onOpen={onOpen} openFolder={openFolder} openFolders={openFolders} me={me} selected={selected.includes(meeting.id)} dragIds={meetingTargets(selected, meeting.id)} showFolders={showFolders}
+      timed={!!line} tape={today} tasks={today ? tape?.tasks.get(meeting.id) : undefined} />}
+  </MeetingRow>
   return <section ref={list} aria-label={t('Saved meetings')} data-selecting={selected.length > 0} onKeyDown={e => {
     if (!list.current?.contains(e.target as Node) || (e.target as HTMLElement).closest('input,textarea,[contenteditable=true],[role="menu"]')) return
     if (command(e) && e.key.toLowerCase() === 'a' && !e.altKey && !e.shiftKey) { e.preventDefault(); select({ type: 'all', visible }) }
     else if (e.key === 'Escape') { e.preventDefault(); select({ type: 'clear' }) }
   }}>
-    {days.map((group) => <div className="native-meeting-day" key={group.key}>
-      <h2 data-row-heading={loading ? undefined : group.key} data-testid={loading ? undefined : "past-day"}>{loading ? <span className="loading-bar" style={{ width: 48 }} /> : group.label}</h2>
-      <ul>{group.cards.map((meeting) => loading ? <li className="native-meeting-row" key={meeting.id}><PastCard c={meeting} onOpen={onOpen} me="" showFolders={showFolders} loading /></li> : <MeetingRow key={meeting.id} id={meeting.id} recording={meeting.state === 'recording'} starred={!!meeting.starred} selected={selected.includes(meeting.id)} targets={meetingTargets(selected, meeting.id)} memberships={memberships} busy={busy}
-        onSelect={() => select({ type: 'select', id: meeting.id, visible })} onTrash={ids => void trash(ids)}
-        onClick={e => {
-          if (selectsMeeting(selected.length, command(e), e.shiftKey)) {
-            e.preventDefault(); e.stopPropagation(); select({ type: e.shiftKey ? 'range' : 'toggle', id: meeting.id, visible })
-          }
-        }}>
-        {(openFolders, more) => <PastCard more={more} c={meeting} onOpen={onOpen} openFolder={openFolder} openFolders={openFolders} me={me} selected={selected.includes(meeting.id)} dragIds={meetingTargets(selected, meeting.id)} showFolders={showFolders} />}
-      </MeetingRow>)}</ul>
-    </div>)}
+    {days.map((group, n) => {
+      // today on Início: a tape read downwards, the morning first, then "agora", then what is still to come
+      if (tape && !loading && group.key === day) {
+        const sorted = [...group.cards].reverse()
+        const done = sorted.filter(c => c.startedAt <= now || c.state === 'recording'), prepared = sorted.filter(c => !done.includes(c))
+        return <div className="native-meeting-day day-line" data-testid="day-line" key={group.key}>
+          <h2 data-row-heading={group.key} data-testid={group.cards.length ? 'past-day' : undefined}>{group.label}</h2>
+          <ul aria-label={shellLabels().lineToday}>{done.map(c => row(c, true))}{tape.ahead(prepared.length ? prepared.map(c => row(c, true)) : null, new Set(done.flatMap(c => c.eventId && c.state !== 'prepared' ? [c.eventId] : [])))}</ul>
+        </div>
+      }
+      const dated = !!line && !loading && daysAgo(group.at) < 7
+      return <div className={`native-meeting-day${loading && line && n === 0 ? ' day-line' : ''}`} key={group.key}>
+        <h2 data-row-heading={loading ? undefined : group.key} data-testid={loading ? undefined : "past-day"}>{loading ? <span className="loading-bar" style={{ width: 48 }} /> : group.label}</h2>
+        {dated && <span className="day-date">{daysAgo(group.at) < 2 ? longDate(group.at) : new Date(group.at).toLocaleDateString(language(), { day: 'numeric', month: 'long' })}</span>}
+        <ul>{group.cards.map((meeting) => loading ? <li className="native-meeting-row" key={meeting.id}><PastCard c={meeting} onOpen={onOpen} me="" showFolders={showFolders} loading timed={!!line} tape={!!line && n === 0} /></li> : row(meeting, false))}</ul>
+      </div>
+    })}
     {more && <div data-testid="past-more" ref={sentinel} className="h-8" aria-hidden="true" />}
     {!loading && selected.length > 0 && <MeetingSelectionBar ids={selected} memberships={memberships} list={list} busy={busy} clear={() => select({ type: 'clear' })} trash={() => void trash(selected)} />}
   </section>
 }
 
 /** when: in place of the time (the Trash shows the day); fixed: not dragged onto folders */
-export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed, me, selected, dragIds, showFolders = true, loading = false }: { more?: ReactNode; selected?: boolean; dragIds?: string[]; loading?: boolean; c: MeetingCard; onOpen: (id: string) => void; openFolder?: (id: string) => void; openFolders?: (suggestedId: string) => void; when?: string; fixed?: boolean; me: string; showFolders?: boolean }) {
+export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed, me, selected, dragIds, showFolders = true, loading = false, timed, tape, tasks }: {
+  /** Início: the row leads with its time */ timed?: boolean; /** on today's tape: its piece of the rail, what came out of it, how long it took */ tape?: boolean; /** open tasks it left */ tasks?: number; more?: ReactNode; selected?: boolean; dragIds?: string[]; loading?: boolean; c: MeetingCard; onOpen: (id: string) => void; openFolder?: (id: string) => void; openFolders?: (suggestedId: string) => void; when?: string; fixed?: boolean; me: string; showFolders?: boolean }) {
   const recording = c.state === 'recording'
   // Goma: a meeting being processed (or that failed) says so on its row
   const live = useProcessing(c.id)
@@ -306,7 +375,8 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
     <span className="meeting-folder-dot" aria-hidden="true" /><span className="meeting-folder-name">{loading ? <span className="loading-bar" style={{ width: 46 }} /> : folder.name}</span>
   </button>)
   // dragged onto a folder in the sidebar, it goes into that folder
-  return <div data-testid={loading ? undefined : "past-note"} className="native-meeting-card" draggable={!fixed && !loading} onDragStart={fixed ? undefined : (e) => {
+  return <div data-testid={loading ? undefined : "past-note"} className="native-meeting-card" data-state={loading ? undefined : c.state}
+    style={tape && minutes != null ? { ['--len' as string]: tapeLength(minutes * 60_000) } : undefined} draggable={!fixed && !loading} onDragStart={fixed ? undefined : (e) => {
     if ((e.target as HTMLElement).closest('.meeting-folders')) { e.preventDefault(); return }
     e.dataTransfer.setData(MEETING_DRAG, dragIds && dragIds.length > 1 ? JSON.stringify(dragIds) : c.id)
     e.dataTransfer.effectAllowed = 'link'
@@ -322,11 +392,13 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
   }}>
     <button data-meeting-id={c.id} disabled={loading} onClick={() => onOpen(c.id)} aria-pressed={selected} className="native-meeting-link">
     <span className="meeting-content">
+    {timed && <time className="line-time" dateTime={loading ? undefined : new Date(c.startedAt).toISOString()}>{loading ? <span className="loading-bar" style={{ width: 34 }} /> : timeOf(c.startedAt)}</time>}
     <span className={`meeting-identity ${recording ? 'recording' : ''}`} aria-hidden="true">{loading ? null : selected ? <Check size={16} data-testid="meeting-selected" /> : recording ? <Mic className="flex-none" size={16} /> : faces.length ? <span className="meeting-faces" data-count={faces.length}>{faces.map(name => <img key={name} src={avatarFor(name)} alt="" />)}</span> : initials || <FileText size={16} />}</span>
-    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}{!loading && c.starred && <StarFilled size={12} className="meeting-star" data-testid="past-note-starred" aria-label={directoryLabels().starred} role="img" aria-hidden={false} />}</strong><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : (processing && processing.stage !== 'done' ? '' : transcriptionLabel(c.transcriptionState)) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>
+    <span className="meeting-description"><strong>{loading ? <span className="loading-bar" style={{ width: c.title.length * 6, maxWidth: '85%' }} /> : c.title}{!loading && c.starred && <StarFilled size={12} className="meeting-star" data-testid="past-note-starred" aria-label={directoryLabels().starred} role="img" aria-hidden={false} />}</strong>{tape && !loading && !!tasks ? <span className="line-people"><span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : (processing && processing.stage !== 'done' ? '' : transcriptionLabel(c.transcriptionState)) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span><span className="line-tasks" data-testid="line-tasks" title={shellLabels().lineTasksTitle}><TaskIcon size={13} aria-hidden="true" />{fill(tasks === 1 ? shellLabels().lineTask1 : shellLabels().lineTasks, { n: tasks })}</span></span> : <span data-testid={loading ? undefined : "past-note-attendees"} title={c.attendees.map((p) => p.name).join(', ') || undefined}>{loading ? <span className="loading-bar" style={{ width: 110 }} /> : (processing && processing.stage !== 'done' ? '' : transcriptionLabel(c.transcriptionState)) || (c.attendees.length ? peopleSummary(c.attendees, me) : t('Personal notes'))}</span>}
+    {tape && !loading && c.preview && <span className="line-outcome" data-testid="line-outcome" title={c.preview}>{c.preview}</span>}
     </span>
     </span>
-    <span className="meeting-meta row-swap-meta">{recording ? <span className="meeting-live"><Circle size={6} fill="currentColor" />{c.paused ? t('Paused') : t('Recording')}</span> : <>{processing && <ProcessingChip status={processing} />}<time>{loading ? <span className="loading-bar" style={{ width: 45 }} /> : when ?? timeOf(c.startedAt)}</time>{minutes != null && <small data-testid="past-note-duration">{loading ? <span className="loading-bar" style={{ width: 26 }} /> : t('{count} min', { count: minutes })}</small>}</>}</span>
+    <span className="meeting-meta row-swap-meta">{recording ? <span className="meeting-live"><Circle size={6} fill="currentColor" />{c.paused ? t('Paused') : t('Recording')}</span> : <>{processing && <ProcessingChip status={processing} />}<time>{loading ? <span className="loading-bar" style={{ width: 45 }} /> : when ?? timeOf(c.startedAt)}</time>{minutes != null && <small data-testid="past-note-duration">{loading ? <span className="loading-bar" style={{ width: 26 }} /> : timed ? lineDuration(minutes * 60_000) : t('{count} min', { count: minutes })}</small>}</>}</span>
     </button>
     {more}
     {showFolders && <div className="meeting-folders" data-testid={loading ? undefined : "past-note-folders"}>
@@ -336,12 +408,12 @@ export function PastCard({ c, onOpen, openFolder, openFolders, more, when, fixed
 }
 
 /** The real row and date-group layout, with representative line lengths rather than viewport-wide bars. */
-export function MeetingListLoading({ grouped = true, showFolders = true }: { grouped?: boolean; showFolders?: boolean }) {
+export function MeetingListLoading({ grouped = true, showFolders = true, line = false }: { grouped?: boolean; showFolders?: boolean; /** Início: rows that lead with their time */ line?: boolean }) {
   const cards: MeetingCard[] = Array.from({ length: 5 }, (_, n) => ({
     id: `loading-${n}`, title: ['Weekly planning', 'Design and audio review', 'Team standup'][n % 3],
     state: 'done', preview: '', eventId: null, app: null, language: null, titleSource: 'user', startedAt: new Date(2026, 0, n < 3 ? 2 : 1).getTime(), endedAt: 1, durationMs: 120000,
     attendees: [], folders: n % 2 ? [{ id: 'loading-folder', name: '', color: 'violet', icon: 'folder', count: 0 }] : [],
   }))
-  return grouped ? <PastNotes cards={cards} day="" more={false} sentinel={() => {}} onOpen={() => {}} showFolders={showFolders} loading />
+  return grouped ? <PastNotes cards={cards} day="" more={false} sentinel={() => {}} onOpen={() => {}} showFolders={showFolders} loading line={line || undefined} />
     : <ul>{cards.map(c => <li className="native-meeting-row trash-row" key={c.id}><PastCard c={c} onOpen={() => {}} me="" loading /></li>)}</ul>
 }
