@@ -28,7 +28,7 @@ const labels = {
     meetingCount: (n: number) => n === 1 ? '1 reunião' : `${n} reuniões`,
     peopleCount: (n: number) => n === 1 ? '1 pessoa' : `${n} pessoas`,
     lastMet: (when: string) => `Última reunião: ${when}`,
-    meetingsWith: 'Reuniões', openTasks: 'Tarefas abertas', noEmail: 'Sem e-mail', personal: 'Endereço pessoal',
+    meetingsWith: 'Reuniões', openTasks: 'Pendências em aberto', noEmail: 'Sem e-mail', personal: 'Endereço pessoal',
     askPerson: 'Perguntar sobre esta pessoa', askCompany: 'Perguntar sobre esta empresa', askFailed: 'Não foi possível abrir o Perguntar. Tente de novo.',
     personGone: 'Esta pessoa não está mais em nenhuma reunião.', companyGone: 'Esta empresa não está mais em nenhuma reunião.',
     peopleAt: 'Pessoas', company: 'Empresa', inFolder: (folder: string) => `Em ${folder}`,

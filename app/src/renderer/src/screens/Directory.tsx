@@ -10,6 +10,7 @@ import { Search } from '../components/Icons'
 import { useDay, dayLabel } from '../dates'
 import { useLanguage } from '../i18n'
 import { directoryLabels } from '../directoryLabels'
+import { sysLabels } from '../sysLabels'
 import { companyLabel } from '../../../shared/people'
 import type { ContextChip } from '../../../shared/askContext'
 import type { DirectoryCompany, DirectoryPerson } from '../../../shared/directory'
@@ -43,7 +44,7 @@ function useAsk(go: (route: string) => void) {
 }
 
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase()
-const lastMet = (at: number) => directoryLabels().lastMet(dayLabel(at).toLocaleLowerCase())
+const lastWhen = (at: number) => dayLabel(at).toLocaleLowerCase()
 
 function ListLoading() {
   return <ul className="directory-list">{[120, 90, 140, 100].map((w, i) => <li key={i} className="native-meeting-row"><div className="native-meeting-card"><span className="native-meeting-link">
@@ -66,9 +67,9 @@ export function PersonRow({ person, open }: { person: DirectoryPerson; open: (ke
       <span className="meeting-content">
         <span className="meeting-identity" aria-hidden="true"><span className="meeting-faces" data-count={1}><img src={avatarFor(person.name || person.email || '')} alt="" /></span></span>
         <span className="meeting-description"><strong>{person.name || person.email}</strong>
-          <span>{[person.email ?? label.noEmail, company].filter(Boolean).join(' · ')}</span></span>
+          <span>{[company, person.email ?? label.noEmail].filter(Boolean).join(', ')}</span></span>
       </span>
-      <span className="meeting-meta"><time>{lastMet(person.lastMet)}</time><small>{label.meetingCount(person.meetings)}</small></span>
+      <span className="meeting-meta">{sysLabels().countAndLast(label.meetingCount(person.meetings), lastWhen(person.lastMet))}</span>
     </button>
   </div></li>
 }
@@ -79,9 +80,9 @@ function CompanyRow({ company, open }: { company: DirectoryCompany; open: (domai
     <button className="native-meeting-link" onClick={() => open(company.domain)}>
       <span className="meeting-content">
         <span className="meeting-identity directory-company-tile" aria-hidden="true"><CompanyIcon size={16} /></span>
-        <span className="meeting-description"><strong>{company.label}</strong><span>{company.domain} · {label.peopleCount(company.people)}</span></span>
+        <span className="meeting-description"><strong>{company.label}</strong><span>{company.domain}, {label.peopleCount(company.people)}</span></span>
       </span>
-      <span className="meeting-meta"><time>{lastMet(company.lastMet)}</time><small>{label.meetingCount(company.meetings)}</small></span>
+      <span className="meeting-meta">{sysLabels().countAndLast(label.meetingCount(company.meetings), lastWhen(company.lastMet))}</span>
     </button>
   </div></li>
 }
@@ -97,7 +98,9 @@ export function Favorites({ open, openFolder }: { open: (id: string) => void; op
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}
       <LoadingContent pending={!past.cards && !past.failed} testId="meetings-loading" skeleton={<MeetingListLoading />} className="library-load">
         {past.cards?.length ? <PastNotes cards={past.cards} day={day} more={past.more} sentinel={past.setSentinel} onOpen={open} openFolder={openFolder} />
-          : <LibraryEmpty testId="favorites-empty" icon={<StarFilled size={28} aria-hidden="true" />} title={label.favoritesEmpty} description={label.favoritesEmptyHint} retry={past.failed ? past.retry : undefined} />}
+          : <LibraryEmpty testId="favorites-empty" icon={<StarFilled size={28} aria-hidden="true" />} title={label.favoritesEmpty} description={label.favoritesEmptyHint} retry={past.failed ? past.retry : undefined}>
+            <button type="button" className="workspace-button primary" data-testid="favorites-empty-action" onClick={() => window.yogurt.nav.go('/')}>{sysLabels().seeMeetings}</button>
+          </LibraryEmpty>}
       </LoadingContent>
     </div>
   </div>
@@ -119,7 +122,9 @@ export function PeopleList({ go }: { go: (route: string) => void }) {
         {!!people?.length && <SearchField value={query} onChange={setQuery} label={label.searchPeople} />}</div>
       {failed && !!people?.length && <InlineError testId="people-read-error" retry={retry} />}
       <LoadingContent pending={!people && !failed} testId="people-loading" skeleton={<ListLoading />} className="library-load">
-        {!people?.length ? <LibraryEmpty testId="people-empty" icon={<PeopleIcon size={28} aria-hidden="true" />} title={label.peopleEmpty} description={label.peopleEmptyHint} retry={failed ? retry : undefined} />
+        {!people?.length ? <LibraryEmpty testId="people-empty" icon={<PeopleIcon size={28} aria-hidden="true" />} title={label.peopleEmpty} description={label.peopleEmptyHint} retry={failed ? retry : undefined}>
+            <button type="button" className="workspace-button primary" data-testid="people-empty-action" onClick={() => go('/connections')}>{sysLabels().connectCalendar}</button>
+          </LibraryEmpty>
           : !shown?.length ? <p className="directory-none" role="status">{label.noMatch}</p>
           : <ul className="directory-list" aria-label={label.people}>{shown.map(p => <PersonRow key={p.key} person={p} open={key => go(`/people/${key}`)} />)}</ul>}
       </LoadingContent>
@@ -143,7 +148,9 @@ export function CompanyList({ go }: { go: (route: string) => void }) {
         {!!companies?.length && <SearchField value={query} onChange={setQuery} label={label.searchCompanies} />}</div>
       {failed && !!companies?.length && <InlineError testId="companies-read-error" retry={retry} />}
       <LoadingContent pending={!companies && !failed} testId="companies-loading" skeleton={<ListLoading />} className="library-load">
-        {!companies?.length ? <LibraryEmpty testId="companies-empty" icon={<CompanyIcon size={28} aria-hidden="true" />} title={label.companiesEmpty} description={label.companiesEmptyHint} retry={failed ? retry : undefined} />
+        {!companies?.length ? <LibraryEmpty testId="companies-empty" icon={<CompanyIcon size={28} aria-hidden="true" />} title={label.companiesEmpty} description={label.companiesEmptyHint} retry={failed ? retry : undefined}>
+            <button type="button" className="workspace-button primary" data-testid="companies-empty-action" onClick={() => go('/connections')}>{sysLabels().connectCalendar}</button>
+          </LibraryEmpty>
           : !shown?.length ? <p className="directory-none" role="status">{label.noMatch}</p>
           : <ul className="directory-list" aria-label={label.companies}>{shown.map(c => <CompanyRow key={c.domain} company={c} open={domain => go(`/companies/${domain}`)} />)}</ul>}
       </LoadingContent>
@@ -163,7 +170,7 @@ function Tasks({ tasks, openFolder }: { tasks: ProjectTaskInFolder[]; openFolder
     <ul className="directory-list">{tasks.map(task => <li key={task.id} className="native-meeting-row"><div className="native-meeting-card">
       <button className="native-meeting-link" onClick={() => openFolder(task.folderId)}>
         <span className="meeting-content"><span className="meeting-description"><strong>{task.title}</strong>
-          <span>{[task.owner, label.inFolder(task.folderName)].filter(Boolean).join(' · ')}</span></span></span>
+          <span>{[task.owner, label.inFolder(task.folderName)].filter(Boolean).join(', ')}</span></span></span>
         <span className="meeting-meta"><time>{task.due}</time></span>
       </button></div></li>)}</ul></section>
 }
@@ -183,8 +190,8 @@ export function PersonPage({ personKey, go, open }: { personKey: string; go: (ro
             <img className="directory-avatar" src={avatarFor(person.name || person.email || '')} alt="" />
             <div className="directory-heading">
               <h1 data-testid="person-name">{person.name || person.email}</h1>
-              <p>{person.email ?? label.noEmail}{person.domain ? <> · <button className="directory-link" data-testid="person-company" onClick={() => go(`/companies/${person.domain}`)}>{companyLabel(person.domain)}</button></> : person.email ? ` · ${label.personal}` : ''}</p>
-              <p className="directory-counts">{label.meetingCount(person.meetings)} · {lastMet(person.lastMet)}</p>
+              <p>{person.domain ? <><button className="directory-link" data-testid="person-company" onClick={() => go(`/companies/${person.domain}`)}>{companyLabel(person.domain)}</button>, </> : ''}{person.email ?? label.noEmail}{!person.domain && person.email ? ` (${label.personal.toLocaleLowerCase()})` : ''}</p>
+              <p className="directory-counts">{sysLabels().countAndLast(label.meetingCount(person.meetings), lastWhen(person.lastMet))}.</p>
             </div>
             <button className="workspace-button" data-testid="person-ask" onClick={() => ask({ kind: 'person', id: person.key })}><AskIcon size={14} aria-hidden="true" />{label.askPerson}</button>
           </header>
@@ -212,7 +219,7 @@ export function CompanyPage({ domain, go, open }: { domain: string; go: (route: 
             <div className="directory-heading">
               <h1 data-testid="company-name">{company.label}</h1>
               <p>{company.domain}</p>
-              <p className="directory-counts">{label.peopleCount(company.people)} · {label.meetingCount(company.meetings)} · {lastMet(company.lastMet)}</p>
+              <p className="directory-counts">{label.peopleCount(company.people)}. {sysLabels().countAndLast(label.meetingCount(company.meetings), lastWhen(company.lastMet))}.</p>
             </div>
             <button className="workspace-button" data-testid="company-ask" onClick={() => ask({ kind: 'company', id: company.domain })}><AskIcon size={14} aria-hidden="true" />{label.askCompany}</button>
           </header>

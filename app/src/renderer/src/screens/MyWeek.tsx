@@ -11,6 +11,8 @@ import { snapshotLabels } from '../snapshotLabels'
 import { InlineError } from '../components/InlineError'
 import { TaskMetadata } from '../components/ProjectTasks'
 import { SnapshotDialog } from '../components/MeetingSnapshots'
+import { sysLabels } from '../sysLabels'
+import { CalendarDays } from '../components/Icons'
 
 
 export function MyWeek({ folders, filters, setFilters, openFolder, openSource }: {
@@ -75,7 +77,7 @@ export function MyWeek({ folders, filters, setFilters, openFolder, openSource }:
       </div>
     </header>
     <div className="grid gap-5 pb-8">
-      <div className="week-filters">
+      {!!tasks?.length && <div className="week-filters">
         <label>{labels.project}
           <select className="week-select" value={folder} onChange={e => setFilters({ ...filters, folder: e.target.value, owner: '' })}>
             <option value="">{labels.allProjects}</option>
@@ -88,32 +90,39 @@ export function MyWeek({ folders, filters, setFilters, openFolder, openSource }:
             {owners.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
           </select>
         </label>
-      </div>
-      <div className="week-views" aria-label={labels.title} role="group">
+      </div>}
+      {!!tasks?.length && <div className="week-views" aria-label={labels.title} role="group">
         {weekViews.map(view => <button type="button" key={view} aria-pressed={filters.view === view}
           onClick={() => setFilters({ folder, owner, view })}>
           {labels[view]}{tasks && <span className={view === 'overdue' && results.counts[view] ? 'text-danger' : 'text-muted'}>{results.counts[view]}</span>}
         </button>)}
-      </div>
+      </div>}
       {readFailed && <InlineError testId="week-read-error" retry={() => setAttempt(value => value + 1)} />}
       {saveFailed && <InlineError testId="week-status-error">{t("Couldn't save your changes")}</InlineError>}
       {!tasks && !readFailed && <p role="status" className="text-sm text-muted">{t('Preparing…')}</p>}
-      {tasks && !weekGroups.some(group => results.groups[group].length > 0) &&
-        <p role="status" className="week-empty">{tasks.length ? labels.noTasks : labels.noProjects}</p>}
+      {tasks && !weekGroups.some(group => results.groups[group].length > 0) && <section role="status" data-testid="week-empty" className="library-empty empty-state week-empty-state">
+        <div className="empty-state-content">
+          <div className="empty-tile"><CalendarDays size={22} aria-hidden="true" /></div>
+          <h2>{tasks.length ? sysLabels().weekNoMatchTitle : sysLabels().weekEmptyTitle}</h2>
+          <p>{tasks.length ? labels.noTasks : sysLabels().weekEmptyHint}</p>
+          {tasks.length ? <button type="button" className="workspace-button" onClick={() => setFilters({ folder: '', owner: '', view: 'active' })}>{sysLabels().clearFilters}</button>
+            : <button type="button" className="workspace-button primary" data-testid="week-empty-action" onClick={() => window.yogurt.nav.go('/')}>{sysLabels().seeMeetings}</button>}
+        </div>
+      </section>}
       {weekGroups.map(group => results.groups[group].length > 0 && <section key={group} className="week-group" aria-labelledby={`week-${group}`}>
-        <h2 id={`week-${group}`} className="mb-2 text-sm font-semibold">{group === 'week' ? labels.upcoming : labels[group]}</h2>
+        <h2 id={`week-${group}`}>{group === 'week' ? labels.upcoming : labels[group]}</h2>
         <ul className="week-list">
-          {results.groups[group].map(item => <li key={item.id} className="week-item">
+          {results.groups[group].map(item => <li key={item.id} className="week-item" data-status={item.status}>
             <div className="min-w-[min(13rem,100%)] flex-1">
-              <p className="break-words text-sm font-medium">{item.title}</p>
+              <p className="week-item-title">{item.title}</p>
               <TaskMetadata task={item} />
-              <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+              <p className="sys-meta sys-links">
                 <button type="button" className="text-action text-start" onClick={() => openFolder(item.folderId)}>{item.folderName}</button>
                 {item.source && <button type="button" className="text-action text-start" onClick={() => item.source && openSource(item.source)}>
-                  {item.source.title || t('Untitled meeting')}{item.atMs != null ? ` · ${taskTime(item.atMs)}` : ''}
+                  {item.atMs != null ? sysLabels().sourceAt(item.source.title || t('Untitled meeting'), taskTime(item.atMs)) : item.source.title || t('Untitled meeting')}
                 </button>}
                 {item.snapshot && <button type="button" className="text-action" onClick={e => { opener.current = e.currentTarget; setViewing(item) }}>{snapshotLabels().open}</button>}
-              </div>
+              </p>
             </div>
             <select className="week-status" aria-label={`${project.status} · ${item.title}`} value={item.status} disabled={!!saving}
               onChange={e => void changeStatus(item, e.target.value as TaskStatus)}>

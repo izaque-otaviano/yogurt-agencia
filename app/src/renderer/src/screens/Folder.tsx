@@ -19,6 +19,7 @@ import { ProjectUpdateButton } from '../components/ProjectUpdate'
 import { MeetingPreparation } from '../components/MeetingPreparation'
 import { projectLabels } from '../projectLabels'
 import { approvalLabels } from '../approvalLabels'
+import { sysLabels } from '../sysLabels'
 
 /** A folder's page: its name (click to rename) and its meetings, newest first, as on Meetings */
 export function Folder({ folder, open, onUploaded, openSource }: {
@@ -53,11 +54,16 @@ export function Folder({ folder, open, onUploaded, openSource }: {
   return <div data-testid="folder-page" className="native-folder">
     <StartRecording folderId={folder.id} onUploaded={onUploaded} emptyActions={emptyActions} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
-      <div className="library-page-heading flex-wrap">
-        <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-3"><button className="folder-heading-icon" data-testid="folder-heading-icon" aria-label={t('Change icon')} title={t('Change icon')} onClick={() => setAppearance(true)} data-folder-color={folder.color}><FolderGlyph appearance={folder} size={24} /></button><FolderTitle folder={folder} /></div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="workspace-button" aria-pressed={section === 'tasks'} onClick={() => setSection(value => value === 'tasks' ? 'meetings' : 'tasks')}>{label.tasks}</button>
-          <button type="button" className="workspace-button" aria-pressed={section === 'approvals'} onClick={() => setSection(value => value === 'approvals' ? 'meetings' : 'approvals')}>{approvalLabels().history}</button>
+      <div className="library-page-heading folder-heading">
+        <div className="flex min-w-0 items-center gap-3"><button className="folder-heading-icon" data-testid="folder-heading-icon" aria-label={t('Change icon')} title={t('Change icon')} onClick={() => setAppearance(true)} data-folder-color={folder.color}><FolderGlyph appearance={folder} size={24} /></button><FolderTitle folder={folder} /></div>
+      </div>
+      <div className="folder-bar">
+        <div className="folder-tabs" role="tablist" aria-label={folder.name}>
+          <button type="button" role="tab" data-testid="folder-tab-meetings" aria-selected={section === 'meetings'} onClick={() => setSection('meetings')}>{sysLabels().meetings}</button>
+          <button type="button" role="tab" data-testid="folder-tab-tasks" aria-selected={section === 'tasks'} onClick={() => setSection('tasks')}>{label.tasks}</button>
+          <button type="button" role="tab" data-testid="folder-tab-approvals" aria-selected={section === 'approvals'} onClick={() => setSection('approvals')}>{approvalLabels().history}</button>
+        </div>
+        <div className="folder-actions">
           <ProjectUpdateButton folderId={folder.id} />
           <button ref={preparationTrigger} type="button" className="workspace-button" onClick={() => setPreparing(Date.now())}>{label.prepare}</button>
           <button id="folder-new-note" disabled={creating} aria-keyshortcuts={onMac() ? 'Meta+N' : 'Control+N'} title={`${t('New note')} (${keys('⌘N')})`} className="workspace-button" onClick={() => void newNote()}>{t('New note')}</button>
@@ -69,12 +75,12 @@ export function Folder({ folder, open, onUploaded, openSource }: {
       {preparing !== undefined && <MeetingPreparation title={folder.name} before={preparing} initialFolderId={folder.id}
         openSource={source => { setPreparing(undefined); openSource(source) }}
         onClose={() => { setPreparing(undefined); preparationTrigger.current?.focus({ preventScroll: true }) }} />}
-      {section === 'tasks' ? <ProjectTasks folderId={folder.id} openSource={openSource} />
-        : section === 'approvals' ? <ProjectApprovals folderId={folder.id} openSource={openSource} /> : <>
+      {section === 'tasks' ? <div className="sys-swap"><ProjectTasks folderId={folder.id} openSource={openSource} /></div>
+        : section === 'approvals' ? <div className="sys-swap"><ProjectApprovals folderId={folder.id} openSource={openSource} /></div> : <>
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}
       <LoadingContent pending={!past.cards && !past.failed} testId="meetings-loading" skeleton={<MeetingListLoading showFolders={false} />} className="library-load">{!past.cards?.length ? <LibraryEmpty testId="folder-empty" icon={<FolderIcon size={28} aria-hidden="true" />} title={t('No meetings here yet')} description={t('Notes and recordings started here are saved in this folder.')} retry={past.failed ? past.retry : undefined}>
-        <div className="flex flex-wrap justify-center gap-2" ref={setEmptyActions}>
-          <button aria-haspopup="dialog" className="workspace-button" onClick={e => add(e.currentTarget)}>{t('Add meetings')}</button>
+        <div className="sys-empty-actions" ref={setEmptyActions}>
+          <button aria-haspopup="dialog" className="workspace-button primary" onClick={e => add(e.currentTarget)}>{t('Add meetings')}</button>
           <button className="workspace-button" disabled={creating} onClick={() => void newNote()}>{t('New note')}</button>
         </div>
       </LibraryEmpty> : <PastNotes showFolders={false} cards={past.cards ?? []} day={day} more={past.more} sentinel={past.setSentinel} onOpen={open} />}</LoadingContent>

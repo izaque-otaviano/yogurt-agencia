@@ -65,7 +65,7 @@ function GoogleCard({ view, onRefresh }: { view?: CalendarView; onRefresh(): voi
       </div> : status && <>
         {status.status === 'signed-out' && <div className="gc-row">
           <p className="gc-note">{status.configured ? l.googleOffHint : a.notConfigured}</p>
-          <button data-testid="connection-google-sign-in" className="workspace-button primary" disabled={!status.configured || busy} onClick={() => void signIn()}>{a.signIn}</button>
+          <button data-testid="connection-google-sign-in" className="workspace-button primary" hidden={!status.configured} disabled={!status.configured || busy} onClick={() => void signIn()}>{a.signIn}</button>
         </div>}
         {locked && <div className="gc-row">
           <p className="gc-note">{a.signedInAs.replace('{email}', status.email)}. {a.needsKey}</p>
