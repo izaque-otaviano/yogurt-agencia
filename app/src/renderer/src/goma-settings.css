@@ -67,13 +67,15 @@
 .gs-about-licenses li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .gs-about-credit { margin: 0; }
 
-@media (max-width: 820px) {
-  .gs-layout { grid-template-columns: minmax(0, 1fr); padding-inline: 20px; }
+@media (max-width: 1000px) {
+  .gs-layout { grid-template-columns: minmax(0, 1fr); padding-inline: 26px; }
+  .gs-nav .settings-heading { padding-inline: 0; }
+  .gs-content.settings-content { max-width: 720px; }
   .gs-nav { position: static; }
   .gs-nav ul { flex-direction: row; flex-wrap: wrap; gap: 4px; }
   .gs-nav a { min-height: 28px; padding-inline: 12px; border-radius: var(--md-sys-shape-full); background: var(--md-sys-color-surface-container); }
-  .gs-settings .settings-row { flex-wrap: wrap; }
 }
+@media (max-width: 640px) { .gs-settings .settings-row { flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) {
   .gs-nav a, .gs-settings .settings-toggle-knob { transition: none; }
 }

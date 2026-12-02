@@ -342,3 +342,4 @@ li[data-replaced] .week-item-title { color: var(--md-sys-color-on-surface-varian
 .directory-list .native-meeting-card { box-shadow: none; }
 .workspace-button[hidden] { display: none; }
 .gs-card-title, .gs-settings .settings-section-heading { margin-bottom: 4px; }
+.ask-page .ask-box { border-radius: var(--sys-r-card); }
